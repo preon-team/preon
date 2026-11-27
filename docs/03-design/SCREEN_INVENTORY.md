@@ -70,7 +70,7 @@
 | CA-19 | 가상 회사 공간 구성 | 가상 회사 메뉴 | 템플릿·배경 및 허용 설정 | FR-030/FR-035 | P0-F | 미설정/미리보기/정합성 오류 |
 | CA-20 | 공간 상호작용 연결 | CA-19 | NPC·오브젝트 위치 및 미션 연결 | FR-025/FR-031/FR-032/FR-033/FR-035 | P0-F | 유효/경로 오류/잠김/비활성 |
 | CA-21 | 입사자 이수 목록 | 이수 현황 메뉴 | 입사자별 필수 진도 및 기한 확인 | FR-026/FR-045 | P0-F | 미시작/진행/완료/기한 초과 |
-| CA-22 | 입사자 이수 상세 | CA-21 | 단계·미션 이수 및 미완료 확인 | FR-024/FR-026/FR-027/FR-045/FR-046 | P0-F | 완료/미완료/잠김/보완 필요 |
+| CA-22 | 입사자 이수 상세 | CA-21 | 단계·미션 이수 및 미완료 확인 | FR-024/FR-026/FR-027/FR-042/FR-045/FR-046 | P0-F | 완료/미완료/잠김/보완 필요 |
 | CA-23 | 모듈 설정 | 기업 설정 메뉴 | 선택 모듈 사용 여부 설정 | FR-006 | P0-F | 활성/비활성/의존성 충돌/신규 배정 적용 |
 | CA-24 | 브랜드·아바타 설정 | 기업 설정 메뉴 | 로고·색상·아바타 이름·외형·말투 | FR-007/FR-029 | P0-F | 저장/미리보기/오류 |
 | CA-25 | 관리자·초대 설정 | 기업 설정 메뉴 | 기업 관리자와 초대 상태 관리 | FR-002/FR-004 | P0-F/S | 권한 확인/초대/회수 |
@@ -145,7 +145,7 @@
 | FR-039 | CA-15, PA-05 |
 | FR-040 | CA-16, CA-18, PA-05 |
 | FR-041 | EM-11, EM-12, CA-17, CA-18, PA-05 |
-| FR-042 | CA-14, CA-17, CA-18 |
+| FR-042 | CA-14, CA-17, CA-18, CA-22 |
 | FR-043 | PA-01, PA-02, PA-03, PA-04, PA-05, PA-06, PA-07 |
 | FR-044 | CA-01, CA-02, CA-03 |
 | FR-045 | CA-01, CA-03, CA-21, CA-22 |
@@ -174,3 +174,63 @@
 ## 검토 및 승인 기준
 
 - 출처, 문서 간 연결과 미확정 사항을 검토하고 팀의 승인 여부를 기록한다.
+
+## 디자인 v0.2 기반 표현 방식
+
+23개 독립 페이지에 30개 하위 표현을 배치하는 제안이다. 부모는 렌더링을 담당하는 페이지다. 이전 화면과는 다를 수 있다. 아래 각 ID에서 진입 조건과 예외를 확인할 수 있다.
+
+| 화면 ID | 표현 방식 | 상위 페이지 | 용도 |
+|---|---|---|---|
+| [AU-01](SCREEN_SPEC.md#screen-au-01) | 독립 페이지 | 자체 | 기업별 초대·로그인 |
+| [AU-02](SCREEN_SPEC.md#screen-au-02) | 독립 페이지 | 자체 | 이메일 인증 |
+| [AU-03](SCREEN_SPEC.md#screen-au-03) | 상태 또는 예외 화면 | AU-01 | 온보딩 계정 활성화 |
+| [AU-04](SCREEN_SPEC.md#screen-au-04) | 상태 또는 예외 화면 | AU-01 | 접근·초대 오류 |
+| [EM-01](SCREEN_SPEC.md#screen-em-01) | 독립 페이지 | 자체 | 입사 제안 확인 |
+| [EM-02](SCREEN_SPEC.md#screen-em-02) | 상태 또는 예외 화면 | EM-01 | 입사 제안 회신 결과 |
+| [EM-03](SCREEN_SPEC.md#screen-em-03) | 독립 페이지 | 자체 | 나의 여정 지도 |
+| [EM-04](SCREEN_SPEC.md#screen-em-04) | 상세 패널 | EM-03 | 미션 상세·진입 |
+| [EM-05](SCREEN_SPEC.md#screen-em-05) | 독립 페이지 | 자체 | 가상 회사 탐험 |
+| [EM-06](SCREEN_SPEC.md#screen-em-06) | 상세 패널 | EM-05 | NPC·오브젝트 상호작용 |
+| [EM-07](SCREEN_SPEC.md#screen-em-07) | 독립 페이지 | 자체 | 입사 준비 체크리스트 |
+| [EM-08](SCREEN_SPEC.md#screen-em-08) | 탭 | EM-07 | 서류 목록·제출 상태 |
+| [EM-09](SCREEN_SPEC.md#screen-em-09) | 상세 패널 | EM-07 | 서류 제출·재제출 |
+| [EM-10](SCREEN_SPEC.md#screen-em-10) | 탭 | EM-07 | 외부 계약 안내·상태 |
+| [EM-11](SCREEN_SPEC.md#screen-em-11) | 독립 페이지 | 자체 | 회사·조직 소개 |
+| [EM-12](SCREEN_SPEC.md#screen-em-12) | 독립 페이지 | 자체 | 콘텐츠 학습 A |
+| [EM-13](SCREEN_SPEC.md#screen-em-13) | 공통 컴포넌트 | EM-12 | 인터랙티브 미션 B |
+| [EM-14](SCREEN_SPEC.md#screen-em-14) | 공통 컴포넌트 | EM-12 | 상황 시뮬레이션 C |
+| [EM-15](SCREEN_SPEC.md#screen-em-15) | 상태 또는 예외 화면 | EM-03 | 온보딩 완료·복습 |
+| [EM-16](SCREEN_SPEC.md#screen-em-16) | 상세 패널 | EM-03 | 알림·일정 |
+| [EM-17](SCREEN_SPEC.md#screen-em-17) | 모달 | EM-03 | 계정·로그아웃 |
+| [CA-01](SCREEN_SPEC.md#screen-ca-01) | 독립 페이지 | 자체 | 기업 운영 대시보드 |
+| [CA-02](SCREEN_SPEC.md#screen-ca-02) | 독립 페이지 | 자체 | 입사자 목록·등록 |
+| [CA-03](SCREEN_SPEC.md#screen-ca-03) | 상세 패널 | CA-02 | 입사자 상세·초대 |
+| [CA-04](SCREEN_SPEC.md#screen-ca-04) | 독립 페이지 | 자체 | 입사 제안 목록 |
+| [CA-05](SCREEN_SPEC.md#screen-ca-05) | 독립 페이지 | 자체 | 입사 제안 작성 |
+| [CA-06](SCREEN_SPEC.md#screen-ca-06) | 상세 패널 | CA-04 | 입사 제안 상세 |
+| [CA-07](SCREEN_SPEC.md#screen-ca-07) | 독립 페이지 | 자체 | 입사 준비 항목 설정 |
+| [CA-08](SCREEN_SPEC.md#screen-ca-08) | 탭 | CA-07 | 서류 제출 항목 설정 |
+| [CA-09](SCREEN_SPEC.md#screen-ca-09) | 탭 | CA-02 | 서류 검수 목록 |
+| [CA-10](SCREEN_SPEC.md#screen-ca-10) | 상세 패널 | CA-02 | 서류 검수 상세 |
+| [CA-11](SCREEN_SPEC.md#screen-ca-11) | 탭 | CA-07 | 외부 계약 설정·확인 |
+| [CA-12](SCREEN_SPEC.md#screen-ca-12) | 독립 페이지 | 자체 | 공통 여정 목록 |
+| [CA-13](SCREEN_SPEC.md#screen-ca-13) | 독립 페이지 | 자체 | 단계·미션 편집 |
+| [CA-14](SCREEN_SPEC.md#screen-ca-14) | 탭 | CA-13 | 활동 연결·여정 검토 |
+| [CA-15](SCREEN_SPEC.md#screen-ca-15) | 독립 페이지 | 자체 | 교육 자료 목록·등록 |
+| [CA-16](SCREEN_SPEC.md#screen-ca-16) | 독립 페이지 | 자체 | AI 콘텐츠 초안 생성 |
+| [CA-17](SCREEN_SPEC.md#screen-ca-17) | 탭 | CA-15 | 콘텐츠 목록·버전 |
+| [CA-18](SCREEN_SPEC.md#screen-ca-18) | 독립 페이지 | 자체 | 콘텐츠 편집·승인·게시 |
+| [CA-19](SCREEN_SPEC.md#screen-ca-19) | 독립 페이지 | 자체 | 가상 회사 공간 구성 |
+| [CA-20](SCREEN_SPEC.md#screen-ca-20) | 상세 패널 | CA-19 | 공간 상호작용 연결 |
+| [CA-21](SCREEN_SPEC.md#screen-ca-21) | 독립 페이지 | 자체 | 입사자 이수 목록 |
+| [CA-22](SCREEN_SPEC.md#screen-ca-22) | 상세 패널 | CA-21 | 입사자 이수 상세 |
+| [CA-23](SCREEN_SPEC.md#screen-ca-23) | 독립 페이지 | 자체 | 모듈 설정 |
+| [CA-24](SCREEN_SPEC.md#screen-ca-24) | 탭 | CA-23 | 브랜드·아바타 설정 |
+| [CA-25](SCREEN_SPEC.md#screen-ca-25) | 탭 | CA-23 | 관리자·초대 설정 |
+| [PA-01](SCREEN_SPEC.md#screen-pa-01) | 독립 페이지 | 자체 | 기업 목록 |
+| [PA-02](SCREEN_SPEC.md#screen-pa-02) | 독립 페이지 | 자체 | 기업 생성·상세 |
+| [PA-03](SCREEN_SPEC.md#screen-pa-03) | 탭 | PA-02 | 초기 브랜드·모듈 |
+| [PA-04](SCREEN_SPEC.md#screen-pa-04) | 탭 | PA-02 | 공간·아바타 템플릿 |
+| [PA-05](SCREEN_SPEC.md#screen-pa-05) | 탭 | PA-02 | 콘텐츠·여정 구축 지원 |
+| [PA-06](SCREEN_SPEC.md#screen-pa-06) | 모달 | PA-02 | 기업 관리자 초대·인계 |
+| [PA-07](SCREEN_SPEC.md#screen-pa-07) | 상세 패널 | PA-01 | 플랫폼 운영 지원 |
