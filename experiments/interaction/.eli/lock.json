@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "mode": "source",
+  "registry": "https://github.com/ELI-team/ELI/releases/download/v0.3.0/registry.json",
+  "registrySha256": "ede4630ddc7f83e3e31cdd8ec90610f54731594d89d89532dcc06d586f7e0c2e",
+  "version": "0.3.0",
+  "directory": "components/ui",
+  "requested": [
+    "badge",
+    "modal",
+    "navigation-drawer",
+    "progress-indicator",
+    "text-field"
+  ],
+  "resolved": [
+    "_file-dim-dim-dim-css",
+    "_file-dim-dim-dim-tsx",
+    "_file-dim-dim-dim-types-ts",
+    "_file-icon-icon-types-ts",
+    "_file-icon-plus-icon-tsx",
+    "_file-icon-xicon-tsx",
+    "_file-loading-loading-types-ts",
+    "_file-loading-normalize-progress-ts",
+    "badge",
+    "button",
+    "modal",
+    "navigation-drawer",
+    "progress-indicator",
+    "text-field",
+    "tokens"
+  ],
+  "entries": [
+    {
+      "id": "badge",
+      "path": "components/ui/badge.tsx",
+      "export": "Badge"
+    },
+    {
+      "id": "button",
+      "path": "components/ui/button.tsx",
+      "export": "Button"
+    },
+    {
+      "id": "modal",
+      "path": "components/ui/modal.tsx",
+      "export": "Modal"
+    },
+    {
+      "id": "navigation-drawer",
+      "path": "components/ui/navigation-drawer.tsx",
+      "export": "NavigationDrawer"
+    },
+    {
+      "id": "progress-indicator",
+      "path": "components/ui/progress-indicator.tsx",
+      "export": "ProgressIndicator"
+    },
+    {
+      "id": "text-field",
+      "path": "components/ui/text-field.tsx",
+      "export": "TextField"
+    }
+  ],
+  "files": [
+    {
+      "path": "components/ui/badge.tsx",
+      "sha256": "2486b3a34a157cc5018067558ef8fb0c12b66a26863106434a7492eb436dc657",
+      "owner": "badge"
+    },
+    {
+      "path": "components/ui/badge/Badge.css",
+      "sha256": "170767e1d43f27af037f028aac5676988817d972ac2b2ea7d8011b2c18d20f31",
+      "owner": "badge"
+    },
+    {
+      "path": "components/ui/badge/Badge.types.ts",
+      "sha256": "ed2e87ab22c7a262be023c35af7a60a22c39af14617eaefaade6d6a31c6e936a",
+      "owner": "badge"
+    },
+    {
+      "path": "components/ui/button.tsx",
+      "sha256": "21214fb876c33662912ce697d7fd3d9fab17f27e1121f30f67bf4d38b78ed02b",
+      "owner": "button"
+    },
+    {
+      "path": "components/ui/button/Button.css",
+      "sha256": "2e51bc62639e0e1b3234039d7fdacf3d334145dfeb2cd6962e75965270b26849",
+      "owner": "button"
+    },
+    {
+      "path": "components/ui/button/Button.types.ts",
+      "sha256": "ac4f4cfd02d218d6e1b025ab9bbfafc6712ad5809bcdafca10db47355dafd977",
+      "owner": "button"
+    },
+    {
+      "path": "components/ui/dim/Dim/Dim.css",
+      "sha256": "2f3db68d12d484546018dfd56daf308ece5816291441864620dbe2c909c9db2f",
+      "owner": "_file-dim-dim-dim-css"
+    },
+    {
+      "path": "components/ui/dim/Dim/Dim.tsx",
+      "sha256": "9b38380052665a7a9366124999ec8ff5939fff1de4b3d8a9594b37b491421301",
+      "owner": "_file-dim-dim-dim-tsx"
+    },
+    {
+      "path": "components/ui/dim/Dim/Dim.types.ts",
+      "sha256": "71d1d678185497a17e40ecfc29dc230af496e1c569c18a547bc1e0741cc98f99",
+      "owner": "_file-dim-dim-dim-types-ts"
+    },
+    {
+      "path": "components/ui/icon/icon.types.ts",
+      "sha256": "b7e5f6deb2086e4ee0c9541892780e0b183fe8c8059543a5619a7ba2d448a2eb",
+      "owner": "_file-icon-icon-types-ts"
+    },
+    {
+      "path": "components/ui/icon/PlusIcon.tsx",
+      "sha256": "aefdb03d26f09d4ff9aecae0255cd651760415a1f5d1947cbc5e287f6a9d6e90",
+      "owner": "_file-icon-plus-icon-tsx"
+    },
+    {
+      "path": "components/ui/icon/XIcon.tsx",
+      "sha256": "8b38ad955394c8d6ef8b4edfba5438b39bf64a45c3cad73a67486fedbf45f641",
+      "owner": "_file-icon-xicon-tsx"
+    },
+    {
+      "path": "components/ui/LICENSE",
+      "sha256": "edadaae883d697c2a74f961f0c1087c8fcac89f24ff67d2a88ccdfb8eacabf49",
+      "owner": "tokens"
+    },
+    {
+      "path": "components/ui/loading/loading.types.ts",
+      "sha256": "75b73fe9df50444b315b663a5aee7c3b823a31c42f705735b16ae2fa40e85d84",
+      "owner": "_file-loading-loading-types-ts"
+    },
+    {
+      "path": "components/ui/loading/normalizeProgress.ts",
+      "sha256": "9c2ffd53249e2fac86e4de896fb79d2053feae6996094d20d2d19ef6df6da643",
+      "owner": "_file-loading-normalize-progress-ts"
+    },
+    {
+      "path": "components/ui/modal.tsx",
+      "sha256": "5577cff10e807368e97954999da2ba6f51307a489665fe0aa4c3e968da6fe812",
+      "owner": "modal"
+    },
+    {
+      "path": "components/ui/modal/Modal.css",
+      "sha256": "eb3abd7a1e6d1281e42d0684276e2354de3a6294f0a0f0231d0c51a1b231306d",
+      "owner": "modal"
+    },
+    {
+      "path": "components/ui/modal/Modal.types.ts",
+      "sha256": "068423167014d665decdde070b76538fa5c3911700e3a788e3c3c26c5135ce2c",
+      "owner": "modal"
+    },
+    {
+      "path": "components/ui/modal/useModal.ts",
+      "sha256": "99011eed8702efe8902b474d8325251f706b5f3d053f2107089962104534dd7f",
+      "owner": "modal"
+    },
+    {
+      "path": "components/ui/modal/useModalFocus.ts",
+      "sha256": "cbf3c10b48362c56fe11ffdf815fa7b161ec90331c19a344266ba19b28ed248d",
+      "owner": "modal"
+    },
+    {
+      "path": "components/ui/navigation-drawer.tsx",
+      "sha256": "1a0d3626b4da73b0f11a8167569860dc58844889d6ea3ef9653892ff5ceca4fc",
+      "owner": "navigation-drawer"
+    },
+    {
+      "path": "components/ui/navigation-drawer/NavigationDrawer.css",
+      "sha256": "44e15472702a466bdc3eb8537006dacef5248bc1a90efb742ca70096cb3da034",
+      "owner": "navigation-drawer"
+    },
+    {
+      "path": "components/ui/navigation-drawer/NavigationDrawer.types.ts",
+      "sha256": "930106cfd89ee5bea2a571833bdfc5ce11c7075ffef3c96ed0175af2f23019eb",
+      "owner": "navigation-drawer"
+    },
+    {
+      "path": "components/ui/navigation-drawer/NavigationDrawerContext.ts",
+      "sha256": "d38eb9aef7f91a90f2eb8c78aae01f7516ab00ee4a08d1dd315f004241eeabc8",
+      "owner": "navigation-drawer"
+    },
+    {
+      "path": "components/ui/navigation-drawer/useNavigationDrawer.ts",
+      "sha256": "38024508000b1bfec917b1af3597180c7a2aa2a4f1b8e8d53e159206a72959ce",
+      "owner": "navigation-drawer"
+    },
+    {
+      "path": "components/ui/progress-indicator.tsx",
+      "sha256": "833262b0a6f2ec080b32b62bea412473a8638f9b8d93449105745ef5901cd645",
+      "owner": "progress-indicator"
+    },
+    {
+      "path": "components/ui/progress-indicator/ProgressIndicator.css",
+      "sha256": "e997a277b2179cbc091f19b8df2acf1e641bdd1767bb388054c6b03e56c8b9b3",
+      "owner": "progress-indicator"
+    },
+    {
+      "path": "components/ui/progress-indicator/ProgressIndicator.types.ts",
+      "sha256": "25f93f850af95f9244b88ed31b2f7f7b0519be31bc06e75a50a80e8b3e20354c",
+      "owner": "progress-indicator"
+    },
+    {
+      "path": "components/ui/text-field.tsx",
+      "sha256": "84632e59eec3608073cc39e0acbfb5bf6200f9aa2dd89e34a4eb674a8ce87823",
+      "owner": "text-field"
+    },
+    {
+      "path": "components/ui/text-field/TextField.css",
+      "sha256": "2c1e070aac242be3319d5e28fe18dcf7cd574fa30462703c311d17eea2756d87",
+      "owner": "text-field"
+    },
+    {
+      "path": "components/ui/text-field/TextField.types.ts",
+      "sha256": "d3bc4f3008d031c25775618eeada4438fb5fffb2477710ba458c8e57d6f6cc3f",
+      "owner": "text-field"
+    },
+    {
+      "path": "components/ui/text-field/useTextFieldClear.ts",
+      "sha256": "e3885fe4f0528374993777cd2186cc33848a520be026e3ea8926da5e28bd51d7",
+      "owner": "text-field"
+    },
+    {
+      "path": "components/ui/tokens/colors.css",
+      "sha256": "6406d89eaf480616bbd059b5ced62e4943eb017aab2f2e29c4371311266d234c",
+      "owner": "tokens"
+    },
+    {
+      "path": "components/ui/tokens/index.css",
+      "sha256": "1fc50f2554e0e4c51e1f5fda9377025385eb5451392ef8b8b647d38b56333816",
+      "owner": "tokens"
+    },
+    {
+      "path": "components/ui/tokens/layout.css",
+      "sha256": "3b1c346825292b11d04d4b8e889df98a29f21b7dd510e9ee8a8135677e84337e",
+      "owner": "tokens"
+    },
+    {
+      "path": "components/ui/tokens/semantic-colors.css",
+      "sha256": "29e7aa728c6b2eb4e82eaba8ba084df406128e03171d97f9fd010e7f997b861d",
+      "owner": "tokens"
+    },
+    {
+      "path": "components/ui/tokens/typography.css",
+      "sha256": "008bcc706de7a5da21c57a94e0ca35788123a03a9730feae24adda830f962f84",
+      "owner": "tokens"
+    }
+  ]
+}

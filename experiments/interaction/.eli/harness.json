@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "kind": "harness",
+  "version": "0.6.0",
+  "installerVersion": "0.6.0",
+  "registry": "https://github.com/ELI-team/ELI/releases/download/harness-v0.6.0/harness.json",
+  "sha256": "c7c9ee0a4ded391e5926649d3508ee0b5f141cd309a684a9fd789e3850831f09",
+  "agents": [
+    "codex"
+  ],
+  "files": [
+    {
+      "path": ".agents/skills/eli-design-md/SKILL.md",
+      "sha256": "404961ecc4229b4b3e22dd5c9245b8a84cd8976757e63633804f3b1503f08a55"
+    },
+    {
+      "path": ".agents/skills/eli-design-md/template.md",
+      "sha256": "268ddf576af29019e31527f731547301162b7807c89dce0fa8ff43881e8311e0"
+    },
+    {
+      "path": ".agents/skills/eli-design-system/fonts.md",
+      "sha256": "d812c1306b8ceb1cfbb3374747bc4e95392d02d930b23158be8a9855f8e17e88"
+    },
+    {
+      "path": ".agents/skills/eli-design-system/SKILL.md",
+      "sha256": "ea1468e39f687003f3a0dc91ff76795c9ec33499f4f70af51803ea80870c6a5c"
+    },
+    {
+      "path": ".agents/skills/eli-doctor/SKILL.md",
+      "sha256": "d56197630b480544ee20d675561bdf5c02e50db9f1778f93acbf4de501d0abb0"
+    },
+    {
+      "path": ".agents/skills/eli-icon/SKILL.md",
+      "sha256": "fc2fcc06e746ea5a3464563e6cd5b9a339662b06da832735e3fd55ce415877ef"
+    },
+    {
+      "path": ".agents/skills/eli-icon/template.md",
+      "sha256": "2f95248fd274a99ae037e61a56e4325534b4f0947cd362ec35da0cad1e73efd3"
+    },
+    {
+      "path": ".agents/skills/eli-setup/SKILL.md",
+      "sha256": "aa121203ed53a6e2cd6f4a24435c7a3d656a69d8f05e1ac241eac5ef5e092ef0"
+    },
+    {
+      "path": ".agents/skills/eli-update/SKILL.md",
+      "sha256": "46b068a15c1c2a5e2364c8b7c5f2a5e624eb0309d48a323e3292b652fa6d4ba3"
+    },
+    {
+      "path": ".agents/skills/eli-ux-writing/SKILL.md",
+      "sha256": "f44fab980b23e7cb3e02b091c0a5910bd40d0bd74e149f94c148928aba4ba0fe"
+    },
+    {
+      "path": ".agents/skills/eli-ux-writing/template.md",
+      "sha256": "10b6763927a8aa2f882ae1645c28b508224adf8521d44192fe028bec7b64b711"
+    },
+    {
+      "path": ".agents/skills/eli-verify/SKILL.md",
+      "sha256": "e73f9b2399d87f2aee6f21aea5c1d23b1646740cb4e6610f863726659745b8c0"
+    },
+    {
+      "path": ".agents/skills/eli/INSTALL.md",
+      "sha256": "1e92d7f95a3861c0c8181bb49a20083c3f7a91fff7199d75265d2a5fe9cc7f6f"
+    },
+    {
+      "path": ".agents/skills/eli/LICENSE",
+      "sha256": "edadaae883d697c2a74f961f0c1087c8fcac89f24ff67d2a88ccdfb8eacabf49"
+    },
+    {
+      "path": ".agents/skills/eli/references/code.md",
+      "sha256": "837683feefc6626ad29186fe4a5fbfd2a52d47e4eed4ec61ab7b60d13e14e6f4"
+    },
+    {
+      "path": ".agents/skills/eli/references/css.md",
+      "sha256": "40859955fb10cc8f6dd08f7a5d4a53fdb7b49fe4120429239c561e8f064bd549"
+    },
+    {
+      "path": ".agents/skills/eli/references/design.md",
+      "sha256": "bcbd76692d7a7273a4adcec8543a8357f5b5aefa4de251e29348a8a483e48feb"
+    },
+    {
+      "path": ".agents/skills/eli/references/evolution.md",
+      "sha256": "f6e87c3f9b87d448c715d8167667de19b22fdee1ea908ea3ae2644dfe37e7226"
+    },
+    {
+      "path": ".agents/skills/eli/references/installation.md",
+      "sha256": "74f70bfe050db09c8d374e4dd3914f2eee314b2d7e072167e4f7ffd21c4d0f0f"
+    },
+    {
+      "path": ".agents/skills/eli/SKILL.md",
+      "sha256": "106ba2a23ac1198dcb5f6d532e09396f14481403564ca20a441568e35e43584b"
+    },
+    {
+      "path": ".agents/skills/eli/VERSION",
+      "sha256": "97a5d6e540a6120d09c39ddb667e0e8e2bac7fcc2ffef813b82e08fd60365bce"
+    },
+    {
+      "path": ".codex/hooks/eli/eli-docs.mjs",
+      "sha256": "8578e3bc0194afa7ee2e399c83e724db7f9c5fe7745b0ee99e638b5fd0180874"
+    },
+    {
+      "path": ".codex/hooks/eli/post-edit.mjs",
+      "sha256": "576944d0fec3d23b8b18b435cd112dc44205711821e13a34429e69b206e4c989"
+    },
+    {
+      "path": ".codex/hooks/eli/session-start.mjs",
+      "sha256": "ccdf8f4686fe63b2262db9fb843306baf4de9331db1b59221fc9b72625a10e64"
+    }
+  ]
+}

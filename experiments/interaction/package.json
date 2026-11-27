@@ -1,0 +1,20 @@
+{
+  "name": "preon-interaction-study",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild app.jsx --bundle --jsx=automatic --outdir=dist --servedir=. --serve=127.0.0.1:4179",
+    "build": "esbuild app.jsx --bundle --jsx=automatic --outdir=dist",
+    "test": "node check.mjs"
+  },
+  "dependencies": {
+    "@playwright/test": "1.65.1",
+    "eli-design": "0.6.0",
+    "node": "24.22.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
