@@ -46,13 +46,13 @@ PD-076~079는 사용자 확정, PD-080~084는 기술 채택 권장이다. 팀 �
 
 | 화면 | 기능 | 흐름 | 비즈니스 규칙 |
 |---|---|---|---|
-| [AU-01](../03-design/SCREEN_SPEC.md#screen-au-01) | FR-001, FR-002, FR-003, FR-007 | UF-02, UF-03, UF-04, UF-13 | BR-01, BR-03, BR-10 |
-| [AU-02](../03-design/SCREEN_SPEC.md#screen-au-02) | FR-002, FR-003, FR-004 | UF-02, UF-03, UF-04, UF-13 | BR-01, BR-03 |
+| [AU-01](../03-design/SCREEN_SPEC.md#screen-au-01) | FR-001, FR-002, FR-003, FR-007 | UF-02, UF-03, UF-04, UF-13 | BR-01, BR-02, BR-03, BR-10 |
+| [AU-02](../03-design/SCREEN_SPEC.md#screen-au-02) | FR-002, FR-003, FR-004 | UF-02, UF-03, UF-04, UF-13 | BR-01, BR-02, BR-03 |
 | [AU-03](../03-design/SCREEN_SPEC.md#screen-au-03) | FR-005, FR-013, FR-021 | UF-03, UF-04 | BR-02, BR-03, BR-04 |
 | [AU-04](../03-design/SCREEN_SPEC.md#screen-au-04) | FR-002, FR-003, FR-004, FR-005, FR-006 | UF-02, UF-03, UF-04, UF-13 | BR-01, BR-03, BR-11 |
 | [EM-01](../03-design/SCREEN_SPEC.md#screen-em-01) | FR-010, FR-011 | UF-02, UF-03, UF-04 | BR-01, BR-02, BR-03 |
 | [EM-02](../03-design/SCREEN_SPEC.md#screen-em-02) | FR-005, FR-011, FR-012 | UF-03 | BR-02, BR-03 |
-| [EM-03](../03-design/SCREEN_SPEC.md#screen-em-03) | FR-006, FR-008, FR-021, FR-022, FR-023, FR-025, FR-026, FR-027, FR-028, FR-034 | UF-02, UF-03, UF-04, UF-05, UF-06, UF-08, UF-09, UF-10, UF-11, UF-12, UF-13 | BR-04, BR-05, BR-06, BR-11, BR-12 |
+| [EM-03](../03-design/SCREEN_SPEC.md#screen-em-03) | FR-006, FR-008, FR-021, FR-022, FR-023, FR-025, FR-026, FR-027, FR-028, FR-034, FR-042 | UF-02, UF-03, UF-04, UF-05, UF-06, UF-08, UF-09, UF-10, UF-11, UF-12, UF-13 | BR-04, BR-05, BR-06, BR-07, BR-11, BR-12 |
 | [EM-04](../03-design/SCREEN_SPEC.md#screen-em-04) | FR-008, FR-022, FR-023, FR-024, FR-025, FR-028 | UF-05, UF-06, UF-09, UF-10, UF-11 | BR-04, BR-05, BR-06, BR-11 |
 | [EM-05](../03-design/SCREEN_SPEC.md#screen-em-05) | FR-025, FR-028, FR-029, FR-030, FR-031, FR-032, FR-034 | UF-09, UF-11, UF-13 | BR-04, BR-05, BR-06, BR-11 |
 | [EM-06](../03-design/SCREEN_SPEC.md#screen-em-06) | FR-023, FR-024, FR-033, FR-034, FR-037 | UF-09, UF-11 | BR-05, BR-06, BR-07, BR-11 |
@@ -64,7 +64,7 @@ PD-076~079는 사용자 확정, PD-080~084는 기술 채택 권장이다. 팀 �
 | [EM-12](../03-design/SCREEN_SPEC.md#screen-em-12) | FR-024, FR-025, FR-026, FR-036, FR-041 | UF-09, UF-10, UF-11, UF-13 | BR-05, BR-06, BR-07 |
 | [EM-13](../03-design/SCREEN_SPEC.md#screen-em-13) | FR-024, FR-025, FR-026, FR-037 | UF-09, UF-10, UF-11, UF-13 | BR-05, BR-06, BR-07, BR-09 |
 | [EM-14](../03-design/SCREEN_SPEC.md#screen-em-14) | FR-024, FR-025, FR-026, FR-038 | UF-09, UF-10, UF-11, UF-13 | BR-05, BR-06, BR-07, BR-09 |
-| [EM-15](../03-design/SCREEN_SPEC.md#screen-em-15) | FR-027, FR-034, FR-046 | UF-11, UF-13 | BR-04, BR-05, BR-06, BR-11 |
+| [EM-15](../03-design/SCREEN_SPEC.md#screen-em-15) | FR-027, FR-034, FR-042, FR-046 | UF-11, UF-13 | BR-04, BR-05, BR-06, BR-07, BR-11 |
 | [EM-16](../03-design/SCREEN_SPEC.md#screen-em-16) | FR-008, FR-014, FR-017, FR-028 | UF-05, UF-08, UF-09, UF-10 | BR-01, BR-04, BR-08 |
 | [EM-17](../03-design/SCREEN_SPEC.md#screen-em-17) | FR-003, FR-005 | UF-02, UF-13 | BR-01, BR-02, BR-11 |
 | [CA-01](../03-design/SCREEN_SPEC.md#screen-ca-01) | FR-044, FR-045 | UF-02, UF-05, UF-12 | BR-01, BR-08, BR-09 |
@@ -81,13 +81,13 @@ PD-076~079는 사용자 확정, PD-080~084는 기술 채택 권장이다. 팀 �
 | [CA-12](../03-design/SCREEN_SPEC.md#screen-ca-12) | FR-020, FR-021 | UF-08 | BR-01, BR-04, BR-12 |
 | [CA-13](../03-design/SCREEN_SPEC.md#screen-ca-13) | FR-008, FR-020, FR-023, FR-024, FR-035 | UF-07, UF-08 | BR-04, BR-05, BR-07, BR-12 |
 | [CA-14](../03-design/SCREEN_SPEC.md#screen-ca-14) | FR-006, FR-020, FR-021, FR-024, FR-025, FR-042 | UF-07, UF-08 | BR-04, BR-05, BR-06, BR-07, BR-12 |
-| [CA-15](../03-design/SCREEN_SPEC.md#screen-ca-15) | FR-039 | UF-07 | BR-01, BR-07, BR-10 |
-| [CA-16](../03-design/SCREEN_SPEC.md#screen-ca-16) | FR-040 | UF-07 | BR-01, BR-07, BR-10 |
+| [CA-15](../03-design/SCREEN_SPEC.md#screen-ca-15) | FR-039 | UF-07 | BR-01, BR-07, BR-10, BR-13 |
+| [CA-16](../03-design/SCREEN_SPEC.md#screen-ca-16) | FR-040 | UF-07 | BR-01, BR-07, BR-10, BR-13 |
 | [CA-17](../03-design/SCREEN_SPEC.md#screen-ca-17) | FR-041, FR-042 | UF-07, UF-08 | BR-01, BR-07 |
-| [CA-18](../03-design/SCREEN_SPEC.md#screen-ca-18) | FR-036, FR-037, FR-038, FR-040, FR-041, FR-042 | UF-07 | BR-01, BR-05, BR-07 |
+| [CA-18](../03-design/SCREEN_SPEC.md#screen-ca-18) | FR-036, FR-037, FR-038, FR-040, FR-041, FR-042 | UF-07 | BR-01, BR-05, BR-07, BR-13 |
 | [CA-19](../03-design/SCREEN_SPEC.md#screen-ca-19) | FR-030, FR-035 | UF-01, UF-08, UF-09 | BR-01, BR-04, BR-11 |
 | [CA-20](../03-design/SCREEN_SPEC.md#screen-ca-20) | FR-025, FR-031, FR-032, FR-033, FR-035 | UF-08, UF-09, UF-11 | BR-04, BR-05, BR-06, BR-11 |
-| [CA-21](../03-design/SCREEN_SPEC.md#screen-ca-21) | FR-026, FR-045 | UF-12 | BR-01, BR-04, BR-09 |
+| [CA-21](../03-design/SCREEN_SPEC.md#screen-ca-21) | FR-026, FR-042, FR-045 | UF-12 | BR-01, BR-04, BR-07, BR-09 |
 | [CA-22](../03-design/SCREEN_SPEC.md#screen-ca-22) | FR-024, FR-026, FR-027, FR-042, FR-045, FR-046 | UF-07, UF-12, UF-13 | BR-01, BR-05, BR-07, BR-09, BR-11 |
 | [CA-23](../03-design/SCREEN_SPEC.md#screen-ca-23) | FR-006 | UF-01, UF-04, UF-08, UF-10 | BR-01, BR-04, BR-12 |
 | [CA-24](../03-design/SCREEN_SPEC.md#screen-ca-24) | FR-007, FR-029 | UF-01, UF-02, UF-09 | BR-01, BR-04 |
@@ -96,7 +96,7 @@ PD-076~079는 사용자 확정, PD-080~084는 기술 채택 권장이다. 팀 �
 | [PA-02](../03-design/SCREEN_SPEC.md#screen-pa-02) | FR-001, FR-043 | UF-01 | BR-01 |
 | [PA-03](../03-design/SCREEN_SPEC.md#screen-pa-03) | FR-006, FR-007, FR-043 | UF-01, UF-08 | BR-01, BR-04 |
 | [PA-04](../03-design/SCREEN_SPEC.md#screen-pa-04) | FR-029, FR-030, FR-035, FR-043 | UF-01, UF-09 | BR-01, BR-04, BR-11 |
-| [PA-05](../03-design/SCREEN_SPEC.md#screen-pa-05) | FR-020, FR-039, FR-040, FR-041, FR-043 | UF-01, UF-07, UF-08 | BR-01, BR-07, BR-10, BR-12 |
+| [PA-05](../03-design/SCREEN_SPEC.md#screen-pa-05) | FR-020, FR-039, FR-040, FR-041, FR-043 | UF-01, UF-07, UF-08 | BR-01, BR-07, BR-10, BR-12, BR-13 |
 | [PA-06](../03-design/SCREEN_SPEC.md#screen-pa-06) | FR-002, FR-004, FR-043 | UF-01, UF-02 | BR-01, BR-03 |
 | [PA-07](../03-design/SCREEN_SPEC.md#screen-pa-07) | FR-004, FR-043 | UF-01, UF-13 | BR-01, BR-10 |
 
@@ -110,3 +110,16 @@ PD-076~079는 사용자 확정, PD-080~084는 기술 채택 권장이다. 팀 �
 | NFR-006 | 업로드·발송·생성·완료 저장 실패 후 같은 대상에서 재진입 | 오류 복구·재시도·중복 반영 방지 및 운영 복원 |
 | NFR-007 | EM-03~06/12~15의 목록 대안·포커스·모바일 진행률 | 실제 키보드·스크린 리더·실기기 가독성과 공간 성능 |
 | NFR-008 | 기업 인계, CA-07~11의 업무 설정 및 승인 자료 | 파일럿 기업 정책·책임·실제 절차와 지원 체계 검토 |
+
+## PD-089~094 정책 추적
+
+화면별 FR·UF·BR 전체 연결은 위 표에 있다. 아래 시험 참조는 설계 인계용이다. [상세 기대 결과와 경합 조건](BUSINESS_RULES.md#pd-089094-운영-및-수용-기준)
+
+| 정책 | 규칙 | 기능·비기능 | 대표 화면 | 흐름·검증 참조 |
+|---|---|---|---|---|
+| PD-089 | BR-02, BR-03 | FR-002, FR-003, FR-005, FR-010, FR-011, FR-012, NFR-002, NFR-006 | AU-01~03, EM-01/02, CA-05/06 | UF-02~04, TC-E2E-03/04 · 수락·활성화 중복과 독립 만료 |
+| PD-090 | BR-01, BR-08 | FR-015, FR-016, FR-017, NFR-001, NFR-003, NFR-005 | EM-08/09, CA-08~10 | UF-05, TC-E2E-05 · 최신본 검수, 접근 거절과 파기 정책 |
+| PD-091 | BR-08 | FR-018, FR-019, NFR-005, NFR-006 | EM-10, CA-11 | UF-06, TC-E2E-06 · 외부 복귀와 체결 확인의 분리 |
+| PD-092 | BR-04, BR-07 | FR-021, FR-027, FR-042, FR-045 | EM-03/15, CA-17/21/22 | UF-07/08/12, TC-E2E-11/13 · 기존 이수 유지와 기간이 있는 별도 과제 |
+| PD-093 | BR-05, BR-06 | FR-024, FR-025, FR-026, FR-036, FR-037, FR-038, NFR-006 | EM-05/12~14, CA-18/22 | UF-09/10/13, TC-E2E-07/08/09 · 마지막 성공 저장과 동시 완료 |
+| PD-094 | BR-07, BR-13 | FR-039, FR-040, FR-041, FR-043, NFR-004, NFR-005 | CA-15/16/18, PA-05 | UF-01/07, TC-E2E-02 · 송신 전 승인 철회 및 미승인 게시 차단 |
