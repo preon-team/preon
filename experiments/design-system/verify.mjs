@@ -49,7 +49,7 @@ try {
     await page.locator("h1").waitFor();
     await page.waitForFunction(
       (id) =>
-        document.querySelector(".heading code")?.textContent ===
+        document.querySelector(".top code")?.textContent ===
         (id === "gallery" ? "ELI UI" : id),
       id,
     );
@@ -57,6 +57,16 @@ try {
   }
   const button = (name) => page.getByRole("button", { name, exact: true });
   await mkdir("screenshots", { recursive: true });
+  await mkdir("screenshots/states", { recursive: true });
+  const captured = [];
+  async function capture(name) {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: "screenshots/states/" + name + ".png",
+      fullPage: true,
+    });
+    captured.push(name);
+  }
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1280 ? 850 : 844 });
     for (const id of ids) {
@@ -74,7 +84,17 @@ try {
           document.fonts.check('16px "Pretendard Variable"', "여정"),
         ),
       );
-      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await page.evaluate(
+        () =>
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement.blur(),
+      );
+      if (id === "gallery") {
+        for (const frame of page.frames().slice(1)) {
+          await frame.locator("h1").waitFor();
+          await frame.evaluate(() => document.fonts.ready);
+        }
+      }
       if (width !== 320)
         await page.screenshot({
           path: "screenshots/" + id + "-" + width + ".png",
@@ -84,16 +104,33 @@ try {
   }
   await page.setViewportSize({ width: 1280, height: 850 });
   await open("EM-05");
+  await page
+    .getByRole("button", { name: "팀 자료실 지도에서 이동" })
+    .press("Enter");
+  await button("전체 지도 보기").click();
+  await button("실내로 돌아가기").click();
   await button("Guide 동행 요청").click();
   await button("함께 이동").click();
   assert.ok(await button("동행 중단").isVisible());
+  await capture("EM-05-guided");
+  await button("동행 중단").click();
+  assert.ok(await page.getByText(/동행을 중단했어요/).isVisible());
+  await capture("EM-05-stopped");
+  await button("Guide 동행 요청").click();
+  await button("함께 이동").click();
   await button("공용 라운지 이동").click();
   assert.ok(await button("Guide 동행 요청").isVisible());
+  await open("EM-03");
+  assert.ok(await page.getByText("선택 · 잠금").isVisible());
+  await capture("EM-03-locked");
+  await button("목록 보기").click();
+  assert.ok(await page.locator(".stops.list").isVisible());
   await open("EM-13");
   assert.ok(await button("답변 확인").isDisabled());
   await page.getByLabel("개인 메모에만 기록한다").check();
   await button("답변 확인").click();
   assert.match(await page.getByRole("status").textContent(), /다시/);
+  await capture("EM-13-retry");
   await page.getByLabel("공유 작업 보드에 남긴다").check();
   await button("답변 확인").click();
   await open("EM-03");
@@ -102,19 +139,25 @@ try {
   await page.getByLabel("샘플 확인서.pdf 선택").check();
   await button("검수 요청").click();
   await open("CA-02");
+  await button("입사자 A 입사 준비 확인서 상세").click();
+  await capture("CA-02-review");
   await button("보완 요청").click();
   await open("EM-09");
   await page.getByLabel("샘플 확인서.pdf 선택").check();
+  await capture("EM-09-correction");
   await button("다시 제출").click();
   await open("CA-02");
+  await button("입사자 A 입사 준비 확인서 상세").click();
   await button("승인").click();
   await page.getByLabel("입사자 검색").fill("ZZ");
   assert.ok(await page.getByRole("status").isVisible());
   await open("EM-03");
   assert.match(await page.locator(".big").textContent(), /3 \/ 3/);
+  await capture("EM-03-completed");
   await open("CA-13");
   await page.getByLabel("필수 미션", { exact: true }).uncheck();
   assert.ok(await button("여정 게시").isDisabled());
+  await capture("CA-13-blocked");
   await page.getByLabel("필수 미션", { exact: true }).check();
   await button("여정 게시").click();
   assert.ok(await page.getByText("게시됨", { exact: true }).isVisible());
@@ -123,7 +166,11 @@ try {
   await page.getByLabel("검토 문항").fill("");
   assert.ok(await button("문항 승인").isDisabled());
   await page.getByLabel("검토 문항").fill("공유 보드는 어디에 있나요?");
+  assert.ok(await button("콘텐츠 게시").isDisabled());
   await button("문항 승인").click();
+  await capture("CA-16-approved");
+  await button("콘텐츠 게시").click();
+  assert.ok(await page.getByText("게시", { exact: true }).isVisible());
   await open("PA-01");
   await button("모스 랩 설정").click();
   await page.getByLabel("브랜드 팔레트").selectOption("blue");
@@ -138,7 +185,14 @@ try {
   await button("설정 저장").click();
   await open("gallery");
   const trigger = button("모달 열기");
+  await trigger.hover();
+  await capture("gallery-hover");
+  await page.mouse.move(0, 0);
   await trigger.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  assert.ok(await trigger.evaluate((el) => el.matches(":focus-visible")));
+  await capture("gallery-focus");
   await page.keyboard.press("Enter");
   await page.getByRole("dialog").waitFor();
   for (let i = 0; i < 4; i++) {
@@ -235,6 +289,14 @@ try {
     ),
     "",
   ];
+  report.push(
+    "## v0.2 상태 캡처",
+    "",
+    ...captured.map((n) => "- [" + n + "](screenshots/states/" + n + ".png)"),
+    "",
+    "[v0.1 기준 캡처](screenshots/v0.1/) · 기준 커밋 59023ca",
+    "",
+  );
   await writeFile("VERIFICATION.md", report.join("\n"));
   console.log(
     "PASS",

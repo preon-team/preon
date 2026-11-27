@@ -39,3 +39,19 @@ WCAG 상대 휘도 계산. 일반 텍스트 목표 4.5:1, 포커스 링과 주�
 | PA-01 | [PC](screenshots/PA-01-1280.png) | [모바일](screenshots/PA-01-390.png) |
 | PA-03 | [PC](screenshots/PA-03-1280.png) | [모바일](screenshots/PA-03-390.png) |
 | gallery | [PC](screenshots/gallery-1280.png) | [모바일](screenshots/gallery-390.png) |
+
+## v0.2 상태 캡처
+
+- [EM-05-guided](screenshots/states/EM-05-guided.png)
+- [EM-05-stopped](screenshots/states/EM-05-stopped.png)
+- [EM-03-locked](screenshots/states/EM-03-locked.png)
+- [EM-13-retry](screenshots/states/EM-13-retry.png)
+- [CA-02-review](screenshots/states/CA-02-review.png)
+- [EM-09-correction](screenshots/states/EM-09-correction.png)
+- [EM-03-completed](screenshots/states/EM-03-completed.png)
+- [CA-13-blocked](screenshots/states/CA-13-blocked.png)
+- [CA-16-approved](screenshots/states/CA-16-approved.png)
+- [gallery-hover](screenshots/states/gallery-hover.png)
+- [gallery-focus](screenshots/states/gallery-focus.png)
+
+[v0.1 기준 캡처](screenshots/v0.1/) · 기준 커밋 59023ca

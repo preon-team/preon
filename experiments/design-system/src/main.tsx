@@ -16,26 +16,35 @@ import { Gallery } from "./Gallery";
 import { Icon } from "./shared";
 import "./tokens.css";
 import "./preview.css";
+import "./concept.css";
 
 type Workspace = {
   theme: Theme;
   module: boolean;
   assignedSpace: boolean;
   learned: boolean;
-  doc: DocState;
+  states: DocState[];
 };
 function fixture(theme: Theme): Workspace {
   return {
-    theme,
+    theme:
+      previewParams.has("specimen") && theme === initialTenant
+        ? previewParams.get("palette") === "green"
+          ? "green"
+          : "blue"
+        : theme,
     module: theme === "blue",
     assignedSpace: theme === "blue",
     learned: false,
-    doc: "미제출",
+    states: ["미제출", "보완 요청", "승인", "검수 대기", "승인"],
   };
 }
+const previewParams = new URLSearchParams(location.search);
+const initialTenant =
+  previewParams.get("tenant") === "green" ? "green" : "blue";
 function App() {
   const [screen, setScreen] = useState(currentScreen);
-  const [tenant, setTenant] = useState<Theme>("blue");
+  const [tenant, setTenant] = useState<Theme>(initialTenant);
   const [data, setData] = useState({
     blue: fixture("blue"),
     green: fixture("green"),
@@ -43,6 +52,15 @@ function App() {
   const current = data[tenant];
   function patch(values: Partial<Workspace>) {
     setData((all) => ({ ...all, [tenant]: { ...all[tenant], ...values } }));
+  }
+  function changeDocument(index: number, state: DocState) {
+    setData((all) => ({
+      ...all,
+      [tenant]: {
+        ...all[tenant],
+        states: all[tenant].states.map((s, i) => (i === index ? state : s)),
+      },
+    }));
   }
   const role: Role =
     screen.id === "gallery" ? "EM" : (screen.id.slice(0, 2) as Role);
@@ -65,6 +83,7 @@ function App() {
   return (
     <div
       className="app"
+      data-specimen={new URLSearchParams(location.search).has("specimen")}
       data-role={gallery ? "gallery" : role}
       data-theme={current.theme}
     >
@@ -82,22 +101,6 @@ function App() {
         <a className="logo" href="#EM-03" aria-label="PreOn 첫 화면">
           <span className="mark">P</span>PreOn
         </a>
-        <label className="vertical rolePick">
-          역할 미리보기
-          <select
-            value={gallery ? "gallery" : role}
-            onChange={(e) =>
-              go(screens.find((s) => s.id.startsWith(e.target.value))!.id)
-            }
-          >
-            {Object.entries(roles).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-            <option value="gallery">Design System</option>
-          </select>
-        </label>
         <nav aria-label="화면">
           {screens
             .filter(
@@ -125,9 +128,24 @@ function App() {
       </aside>
       <main id="content">
         <header className="top">
-          <span>
-            {gallery ? "Design System" : roles[role]} <b>/</b> {screen.name}
-          </span>
+          <strong>디자인 리뷰</strong>
+          <code>{gallery ? "ELI UI" : screen.id}</code>
+          <label className="vertical rolePick">
+            역할 미리보기
+            <select
+              value={gallery ? "gallery" : role}
+              onChange={(e) =>
+                go(screens.find((s) => s.id.startsWith(e.target.value))!.id)
+              }
+            >
+              {Object.entries(roles).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+              <option value="gallery">Design System</option>
+            </select>
+          </label>
           <label>
             기업{" "}
             <select
@@ -146,23 +164,29 @@ function App() {
         <div className="canvas">
           <div className="heading">
             <div>
-              <small>{gallery ? "COMPONENT LIBRARY" : tenants[tenant]}</small>
+              <small>
+                {gallery
+                  ? "COMPONENT LIBRARY"
+                  : screen.id === "PA-01"
+                    ? "플랫폼 운영 · 전체 기업"
+                    : tenants[tenant]}
+              </small>
               <h1 tabIndex={-1} ref={heading}>
                 {screen.title}
               </h1>
             </div>
-            <code>{gallery ? "ELI UI" : screen.id}</code>
           </div>
           {gallery ? (
-            <Gallery />
+            <Gallery tenant={tenant} theme={current.theme} />
           ) : role === "EM" ? (
             <Employee
               key={tenant + screen.id}
               id={screen.id}
               learned={current.learned}
               onLearn={() => patch({ learned: true })}
-              doc={current.doc}
-              onSubmit={() => patch({ doc: "검수 대기" })}
+              doc={current.states[0]}
+              states={current.states}
+              change={changeDocument}
               space={current.assignedSpace}
             />
           ) : (
@@ -173,8 +197,8 @@ function App() {
               selectTenant={setTenant}
               theme={current.theme}
               setTheme={(theme) => patch({ theme })}
-              doc={current.doc}
-              review={(doc) => patch({ doc })}
+              states={current.states}
+              change={changeDocument}
               module={current.module}
               setModule={(module) => patch({ module })}
             />

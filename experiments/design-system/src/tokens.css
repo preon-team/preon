@@ -64,3 +64,14 @@
   --nav-ink: #f5f7ff;
   --nav-active: #334961;
 }
+
+/* Shared office, journey map, and document feedback surfaces. */
+.app {
+  --forest: #234e48;
+  --leaf: #d9edbe;
+  --map-ground: #f3f3df;
+  --map-line: #94aa87;
+  --soft: #edf2f0;
+  --amber: #784a17;
+  --peach: #fcf0dc;
+}

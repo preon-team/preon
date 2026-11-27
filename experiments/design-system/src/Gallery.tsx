@@ -3,9 +3,9 @@ import { Action, Section, Status } from "./shared";
 import { TextField } from "./components/ui/text-field";
 import { ProgressIndicator } from "./components/ui/progress-indicator";
 import { Modal } from "./components/ui/modal";
-import { screens } from "./catalog";
+import { screens, type Theme } from "./catalog";
 
-export function Gallery() {
+export function Gallery({ tenant, theme }: { tenant: Theme; theme: Theme }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("기본");
   return (
@@ -26,7 +26,7 @@ export function Gallery() {
           ))}
         </div>
         <p className="typeSample">함께 시작하는 첫날</p>
-        <small>Pretendard Variable · 제목 32–44 / 본문 16 / 레이블 14</small>
+        <small>Pretendard Variable · 제목 28–40 / 본문 16 / 레이블 14</small>
       </Section>
       <Section title="공통 컴포넌트">
         <div className="actions">
@@ -59,7 +59,11 @@ export function Gallery() {
               aria-describedby={mode === "오류" ? "mission-error" : undefined}
               state={mode === "오류" ? "error" : "default"}
             />
-            {mode === "오류" && <p id="mission-error" role="alert">미션 이름을 입력하세요.</p>}
+            {mode === "오류" && (
+              <p id="mission-error" role="alert">
+                미션 이름을 입력하세요.
+              </p>
+            )}
           </>
         )}
         <Modal
@@ -71,19 +75,53 @@ export function Gallery() {
           onPositiveAction={() => setOpen(false)}
         />
       </Section>
-      <Section title="역할별 표현">
-        <div className="swatches">
+      <Section title="역할별 레이아웃 비교">
+        <div className="specimens">
           {[
-            ["Employee", "22px · 지도와 다음 행동"],
-            ["Company Admin", "12px · 운영 지표와 검수"],
-            ["PreOn Admin", "6px · 기업 비교 표"],
-          ].map(([name, detail]) => (
-            <div key={name}>
-              <strong>{name}</strong>
-              <small>{detail}</small>
-            </div>
+            ["EM-03", "Employee", "여정 노드 · Guide 패널"],
+            ["CA-01", "Company Admin", "검수 대상 · 진행 단계"],
+            ["PA-01", "PreOn Admin", "기업 행 · 설정 범위"],
+          ].map(([id, role, parts]) => (
+            <figure key={id}>
+              <div className="frame" inert>
+                <iframe
+                  tabIndex={-1}
+                  title={role + " 레이아웃 견본"}
+                  src={
+                    "/?specimen=1&tenant=" +
+                    tenant +
+                    "&palette=" +
+                    theme +
+                    "#" +
+                    id
+                  }
+                />
+              </div>
+              <figcaption>
+                <a href={"#" + id}>{role} ↗</a>
+                <small>{parts}</small>
+              </figcaption>
+            </figure>
           ))}
         </div>
+      </Section>
+      <Section title="PreOn 전용 컴포넌트">
+        <div className="directory">
+          {[
+            ["EM-03", "여정 노드와 Guide 패널"],
+            ["EM-13", "상황 미션 카드"],
+            ["CA-02", "서류 검수 행"],
+            ["CA-16", "콘텐츠 편집기"],
+          ].map(([id, n]) => (
+            <a key={id} href={"#" + id}>
+              {n} ↗
+            </a>
+          ))}
+        </div>
+        <small>
+          공통 컴포넌트 버튼에 포인터를 올리거나 Tab으로 이동해 호버와 포커스를
+          비교하세요.
+        </small>
       </Section>
       <Section title="대표 화면">
         <div className="directory">
