@@ -98,6 +98,10 @@
 | PD-082 | Guide 구현 후보 | 이벤트와 미션·이동 상태를 바탕으로 안내한다. 사용자가 동의하면 동행하고 중단 또는 직접 목적지 지정으로 제어권을 돌려준다. | 기술 채택 권장 · 팀 승인 대기 |
 | PD-083 | 렌더러 재검토 기준 | 실제 에셋과 목표 기기에서 SVG 경로의 성능 한계를 확인한 뒤 Canvas·PixiJS 도입을 재검토한다. | 기술 채택 권장 · 팀 승인 대기 |
 | PD-084 | Codex 하네스 범위 | ELI 하네스는 격리된 작업에서 제한 도입을 검토한다. 자동 실행과 적용 범위는 별도 검토한다. | 기술 채택 권장 · 팀 승인 대기 |
+| PD-085 | Employee 디자인 | Playful Learning | 사용자 확정 · 팀 승인 대기 |
+| PD-086 | Company Admin 디자인 | Professional + Immersive | 사용자 확정 · 팀 승인 대기 |
+| PD-087 | PreOn Admin 디자인 | Professional SaaS | 사용자 확정 · 팀 승인 대기 |
+| PD-088 | PreOn 기본 브랜드 색 | Blue #3584FB | 사용자 확정 · 팀 승인 대기 |
 
 ## 상충 가능성 및 정리 원칙
 
@@ -122,6 +126,8 @@
 - PD-076은 PD-018·023·028의 적용 시점을, PD-077은 PD-028의 게시 조건을 구체화한다. PD-078은 PD-027·030의 게시/이수 원칙을, PD-079는 PD-011의 완료 후 접근 조건을 구체화한다.
 - PD-080·084는 PD-019·073~075의 신규 구조 및 선별 재사용과 양립한다. PD-081·083은 PD-040~046의 공간 방향을 구현하는 후보이며, Canvas·PixiJS 재검토는 2D 렌더링에 한정된다. PD-082는 PD-042~044의 클릭 이동·동의 기반 동행을 유지한다. 직접 목적지 지정은 클릭 이동을 뜻하며 연속 키 입력 조작은 기존 초기 제외 범위를 따른다.
 - PD-076~079는 사용자 확정을 기록했다. PD-080~084는 기술 검증에서 도출한 권장안이다. 팀 승인과 고객 검증은 대기 중이다. [추적표](../02-product/REQUIREMENTS_MATRIX.md) · [ELI 검증 보고서](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/ELI_FEASIBILITY_REPORT.md) · [공간 검증 보고서](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/VIRTUAL_SPACE_FEASIBILITY_REPORT.md) · [격리 데모 실행 안내](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/experiments/interaction/README.md)
+
+PD-085~088의 디자인 표현과 기업별 변형은 [디자인 시스템](../03-design/DESIGN_SYSTEM.md)에서 검토한다. 고객 검증은 대기 중이다.
 
 ## 변경 기록 원칙
 

@@ -1,0 +1,44 @@
+# PreOn 디자인 시스템 미리보기
+
+ELI 소스 컴포넌트를 설치한 독립 React·TypeScript·Vite 앱이다. 가상 기업 두 곳에서 세 역할의 대표 화면 10개와 공통 컴포넌트 갤러리를 검토한다.
+
+## 실행
+
+Node.js 24.22.3 사용.
+
+```sh
+npm ci
+npm run dev
+```
+
+저장소 루트에서 `experiments/design-system`으로 이동한 뒤 위 명령을 실행한다. Vite가 표시한 주소의 `/design-system`은 갤러리, `/#EM-03`은 입사자 여정이다. 상단 기업 선택과 역할 메뉴로 가상 데이터를 전환한다.
+
+`npm run build` 후 `node verify.mjs`를 실행하면 설치된 Google Chrome을 사용해 검증표와 1280px·390px PNG를 다시 만든다. Playwright는 빌드된 앱을 임시 로컬 포트로 열고 종료한다. [스크린샷과 검증표](VERIFICATION.md) · [설계 및 추적 관계](../../docs/03-design/DESIGN_SYSTEM.md)
+
+기존 설치의 Vite 8.0.13에서 npm audit가 높은 심각도 경고를 보고해 미리보기의 Vite를 8.1.7로 올렸다. `npm run build`는 TypeScript 검사와 정적 빌드를 실행한다.
+
+## 설치 기준
+
+| 항목 | 버전 |
+| --- | --- |
+| Node.js | 24.22.3 |
+| React · React DOM | 19.3.0 |
+| TypeScript · Vite | 5.9.3 · 8.1.7 |
+| ELI CLI · UI 콘텐츠 · Codex 하네스 | 0.6.0 · 0.3.0 · 0.6.0 |
+| Pretendard | 1.3.9 |
+
+CLI에서 `init`, `add button badge progress-indicator text-field modal`, `harness --agent codex`를 실행했다. 의존성은 npm 잠금 파일, UI와 하네스는 `.eli/`의 설치 기록에 고정했다. `npx --no-install eli-design status --json`으로 상태를 확인할 수 있다.
+
+ELI UI와 스킬의 MIT 고지를 설치 경로에 보존했다. Pretendard는 npm 패키지에서 불러오며 SIL Open Font License 1.1 원문을 public/licenses에 함께 제공한다. [ELI 공식 설치 안내](https://github.com/ELI-team/ELI#ai-에이전트가-읽는-설치-안내) · [ELI 라이선스](https://github.com/ELI-team/ELI/blob/2a5d8face8ddaf570ed1671b7f66179f24917004/LICENSE) · [Pretendard 라이선스](https://github.com/orioncactus/pretendard/blob/v1.3.9/LICENSE)
+
+## 미리보기 입력
+
+- Employee — Playful Learning
+- Company Admin — Professional + Immersive
+- PreOn Admin — Professional SaaS
+- 브랜드 색상 `#3584FB`, 글꼴 Pretendard
+- 디자인 레퍼런스 Duolingo, Gather, 토스, Linear, Notion, Stripe Dashboard
+
+## Codex 하네스
+
+스킬과 훅 설정은 이 폴더 안의 `.agents/`, `.codex/`에 있다. 공식 Codex 설정이 등록하는 자동 훅은 로컬 설치 정보를 읽는 SessionStart다. 함께 설치된 PostToolUse 검사 스크립트는 Codex 설정에 등록되지 않는다. 훅 신뢰 설정 및 전역 MCP 등록은 변경하지 않았다.
