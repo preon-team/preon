@@ -23,3 +23,7 @@
 ## 2026-11-28 검증 근거
 
 합성 데이터의 Fastify·PostgreSQL 로컬 시험 17건과 Windows React/Vite 빌드를 통과했다. Auth·Storage의 실제 서비스와 Linux 배포는 추가 검증이 필요하다. 서울 Lightsail과 같은 애플리케이션을 사용하는 서울 ECS/Fargate를 배포 하위 선택지로 문서 비교했다. VM 운영 담당, 월 비용, 복구 목표 및 서비스 실측 결과를 채택 검토에 첨부한다. **상태는 Draft / Proposed다.** [시험 결과·재현 방법·배포 비교](../04-engineering/CORE_STACK_VALIDATION.md)
+
+## Linux와 로컬 Supabase 통합 이후의 판단
+
+Linux 단독 17개와 실제 로컬 Supabase 통합 22개를 통과했다. React/Vite·Fastify·PostgreSQL·ELI·SVG는 승인 심의와 상세 설계의 잠정 기준으로 사용할 수 있다. 서버는 요청 시점의 기업·객체 인가를 확인하며 HR 파일의 직접 서명 URL 발급은 채택 기준에서 제외한다. 관리형 Supabase의 조직·프로젝트 설정과 Supavisor·CDN·파일 회수, 운영 자격증명은 전용 스테이징에서 재현한다. AWS 배포, 모델 품질, 운영 복구는 상세 설계와 병행 가능하며 파일럿 이전에 승인한다. **상태는 Draft / Proposed다.** [통합 실행 증거와 단계별 관문](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)

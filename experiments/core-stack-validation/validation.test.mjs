@@ -467,7 +467,7 @@ if (process.env.PREON_SUPABASE_INTEGRATION === '1') {
     assert.equal(await independent.text(), content);
   });
 
-  test('15 hosted-service roles denied at Data API and private DB boundaries', async () => {
+  test('15 Supabase roles denied at Data API and private DB boundaries', async () => {
     const { rows } = await lab.admin.query(`SELECT role,has_schema_privilege(role,'lab','USAGE') AS allowed
       FROM (VALUES ('anon'),('authenticated')) r(role) ORDER BY role`);
     assert.deepEqual(rows, [{ role: 'anon', allowed: false }, { role: 'authenticated', allowed: false }]);
@@ -492,23 +492,24 @@ if (process.env.PREON_SUPABASE_INTEGRATION === '1') {
     await assert.rejects(lab.api.query('SELECT id FROM storage.objects'), { code: '42501' });
     await assert.rejects(lab.worker.query('SELECT id FROM documents'), { code: '42501' });
 
-    const client = await lab.api.connect();
-    try {
-      const sample = () => one(client, `SELECT pg_backend_pid() AS pid,
-        (SELECT COALESCE(array_agg(DISTINCT tenant),'{}') FROM documents) AS tenants`);
-      const base = await sample();
-      assert.deepEqual(base.tenants, []);
-      for (const [tenant, end] of [['a', 'COMMIT'], ['b', 'ROLLBACK']]) {
+    const sample = client => one(client, `SELECT pg_backend_pid() AS pid,
+      (SELECT COALESCE(array_agg(DISTINCT tenant),'{}') FROM documents) AS tenants`);
+    const base = await sample(lab.single);
+    assert.deepEqual(base.tenants, []);
+    for (const [tenant, end] of [['a', 'COMMIT'], ['b', 'ROLLBACK']]) {
+      const client = await lab.single.connect();
+      try {
+        assert.deepEqual(await sample(client), base);
         await client.query('BEGIN');
         await client.query("SELECT set_config('preon.tenant',$1,true)", [tenant]);
-        assert.deepEqual(await sample(), { pid: base.pid, tenants: [tenant] });
+        assert.deepEqual(await sample(client), { pid: base.pid, tenants: [tenant] });
         await client.query(end);
-        assert.deepEqual(await sample(), base);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
       }
-    } finally {
-      await client.query('ROLLBACK');
-      client.release();
     }
+    assert.deepEqual(await sample(lab.single), base);
     const stored = await one(lab.admin, 'SELECT count(*)::int AS count FROM submissions WHERE version=99');
     assert.equal(stored.count, 0);
   });

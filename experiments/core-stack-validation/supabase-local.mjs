@@ -29,9 +29,9 @@ export async function startIntegration() {
     throw new Error('Expected a fresh CLI database');
   }
 
-  const pool = (user, password, application_name) => new Pool({
+  const pool = (user, password, application_name, max = 10) => new Pool({
     host: connection.hostname, port: Number(connection.port), database: 'postgres',
-    user, password, application_name, options: '-c search_path=lab -c statement_timeout=8000',
+    user, password, application_name, max, options: '-c search_path=lab -c statement_timeout=8000',
   });
   const admin = pool('postgres', decodeURIComponent(connection.password), 'preon-fixture');
   const pools = [admin];
@@ -51,7 +51,8 @@ export async function startIntegration() {
       REVOKE ALL ON ALL SEQUENCES IN SCHEMA lab FROM PUBLIC, anon, authenticated`);
     const api = pool('lab_api', apiPassword, 'preon-api');
     const worker = pool('lab_worker', workerPassword, 'preon-worker');
-    pools.push(api, worker);
+    const single = pool('lab_api', apiPassword, 'preon-api-reuse', 1);
+    pools.push(api, worker, single);
     const { rows: [{ server_version: version }] } = await admin.query('SHOW server_version');
 
     function client(key = PREON_ANON, authorization) {
@@ -114,7 +115,7 @@ export async function startIntegration() {
       return response.error ? null : response.data.user?.id ?? null;
     };
 
-    return { lab: { admin, api, worker, version, close }, url: PREON_URL, key: PREON_ANON, users,
+    return { lab: { admin, api, worker, single, version, close }, url: PREON_URL, key: PREON_ANON, users,
       client, service, asUser: token => client(PREON_ANON, token), bucket, storage, store, mailCode, verifyProvider };
   } catch (error) {
     await close();

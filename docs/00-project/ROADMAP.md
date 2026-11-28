@@ -40,14 +40,14 @@
 
 ## 통합 기준선 이후의 작업 순서
 
-**Draft · 순서와 완료 조건 제안.** 1단계 후보 비교를 마쳤다. 2단계의 로컬 핵심 기술 검증 17건을 통과했고 공급자·Linux·배포 통합 시험을 준비한다. 팀은 담당·일정과 주요 결정의 승인자를 정한다. 각 단계의 작업은 기존 Issue에 연결하고 검증 결과에 따라 다음 단계의 선택과 근거를 기록한다. [현재 상태와 인계](PROJECT_OVERVIEW.md) · [범위](../02-product/SCOPE.md) · [기능·화면·흐름 추적](../02-product/REQUIREMENTS_MATRIX.md)
+**Draft · 순서와 완료 조건 제안.** Linux 단독 회귀 17개와 실제 로컬 Supabase 통합 22개를 통과했다. 3단계의 핵심 조합 승인 심의를 요청할 수 있고, 잠정 기준으로 4단계 상세 설계를 시작할 수 있다. 호스팅·운영 검증은 별도 관문으로 병행한다. 팀은 담당·일정과 주요 결정의 승인자를 정한다. 각 단계의 작업은 기존 Issue에 연결하고 검증 결과에 따라 다음 단계의 선택과 근거를 기록한다. [현재 상태와 인계](PROJECT_OVERVIEW.md) · [범위](../02-product/SCOPE.md) · [기능·화면·흐름 추적](../02-product/REQUIREMENTS_MATRIX.md)
 
 | 순서 | 작업 및 기존 Issue | 종료 시 남길 산출물과 다음 단계 판단 |
 | --- | --- | --- |
 | 1 | 기술 스택 비교 및 채택 후보 선정 · [#30](https://github.com/preon-team/preon/issues/30) | 비교표·비용·재사용·승인 조건을 #48에 제출했다. B를 우선 검증하고 운영 여건에 따라 A를 재평가한다. |
-| 2 | 필수 기술 검증 · [#30](https://github.com/preon-team/preon/issues/30), [#33](https://github.com/preon-team/preon/issues/33) | [로컬 핵심 시험](../04-engineering/CORE_STACK_VALIDATION.md) 17건 통과. Linux, 실제 Supabase Auth·Storage, 호스팅 DB·복원, 배포 네트워크를 추가 검증한다. 서울 Lightsail과 Fargate는 문서와 비용 근거를 확인했다. |
-| 3 | 기술 스택 승인 · [#30](https://github.com/preon-team/preon/issues/30) | #14·23의 팀 검토 상태, 필수 시험, 월 예산, VM 또는 관리형 운영 담당과 처리국·복구 목표를 확인한다. [ADR-001](../06-decisions/ADR-001-core-stack.md)에 채택·재시험·보류 결정과 승인 이력을 남긴다. |
-| 4 | 시스템 아키텍처 상세 설계 · [#32](https://github.com/preon-team/preon/issues/32) | [아키텍처](../04-engineering/ARCHITECTURE.md)에 9개 도메인, API와 작업자 권한, 트랜잭션·비동기 경계, 환경 격리와 복구 경로를 구체화한다. Phase 1의 배포 단위 및 운영 책임을 검토한다. |
+| 2 | 필수 기술 검증 · [#30](https://github.com/preon-team/preon/issues/30), [#33](https://github.com/preon-team/preon/issues/33) | [로컬 핵심 시험](../04-engineering/CORE_STACK_VALIDATION.md) 17건 통과. [Linux·Supabase 통합](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)에서 17개 단독 및 22개 통합 통과. 호스팅 프로젝트의 Supavisor·CDN과 배포 네트워크는 스테이징에서 추가 확인한다. |
+| 3 | 기술 스택 승인 · [#30](https://github.com/preon-team/preon/issues/30) | #14·23의 팀 검토 상태와 로컬 통과 증거로 핵심 조합을 심의한다. 관리형 환경 설정과 배포 승인은 스테이징 증거, 월 예산, 운영 담당 및 처리국·복구 목표를 확인한다. [ADR-001](../06-decisions/ADR-001-core-stack.md)에 채택·재시험·보류 결정과 승인 이력을 남긴다. |
+| 4 | 시스템 아키텍처 상세 설계 · [#32](https://github.com/preon-team/preon/issues/32) | [아키텍처](../04-engineering/ARCHITECTURE.md)에 9개 도메인, API와 작업자 권한, 트랜잭션·비동기 경계, 환경 격리와 복구 경로를 구체화한다. Phase 1의 배포 단위 및 운영 책임을 검토한다. AWS 배포·AI 품질·운영 복구 시험은 설계와 병행한다. |
 | 5 | ERD 및 데이터 모델 · [#31](https://github.com/preon-team/preon/issues/31) | [ERD](../04-engineering/ERD.md)에 기업 키와 관계, 상태·버전·이수·감사 이력, 고유 제약·경합·마이그레이션을 정의한다. 기존 배정 보존과 재이수·철회 사례를 대조한다. |
 | 6 | API·인증·권한·보안 설계 · [#31](https://github.com/preon-team/preon/issues/31), [#33](https://github.com/preon-team/preon/issues/33) | [API](../04-engineering/API_SPEC.md)와 [보안](../04-engineering/SECURITY.md)에 역할·객체별 인가, 오류·멱등성, 제한 세션·회수, 서류·AI 데이터 경계와 위협 대응을 정의한다. 정책 판단이 필요한 사항은 원장·ADR 검토로 연결한다. |
 | 7 | 테스트 계획 · [#35](https://github.com/preon-team/preon/issues/35) | [테스트 계획](../05-qa/TEST_PLAN.md)과 [케이스](../05-qa/TEST_CASES.md)에 요구사항별 단위·DB·API·브라우저 검증과 정상·실패·동시성·복구를 연결한다. 파일럿 이전에 필요한 운영 시험을 명시한다. |

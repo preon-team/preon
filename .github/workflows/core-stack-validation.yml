@@ -6,9 +6,6 @@ on:
       - 'experiments/core-stack-validation/**'
       - 'experiments/design-system/**'
       - '.github/workflows/core-stack-validation.yml'
-  push:
-    branches:
-      - 'test/30-supabase-integration'
   workflow_dispatch:
 
 permissions:

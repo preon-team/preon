@@ -36,3 +36,20 @@ if ($LASTEXITCODE -eq 0) { npm test }
 | `validation.test.mjs` | 정상·차단·실패 후 복구와 실제 DB 잠금·행 결과를 검증 |
 
 이 실행은 로컬 애플리케이션의 권한·트랜잭션 설계 증거다. 초대 증명과 파일 접근은 합성 어댑터이고, React 갤러리는 독립 빌드로 확인했다. Supabase Auth·Storage, 메일, Linux 이미지 및 AWS 배포 재현은 [후속 시험 표](../../docs/04-engineering/CORE_STACK_VALIDATION.md#채택-전-남은-검증)에서 추적한다.
+
+## 실제 Supabase 서비스와 함께 재현
+
+CI의 `linux-regression`은 기존 17개와 갤러리 빌드를 실행한다. `local-supabase`는 전용 Ubuntu 러너에서 CLI **2.108.0**을 실행한다. 같은 17개를 CLI의 PostgreSQL, 실제 Auth JWT로 인증한 일반 사용자, 실제 private Storage에 연결해 다시 실행하고 공급자 통합 시험 5개를 추가한다. 제안 경합 회귀의 제한 세션과 AI 수신자는 기존 합성 fixture이며, 실제 초대 메일과 제한 세션 교환은 추가 시험에서 확인한다.
+
+Docker 호환 런타임이 있는 **별도 일회용 체크아웃**에서 아래 Bash 명령을 실행한다. 프로젝트 ID는 `preon-core-integration`, 포트는 API 55321, DB 55322, Mailpit 55324다. 시험은 해당 루프백 주소만 받으며 실험 스키마가 아직 없는 새 인스턴스를 요구한다. 메일은 Mailpit으로 전달하고 계정은 예약된 `example.test` 주소만 사용한다.
+
+```bash
+cd experiments/core-stack-validation
+npm ci --engine-strict
+npx --yes supabase@2.108.0 start \
+  --exclude studio,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor > /dev/null
+set -o pipefail
+npx --yes supabase@2.108.0 status --output json | node run-supabase.mjs
+```
+
+전용 실험 스택만 종료할 때 `npx --yes supabase@2.108.0 stop --no-backup`을 실행한다. 이 명령은 해당 실험 DB 데이터를 폐기한다. 다음 실행에는 새 스택이 필요하다. 상태 JSON에는 로컬 테스트 키가 있으므로 그대로 출력·공유하지 않는다. 검증 스택의 Mailpit 템플릿과 서비스 키는 합성 데이터 검증용이다. [현재 채택 판단과 남은 시험](../../docs/04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)
