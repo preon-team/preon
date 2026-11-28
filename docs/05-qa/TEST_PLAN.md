@@ -3,15 +3,15 @@
 ## 문서 관리
 
 - 기준일: 2026-11-28
-- 기준 커밋: 최신 `main` (`ec6ac0b596727c763b327a37ff25e03dc4ab71d7`, PR #54 병합 · `ARCHITECTURE.md` `418a8a7` 반영) · 역사적 제품 기준선 스냅샷 `122d5c68778974ecd18d7f6526aa022cb320e530`
+- 기준 커밋: 최신 `main` (`05230f363e7b51b5948467ef9a1fb6e4ae14d761`, PR #54·#57·#59 병합 · `ARCHITECTURE.md`·`ERD.md`·`API_SPEC.md` 반영) · 역사적 제품 기준선 스냅샷 `122d5c68778974ecd18d7f6526aa022cb320e530`
 - 상태: Draft / 팀 승인 대기
 - 작성 책임자: 미정 (팀 지정 대기)
 - 검토자: 미정 (팀 지정 대기)
 - 목적: PreOn Core(Phase 1) 통합 요구사항 기준선(PD 102, FR 48, NFR 8, BR 14, 논리 화면 53, UF 13)에 대한 QA 전략, 검증 계층, 진입·종료 기준 및 설계 확정 대기 항목을 정의한다.
 - 연결 Issue: [#35 QA 및 고객 검증 계획 수립](https://github.com/preon-team/preon/issues/35) (연계: [#14](https://github.com/preon-team/preon/issues/14), [#23](https://github.com/preon-team/preon/issues/23), [#30](https://github.com/preon-team/preon/issues/30), [#31](https://github.com/preon-team/preon/issues/31), [#32](https://github.com/preon-team/preon/issues/32), [#33](https://github.com/preon-team/preon/issues/33), [#34](https://github.com/preon-team/preon/issues/34), [#36](https://github.com/preon-team/preon/issues/36), [#37](https://github.com/preon-team/preon/issues/37))
-- 기준 문서: [PRD](../02-product/PRD.md) · [제품 범위](../02-product/SCOPE.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [비즈니스 규칙](../02-product/BUSINESS_RULES.md) · [요구사항 추적표](../02-product/REQUIREMENTS_MATRIX.md) · [OJT 콘텐츠 명세](../02-product/OJT_INITIAL_CONTENT.md) · [사용자 흐름](../03-design/USER_FLOW.md) · [화면 인벤토리](../03-design/SCREEN_INVENTORY.md) · [디자인 시스템](../03-design/DESIGN_SYSTEM.md) · [기술 스택](../04-engineering/TECH_STACK.md) · [아키텍처](../04-engineering/ARCHITECTURE.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md) · [제품 의사결정 원장](../06-decisions/PRODUCT_DECISIONS.md) · [테스트 케이스](TEST_CASES.md) · [출시 체크리스트](RELEASE_CHECKLIST.md)
+- 기준 문서: [PRD](../02-product/PRD.md) · [제품 범위](../02-product/SCOPE.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [비즈니스 규칙](../02-product/BUSINESS_RULES.md) · [요구사항 추적표](../02-product/REQUIREMENTS_MATRIX.md) · [OJT 콘텐츠 명세](../02-product/OJT_INITIAL_CONTENT.md) · [사용자 흐름](../03-design/USER_FLOW.md) · [화면 인벤토리](../03-design/SCREEN_INVENTORY.md) · [디자인 시스템](../03-design/DESIGN_SYSTEM.md) · [기술 스택](../04-engineering/TECH_STACK.md) · [아키텍처](../04-engineering/ARCHITECTURE.md) · [ERD](../04-engineering/ERD.md) · [API 명세](../04-engineering/API_SPEC.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md) · [제품 의사결정 원장](../06-decisions/PRODUCT_DECISIONS.md) · [테스트 케이스](TEST_CASES.md) · [출시 체크리스트](RELEASE_CHECKLIST.md)
 
-> 이 문서는 팀 승인 전 기획 기준선과 잠정 기술 후보(조합 B, ADR-001 Draft / Proposed) 및 `main`에 병합된 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 아키텍처 초안)를 반영한 초안이다. 기존 실험 스파이크의 테스트 통과는 기술 타당성 증거이며, 실제 제품 동작·보안 인증·파일럿 적합성 완료를 의미하지 않는다. 비식별화 대기 중인 [PR #40](https://github.com/preon-team/preon/pull/40) 및 실제 고객 개인정보가 포함된 자료는 테스트 설계·실행·외부 AI 호출에서 전면 배제한다.
+> 이 문서는 팀 승인 전 기획 기준선과 잠정 기술 후보(조합 B, ADR-001 Draft / Proposed), `main`에 병합된 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 아키텍처 초안) 및 [PR #59](https://github.com/preon-team/preon/pull/59)(#31 ERD·API 상세 설계 초안)를 반영한 초안이다. 기존 실험 스파이크의 테스트 통과는 기술 타당성 증거이며, 실제 제품 동작·보안 인증·파일럿 적합성 완료를 의미하지 않는다. 비식별화 대기 중인 [PR #40](https://github.com/preon-team/preon/pull/40) 및 실제 고객 개인정보가 포함된 자료는 테스트 설계·실행·외부 AI 호출에서 전면 배제한다.
 
 ## 1. 목표와 범위
 
@@ -41,16 +41,16 @@
 | **디자인 시스템 브라우저 검증** ([VERIFICATION.md](../../experiments/design-system/VERIFICATION.md), [DESIGN_SYSTEM.md](../03-design/DESIGN_SYSTEM.md)) | Chrome Playwright로 대표 화면 10개 + 갤러리, 1280/390/320px 가로 넘침 0건, 콘솔 오류 0건, WCAG 명암비, 키보드 포커스·Esc 복귀, 가상 테마 격리, 필수 0개 게시 차단 UI, 모의 검수 확인. | 브라우저 메모리 가상 데이터 사용. 새로고침 시 초기화. 나머지 43개 논리 화면, 실제 API 연동, 스크린 리더, 실기기, Safari/Edge/Firefox 미검증. | 53개 논리 화면(23개 독립 페이지 + 30개 하위 표현) 전체 실제 API 연동 Playwright E2E, 스크린 리더 과업, 멀티 브라우저·실기기 검증. |
 | **ELI·2.5D 공간 타당성 검증** ([ELI_FEASIBILITY_REPORT.md](../04-engineering/ELI_FEASIBILITY_REPORT.md), [VIRTUAL_SPACE_FEASIBILITY_REPORT.md](../04-engineering/VIRTUAL_SPACE_FEASIBILITY_REPORT.md)) | React 19.3.0 / Vite 8.1.7 / ELI UI 0.3.0 빌드 통과. 6×6 SVG 등각 공간에서 33×36 BFS 경로, 클릭 이동, Guide 동행 동의·중단, 일반/공간 단일 미션 공유 진도, 90프레임 간격 p95 16.9ms 확인. | 소규모 합성 장면(6×6)과 브라우저 로컬 저장소 기준. 대규모 승인 에셋, 다중 구역 해금/공개 일정, 서버 권한 동기화, 오프라인/실패 복구 미검증. | 실제 공간 템플릿·에셋 규모에서 목표 PC/모바일 기기 프레임 p95·메모리·축소 모션·키보드/낭독기 대체 경로 검증(성능 미달 시 Canvas/PixiJS 재검토 기준 적용, PD-083). |
 
-## 3. PR #54 / #31 / #33 설계 확정 대기 항목 (잠정 테스트 범위)
+## 3. PR #54 / #59(#31) / #33 설계 확정 대기 항목 (잠정 테스트 범위)
 
-현재 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 시스템 아키텍처 초안) 및 후속 #31(ERD/API)·#33(보안)에서 논의·보완 중인 아래 4개 영역은 계약 확정 전까지 **`[잠정 테스트 · 설계 확정 대기]`** 상태로 분류한다. 설계 확정 시 [TEST_CASES.md](TEST_CASES.md#6-설계-확정-대기-잠정-테스트-pr-54--31--33-연동)의 `TC-PROV-01`~`TC-PROV-08`을 공식 제품 테스트로 승격한다.
+`main`에 병합된 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 아키텍처 초안) 및 [PR #59](https://github.com/preon-team/preon/pull/59)(#31 ERD·API 초안, `05230f3`)의 계약 초안을 반영하되, #33 세부 권한표·인증 증명 교환·운영 승인 절차 및 실제 실행·호스팅·팀 승인(#23 포함)이 완료되기 전까지 아래 4개 영역은 **`[잠정 테스트 · 설계 확정 대기]`(`PROV-LOCK`)** 상태로 유지한다. 실제 구현·실행 검증과 팀 승인 후 [TEST_CASES.md](TEST_CASES.md#6-설계-확정-대기-잠정-테스트-pr-54--59--33-연동)의 `TC-PROV-01`~`TC-PROV-08`을 공식 제품 통과 기준으로 승격한다.
 
-| 논의 영역 | 미확정 / 보완 대기 쟁점 | 잠정 테스트 ID | 확정 선행 문서 |
+| 논의 영역 | #59 계약 반영 및 미확정·실행 대기 쟁점 | 잠정 테스트 ID | 확정 선행 문서 |
 |---|---|---|---|
-| **1. 인증·세션 계약** | 브라우저↔Fastify 세션 매체 통일(`HttpOnly; Secure; SameSite=Lax` 앱 쿠키 + CSRF), 제한 세션→정식 세션 승격 시 기존 세션 폐기, **기업별 회수(A 차단·B 유지) vs 전체 계정 회수(전역 차단)** 분리, 관리자 인증 강화(MFA/재인증/TTL), 이메일 변경 시 입사자 ID(`hire_id`)·구성원·인증 주체·이력 연속성 | `TC-PROV-01`, `TC-PROV-02` | PR #54(#32), #31 `API_SPEC.md`, #33 `SECURITY.md` |
-| **2. DB 역할 및 감사 경계** | `PA-01/02` 전역 `tenants` 목록·생성과 `PA-03~06` 인가된 단일 `preon.tenant` 강제, `PA-05` 승인·게시 전이(API·DB) 차단, HR 민감 테이블 0권한 차단, 업무 롤백 시에도 거부(403)/충돌(409)/오류(500) 및 미식별 테넌트 차단 감사를 보존하는 독립 트랜잭션 경계 | `TC-PROV-03`, `TC-PROV-04` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
-| **3. 파일 상태 머신 및 Storage 격리** | **최신 접수본 · 최신 검수 가능본 · 승인본** 3포인터 분리, 스캔 대기/실패 중 구버전 검수 차단, 늦은 스캔 결과 포인터 역행 금지, `CA-10` 최신 실패본 재제출 안내(원문 비노출·중복/구버전 차단·이수 보존), `SERVICE_ROLE_KEY` 제거 및 HR/교육 버킷 물리 격리(범위 제한 자격증명+RLS vs S3/IAM), 입사 제안 첨부 프록시, 진행 중 스트림 회수 | `TC-PROV-05`, `TC-PROV-06` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
-| **4. AI 송신 정책 및 비동기 경계** | 외부 DNS·TCP·TLS·HTTP 쓰기·응답 대기 중 DB 트랜잭션·행 잠금·잠금용 연결 0건, **최종 DB 재확인 커밋↔첫 자료 바이트 인계** 구간의 철회 경합을 순서화하는 공통 송신 관문(소유권 상실·전환·백프레셔·`uncertain` 자동 재송신 0건, 검증 전 실자료 송신 기본 차단), 공급자별 자료 보존·전송 조건(공통 옵션 가정 금지) 및 한국어 합성 20종 평가 | `TC-PROV-07`, `TC-PROV-08` | PR #54(#32), #33 `SECURITY.md`, #30 `ADR-001` |
+| **1. 인증·세션 계약** | `HttpOnly; Secure; SameSite=Lax` 불투명 앱 쿠키 + Origin/CSRF, `app_session` `scope`별(`platform`/`portal`/`offer`) 필수/NULL `CHECK` 및 기업 문맥 전 `인증 전용 세션 해석` 단건 digest 조회, 제한→정식 승격 시 구 세션 폐기, **기업별 회수(`POST T/members/{id}/revoke`) vs 전체 계정 회수(`POST A/security/identities/{id}/revoke`, 공급자 로그아웃 결과와 독립)**, 공급자 검증 기반 **인증 이메일 변경(`POST A/account/email-changes*`)** 및 `hire_id`·이력 연속성, `401 session_required`/`403 access_denied`/`404 not_found` 전제 구분 | `TC-PROV-01`, `TC-PROV-02` | PR #54(#32), PR #59(#31), #33 `SECURITY.md` |
+| **2. DB 역할 및 감사 경계** | `인증 전용 세션 해석`(단건 digest 전용)·테넌트 API·플랫폼 API(`PA-01/02` 전역 `tenants` vs `PA-03~06` 단일 `preon.tenant`, `PA-05` 승인·게시 및 HR 테이블 0권한 차단)·작업자 역할 분리, `Audit & Security · 감사`(append-only)와 `비동기 작업과 멱등성`(`outbox`/`job`/`job_attempt`/`idempotency_record`) 권한 분리, 업무 롤백 시 거부·충돌·오류·미식별 테넌트 감사의 독립 커밋 | `TC-PROV-03`, `TC-PROV-04` | PR #54(#32), PR #59(#31), #33 `SECURITY.md` |
+| **3. 파일 상태 머신 및 Storage 격리** | 서류 3포인터(**최신 접수본·검수 가능본·승인본**), `document_reviewer_scope`(동일 기업 비지정 `C` 보호 바이트 0), `CA-10` 최신 실패본 안내(`resubmit_notice` 복합 FK+`UNIQUE`, 멱등 `noticeId` vs `409 stale_version`/`invalid_state`), `offer_attachment` 격리·검사·발행 직렬화(`409 invalid_state`, 무첨부 비강제) 및 통과 후 `C`/기수락 본인 `E`/지정 `O` 중계 구분(유효 `O`의 `tenantId` 불일치 조회 전 `403`), `SERVICE_ROLE_KEY` 제거 및 버킷 물리 격리·진행 중 스트림 회수 | `TC-PROV-05`, `TC-PROV-06` | PR #54(#32), PR #59(#31), #33 `SECURITY.md` |
+| **4. AI 송신 정책 및 비동기 경계** | 외부 DNS·TCP·TLS·HTTP 쓰기·응답 대기 중 DB 트랜잭션·행 잠금·잠금용 연결 0건, **최종 DB 재확인 커밋↔첫 자료 바이트 인계** 구간의 철회 경합을 순서화하는 공통 송신 관문(소유권 상실·전환·백프레셔·`uncertain` 자동 재송신 0건, 검증 전 실자료 송신 기본 차단), 공급자별 자료 보존·전송 조건(공통 옵션 가정 금지) 및 한국어 합성 20종 평가 | `TC-PROV-07`, `TC-PROV-08` | PR #54(#32), PR #59(#31), #33 `SECURITY.md`, #30 `ADR-001` |
 
 ## 4. 검증 유형, 도구 및 책임
 
