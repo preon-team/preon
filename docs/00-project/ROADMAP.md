@@ -40,14 +40,14 @@
 
 ## 통합 기준선 이후의 작업 순서
 
-**Draft · 순서와 완료 조건 제안.** 풀 종료 회귀를 포함한 Linux 18개와 실제 로컬 Supabase 통합 23개를 통과했다. 공통 개발 기준을 main으로 통합했고 4단계 상세 설계를 시작할 수 있다. 3단계 핵심 조합의 승인 심의는 별도로 진행한다. 호스팅·운영 검증은 별도 관문으로 병행한다. 팀은 담당·일정과 주요 결정의 승인자를 정한다. 각 단계의 작업은 기존 Issue에 연결하고 검증 결과에 따라 다음 단계의 선택과 근거를 기록한다. [현재 상태와 인계](PROJECT_OVERVIEW.md) · [범위](../02-product/SCOPE.md) · [기능·화면·흐름 추적](../02-product/REQUIREMENTS_MATRIX.md)
+**Draft · 순서와 완료 조건 제안.** 풀 종료 회귀를 포함한 Linux 18개와 실제 로컬 Supabase 통합 23개를 통과했다. 공통 개발 기준은 `main`에 통합됐으며, 4단계 상세 설계는 Draft PR #54에서 진행 중이다. 3단계 핵심 조합의 승인 심의는 별도로 진행한다. 호스팅·운영 검증은 별도 관문으로 병행한다. 팀은 담당·일정과 주요 결정의 승인자를 정한다. 각 단계의 작업은 기존 Issue에 연결하고 검증 결과에 따라 다음 단계의 선택과 근거를 기록한다. [현재 상태와 인계](PROJECT_OVERVIEW.md) · [범위](../02-product/SCOPE.md) · [기능·화면·흐름 추적](../02-product/REQUIREMENTS_MATRIX.md)
 
 | 순서 | 작업 및 기존 Issue | 종료 시 남길 산출물과 다음 단계 판단 |
 | --- | --- | --- |
 | 1 | 기술 스택 비교 및 채택 후보 선정 · [#30](https://github.com/preon-team/preon/issues/30) | 비교표·비용·재사용·승인 조건을 #48에 제출했다. B를 우선 검증하고 운영 여건에 따라 A를 재평가한다. |
 | 2 | 필수 기술 검증 · [#30](https://github.com/preon-team/preon/issues/30), [#33](https://github.com/preon-team/preon/issues/33) | [로컬 핵심 시험](../04-engineering/CORE_STACK_VALIDATION.md) 17건 통과. [Linux·Supabase 통합](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)에서 기존 시험과 풀 종료 회귀를 포함해 18개 단독 및 23개 통합 통과. 호스팅 프로젝트의 Supavisor·CDN과 배포 네트워크는 스테이징에서 추가 확인한다. |
 | 3 | 기술 스택 승인 · [#30](https://github.com/preon-team/preon/issues/30) | #14·23의 팀 검토 상태와 로컬 통과 증거로 핵심 조합을 심의한다. 관리형 환경 설정과 배포 승인은 스테이징 증거, 월 예산, 운영 담당 및 처리국·복구 목표를 확인한다. [ADR-001](../06-decisions/ADR-001-core-stack.md)에 채택·재시험·보류 결정과 승인 이력을 남긴다. |
-| 4 | 시스템 아키텍처 상세 설계 · [#32](https://github.com/preon-team/preon/issues/32) | [아키텍처](../04-engineering/ARCHITECTURE.md)에 9개 도메인, API와 작업자 권한, 트랜잭션·비동기 경계, 환경 격리와 복구 경로를 구체화한다. 최신 origin/main에서 시작하고 9개 도메인 간 책임, 기업 격리·권한 회수, 데이터·작업 경계를 수용 기준에 연결한다. AWS 배포·AI 품질·운영 복구 시험은 설계와 병행한다. |
+| 4 | 시스템 아키텍처 상세 설계 · [#32](https://github.com/preon-team/preon/issues/32) | [아키텍처](../04-engineering/ARCHITECTURE.md)에 9개 도메인, API와 작업자 권한, 트랜잭션·비동기 경계, 환경 격리와 복구 경로를 구체화한다. [Draft PR #54](https://github.com/preon-team/preon/pull/54)에서 9개 도메인 간 책임, 기업 격리·권한 회수, 데이터·작업 경계를 수용 기준과 대조한다. AWS 배포·AI 품질·운영 복구 시험은 설계와 병행한다. |
 | 5 | ERD 및 데이터 모델 · [#31](https://github.com/preon-team/preon/issues/31) | [ERD](../04-engineering/ERD.md)에 기업 키와 관계, 상태·버전·이수·감사 이력, 고유 제약·경합·마이그레이션을 정의한다. 기존 배정 보존과 재이수·철회 사례를 대조한다. |
 | 6 | API·인증·권한·보안 설계 · [#31](https://github.com/preon-team/preon/issues/31), [#33](https://github.com/preon-team/preon/issues/33) | [API](../04-engineering/API_SPEC.md)와 [보안](../04-engineering/SECURITY.md)에 역할·객체별 인가, 오류·멱등성, 제한 세션·회수, 서류·AI 데이터 경계와 위협 대응을 정의한다. 정책 판단이 필요한 사항은 원장·ADR 검토로 연결한다. |
 | 7 | 테스트 계획 · [#35](https://github.com/preon-team/preon/issues/35) | [테스트 계획](../05-qa/TEST_PLAN.md)과 [케이스](../05-qa/TEST_CASES.md)에 요구사항별 단위·DB·API·브라우저 검증과 정상·실패·동시성·복구를 연결한다. 파일럿 이전에 필요한 운영 시험을 명시한다. |
@@ -62,5 +62,5 @@
 
 기획·설계와 기술 검증 PR의 통합 기준 커밋은 `8ce7fdf393c73af151e82037bfaa0d789dd74036`이다. [통합 커밋](https://github.com/preon-team/preon/commit/8ce7fdf393c73af151e82037bfaa0d789dd74036) · [병합 기록 및 운영 기준](PROJECT_OVERVIEW.md#main-통합과-승인-기록)
 
-- 다음 착수는 #32 상세 시스템 아키텍처다. 최신 `origin/main`을 확인하고 설계 범위를 PRD·기능명세의 수용 기준 및 ADR-001의 로컬 시험 결과와 연결한다. 데이터 모델과 API·보안 설계는 #31·#33에서 이어간다. Issue #32의 선행조건인 M2 산출물의 팀 검토·승인 상태는 #23에서 확인한다. [#32](https://github.com/preon-team/preon/issues/32) · [통합 검증](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)
+- [#32 상세 시스템 아키텍처](https://github.com/preon-team/preon/issues/32)의 검토 대상은 [Draft PR #54](https://github.com/preon-team/preon/pull/54)다. [현재 기준 브랜치·커밋](PROJECT_OVERVIEW.md#제품-목적과-기준-자료)과 [진행·미결 사항](PROJECT_OVERVIEW.md#현재-진행과-미결-사항)을 먼저 확인한다. 상세 설계 검토 이후 데이터 모델·API는 [#31](https://github.com/preon-team/preon/issues/31), 보안은 [#33](https://github.com/preon-team/preon/issues/33)에서 이어간다.
 - [#40](https://github.com/preon-team/preon/pull/40) Discovery는 비식별화·재검수 대기다. 고객 가설 검증과 팀의 PRD·UX 검토, ADR 최종 승인 및 파일럿 검증은 각 Issue에서 추적한다. [#14](https://github.com/preon-team/preon/issues/14) · [#23](https://github.com/preon-team/preon/issues/23) · [#30](https://github.com/preon-team/preon/issues/30) · [#35](https://github.com/preon-team/preon/issues/35)
