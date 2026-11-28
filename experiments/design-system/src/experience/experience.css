@@ -1,0 +1,137 @@
+.app.experience {
+  display: block;
+}
+.experience-toolbar,
+.experience-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px clamp(12px, 4vw, 32px);
+}
+.experience-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.experience-toolbar > div,
+.experience-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.experience-wordmark {
+  font-size: 1.4rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.experience-shell nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.experience-shell nav a {
+  color: var(--action);
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+.experience-shell nav a[aria-current="page"] {
+  background: var(--tint);
+  font-weight: 700;
+}
+.experience-heading {
+  margin: 20px 0;
+}
+.experience-heading h1 {
+  margin: 0;
+}
+.experience-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.experience-missions,
+.experience-choices {
+  padding: 0;
+  margin: 0 0 16px;
+}
+.experience-missions li,
+.experience-choices label {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.experience-missions li {
+  justify-content: space-between;
+}
+.experience-missions p {
+  margin: 4px 0 0;
+}
+.experience-choices {
+  border: 0;
+}
+.experience-map {
+  position: relative;
+  max-width: 630px;
+  margin: 0 auto;
+  background: var(--tint);
+  border-radius: 18px;
+}
+.experience-map svg {
+  display: block;
+  width: 100%;
+}
+.experience-floor {
+  fill: var(--paper);
+  stroke: var(--line);
+}
+.experience-wall {
+  fill: var(--disabled-bg);
+  stroke: var(--muted);
+}
+.experience-route {
+  stroke: var(--action);
+  stroke-width: 3;
+  stroke-dasharray: 4 4;
+  fill: none;
+}
+.experience-sprite {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.experience-player,
+.experience-guide {
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--paper);
+  min-width: 23px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.experience-guide {
+  background: var(--success);
+}
+.experience-map + .experience-actions {
+  margin-top: 12px;
+}
+@media (max-width: 680px) {
+  .experience-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .experience .panel {
+    padding: 16px;
+  }
+}
