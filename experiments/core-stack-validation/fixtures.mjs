@@ -3,7 +3,7 @@ import { digest } from './api.mjs';
 
 const secret = () => randomBytes(32).toString('hex');
 
-export async function seed(admin) {
+export async function seed(admin, provider) {
   await admin.query(`TRUNCATE audit, drafts, jobs, education_sources, completions,
     assignments, content, catalog, submissions, documents, sessions, invites, offers, members
     RESTART IDENTITY`);
@@ -41,6 +41,12 @@ export async function seed(admin) {
     ['employee', 'a', 1], ['colleague', 'a', 2], ['reviewer', 'a', 10],
     ['otherReviewer', 'a', 11], ['platform', 'a', 12], ['tenantB', 'b', 1],
   ]) {
+    if (provider) {
+      const { userId, token } = provider.users[name];
+      tokens[name] = token;
+      await admin.query('UPDATE members SET provider_subject=$1 WHERE tenant=$2 AND id=$3', [userId, tenant, member]);
+      continue;
+    }
     const token = secret();
     tokens[name] = token;
     await admin.query(`INSERT INTO sessions VALUES ($1,$2,$3,NULL,NULL,now() + interval '1 hour')`,
@@ -64,9 +70,10 @@ export async function seed(admin) {
     ['b/fixture-1-1', Buffer.from('SYNTHETIC-HR-B1-V1')],
     ['b/fixture-3-1', Buffer.from('SYNTHETIC-HR-B3-V1')],
   ]);
+  const fileStore = provider ? await provider.store(store) : { get: (tenant, ref) => store.get(tenant + '/' + ref) };
   const readExcerpt = (tenant, ref) => new Map([
     ['a/lesson', 'SYNTHETIC-APPROVED-TRAINING-A'],
     ['b/lesson', 'SYNTHETIC-APPROVED-TRAINING-B'],
   ]).get(tenant + '/' + ref);
-  return { tokens, proofs, store: { get: (tenant, ref) => store.get(tenant + '/' + ref) }, readExcerpt };
+  return { tokens, proofs, store: fileStore, readExcerpt };
 }

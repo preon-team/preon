@@ -1,0 +1,41 @@
+project_id = "preon-core-integration"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["public", "graphql_public"]
+
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = true
+port = 55324
+
+[storage]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:55321"
+enable_signup = false
+
+[auth.email]
+enable_signup = true
+max_frequency = "1s"
+
+[auth.email.template.magic_link]
+subject = "PreOn synthetic OTP"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.invite]
+subject = "PreOn synthetic invite"
+content_path = "./supabase/templates/invite.html"

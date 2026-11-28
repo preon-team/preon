@@ -1,6 +1,6 @@
 # PreOn 프로젝트 개요 및 Codex 작업 인계
 
-**Draft · 확인일 2026-11-28 · 현재 단계 M3 기술 설계의 로컬 핵심 검증 완료 · 배포·공급자 통합 검증 대기.** 제품 기획, 기술 설계, 개발 계획, 구현과 QA는 Codex를 작업 환경으로 사용한다. 기준과 승인 이력은 GitHub 제품 문서와 의사결정 원장이 관리한다. 담당자·검토자와 일정은 팀에서 정한다. [GitHub Project #2](https://github.com/orgs/preon-team/projects/2) · [기술 스택 Issue #30](https://github.com/preon-team/preon/issues/30) · [단계별 로드맵](ROADMAP.md)
+**Draft · 확인일 2026-11-28 · 현재 단계 M3 Linux·로컬 Supabase 통합 검증 완료 · 상세 설계 착수 가능 · 호스팅 시험 대기.** 제품 기획, 기술 설계, 개발 계획, 구현과 QA는 Codex를 작업 환경으로 사용한다. 기준과 승인 이력은 GitHub 제품 문서와 의사결정 원장이 관리한다. 담당자·검토자와 일정은 팀에서 정한다. [GitHub Project #2](https://github.com/orgs/preon-team/projects/2) · [기술 스택 Issue #30](https://github.com/preon-team/preon/issues/30) · [단계별 로드맵](ROADMAP.md)
 
 ## 제품 목적과 기준 자료
 
@@ -11,6 +11,7 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 | 제품 기준선 PR #47 · `ec86ab5a5fb6b8ac75d4a6a78599b3757f71ad67` | 열린 Draft. PD-001~102, FR 48개, NFR 8개, BR 14개, 논리 화면 53개, UF 13개. 이 중 어떤 항목이 사용자 확정·팀 승인 대기인지는 원장에 기록한다. | [PR #47](https://github.com/preon-team/preon/pull/47) · [결정 원장](../06-decisions/PRODUCT_DECISIONS.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [규칙](../02-product/BUSINESS_RULES.md) · [추적표](../02-product/REQUIREMENTS_MATRIX.md) · [화면](../03-design/SCREEN_INVENTORY.md) · [흐름](../03-design/USER_FLOW.md) |
 | 기술 분석 PR #48 · `dde6b53ad41eb8ebc2e05b2ad89301f160ae8562` | 후보 비교 문서 및 격리 호환성 확인 완료. B 78점, A 74점, C 62점. ADR-001은 Draft / Proposed. 안전한 데이터 처리와 동시성 시험, 팀 채택 승인 대기. | [PR #48](https://github.com/preon-team/preon/pull/48) · [기술 스택과 시험표](../04-engineering/TECH_STACK.md) · [비용 산식](../04-engineering/TECH_STACK_COSTS.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md) |
 | 운영 인계 PR #49 · `6fb89b80eda3f716b4f7060fb8eb5e09802609ba` | 핵심 기술 검증의 기준 커밋. 이번 검증은 이 커밋에서 분기했다. | [PR #49](https://github.com/preon-team/preon/pull/49) · [실행 결과](../04-engineering/CORE_STACK_VALIDATION.md) |
+| 핵심 검증 PR #50 · `d21cd2b4707a9268f4ad1bdc5a765e70220f0c1e` | 이번 Linux·Supabase 통합의 출발점. | [PR #50](https://github.com/preon-team/preon/pull/50) · [Linux·Supabase 통합 검증](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md) |
 | 기본 브랜치 `main` · `117644e46e5e878881155f805837259bf7544dcc` | 확인 시점의 기본 브랜치. 현재 제품·기술 검토는 위 두 Draft에 연결한다. | [main 커밋](https://github.com/preon-team/preon/commit/117644e46e5e878881155f805837259bf7544dcc) |
 
 ## PR 대상 브랜치와 Git 조상
@@ -22,13 +23,13 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 | [#44](https://github.com/preon-team/preon/pull/44), [#45](https://github.com/preon-team/preon/pull/45), [#46](https://github.com/preon-team/preon/pull/46) | #44 → #41, #45 → #44, #46 → #45. 각각 `cb85cc0`, `d7df6c6`, `d8105d1` | 모두 #47의 조상이다. 디자인 시스템, 상세 UX·정책, OJT 영향 분석을 상속한다. |
 | [#47](https://github.com/preon-team/preon/pull/47), [#48](https://github.com/preon-team/preon/pull/48) | #47 → #46, #48 → #47 | PR #48의 기준은 #47의 지정 커밋이다. 기준선에서 확인한 요건 식별자 문서 4개는 #48과 내용이 일치한다. |
 
-#42에 레거시 자산 인벤토리·재사용 표가 있다. #43의 ELI 및 SVG 2.5D 검증은 합성 데이터·격리 환경에서 실행됐다. #44의 디자인 갤러리와 잠금 파일은 #47에 포함된다. 이 자료와 #48의 Windows 빌드·테스트 요청은 구현 가능성의 일부 근거다. 이번 로컬 검증에서 Fastify와 실제 PostgreSQL의 인가·동시성 모델을 확인했다. Linux 배포와 공급자 연동은 검증 대기다. [#42 자산 인벤토리](https://github.com/preon-team/preon/blob/67fe055ed2d44b79c5071eb7a65a4ded9eac9e3b/docs/04-engineering/LEGACY_ASSET_INVENTORY.md) · [#42 재사용표](https://github.com/preon-team/preon/blob/67fe055ed2d44b79c5071eb7a65a4ded9eac9e3b/docs/04-engineering/REUSE_MATRIX.md) · [#43 ELI 검증](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/ELI_FEASIBILITY_REPORT.md) · [#43 공간 검증](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/VIRTUAL_SPACE_FEASIBILITY_REPORT.md) · [#43 실험과 잠금 파일](https://github.com/preon-team/preon/tree/75d41754134ff29ea0a85f84f96a68311fee711f/experiments/interaction) · [#44 갤러리 검증](../../experiments/design-system/VERIFICATION.md)
+#42에 레거시 자산 인벤토리·재사용 표가 있다. #43의 ELI 및 SVG 2.5D 검증은 합성 데이터·격리 환경에서 실행됐다. #44의 디자인 갤러리와 잠금 파일은 #47에 포함된다. 이 자료와 #48의 Windows 빌드·테스트 요청은 구현 가능성의 일부 근거다. 이번 로컬 검증에서 Fastify와 실제 PostgreSQL의 인가·동시성 모델을 확인했다. Linux와 실제 로컬 Supabase 검증은 후속 CI에서 통과했고, 호스팅·고객 환경은 검증 대기다. [#42 자산 인벤토리](https://github.com/preon-team/preon/blob/67fe055ed2d44b79c5071eb7a65a4ded9eac9e3b/docs/04-engineering/LEGACY_ASSET_INVENTORY.md) · [#42 재사용표](https://github.com/preon-team/preon/blob/67fe055ed2d44b79c5071eb7a65a4ded9eac9e3b/docs/04-engineering/REUSE_MATRIX.md) · [#43 ELI 검증](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/ELI_FEASIBILITY_REPORT.md) · [#43 공간 검증](https://github.com/preon-team/preon/blob/75d41754134ff29ea0a85f84f96a68311fee711f/docs/04-engineering/VIRTUAL_SPACE_FEASIBILITY_REPORT.md) · [#43 실험과 잠금 파일](https://github.com/preon-team/preon/tree/75d41754134ff29ea0a85f84f96a68311fee711f/experiments/interaction) · [#44 갤러리 검증](../../experiments/design-system/VERIFICATION.md)
 
 ## 현재 진행과 미결 사항
 
-- **완료**. #48의 기술 스택 비교를 바탕으로 B안의 로컬 시험 17건을 통과했다. Windows React/ELI 빌드, 실제 PostgreSQL 17.12 기업 격리·동시성, Fastify API, 합성 초대·파일·AI 어댑터의 경계를 확인했다. 서울 Lightsail과 ECS/Fargate는 공식 문서·가격으로 비교했다. [검증 보고서](../04-engineering/CORE_STACK_VALIDATION.md)
-- **다음 작업**. Linux에서 재현한 뒤 로컬 Supabase Auth·Mailpit 및 private Storage에서 발송·세션과 파일 회수 경계를 검증한다. 호스팅 DB의 풀링·장애 복원, 실제 배포 네트워크, 파일 보존과 운영 로그를 합성 데이터로 확인한다. 통과 증거를 #30·#33과 ADR에 연결한다. [후속 시험과 통과 기준](../04-engineering/CORE_STACK_VALIDATION.md#채택-전-남은-검증) · [#33 보안 기준](https://github.com/preon-team/preon/issues/33)
-- **채택 전 결정**. 애플리케이션 조합 B를 조건부 1순위로 유지한다. VM 패치·복구 담당, 월 예산, 고객 허용 처리국과 복구 목표를 확인한다. VM 운영이 어렵고 추가 비용을 수용할 수 있으면 동일 애플리케이션의 서울 Fargate를 검토한다. 파일 회수 스트림과 AI 송신·대사 정책은 상세 설계 안을 확인받는다. 기술 채택은 #14·#23 선행 팀 검토와 #30의 사용자·팀 승인 후 기록한다. [#14 PRD 승인](https://github.com/preon-team/preon/issues/14) · [#23 UX 승인](https://github.com/preon-team/preon/issues/23) · [ADR-001](../06-decisions/ADR-001-core-stack.md)
+- **완료**. #50의 로컬 핵심 시험을 Linux에서 17/17로 재현했다. 실제 로컬 Supabase의 Auth·Mailpit·Storage·PostgREST·PostgreSQL 연결 후 기존 회귀와 추가 통합까지 22/22를 통과했다. [Linux·Supabase 실행 결과](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md)
+- **다음 작업**. 조합 B의 React/Vite·Fastify·PostgreSQL·ELI·SVG를 잠정 기준으로 #32의 상세 아키텍처에 착수할 수 있다. JWT 신원과 현재 소속 확인, 파일 중계, DB 역할·트랜잭션 경계를 먼저 구체화하고 #31·#33으로 이어간다. 팀이 지정한 스테이징의 Auth·Storage·Supavisor·CDN 시험을 병행할 수 있다. [#32 시스템 아키텍처](https://github.com/preon-team/preon/issues/32) · [#33 보안](https://github.com/preon-team/preon/issues/33)
+- **승인 및 미결 사항**. ADR-001은 핵심 조합 승인 심의 가능 상태이며 문서는 Draft / Proposed다. 실제 배포·파일럿 전에 사용자·팀 승인, 운영 책임·처리국·비용·복구 목표 및 호스팅 보안 증거가 필요하다. AWS 배포, AI 모델 품질과 운영 복원은 상세 설계와 병행한다. [ADR-001](../06-decisions/ADR-001-core-stack.md) · [제품 정책 미결 사항](../04-engineering/ARCHITECTURE.md#실제-고객-파일럿-전에-결정할-항목)
 
 ## 새 Codex 세션에서 이어가기
 
