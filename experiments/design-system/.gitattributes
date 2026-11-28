@@ -1,0 +1,4 @@
+.agents/** text eol=lf
+.codex/** text eol=lf
+.eli/** text eol=lf
+src/components/ui/** text eol=lf

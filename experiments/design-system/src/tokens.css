@@ -1,0 +1,77 @@
+:root {
+  --ink: #172b3b;
+  --muted: #485d68;
+  --paper: #ffffff;
+  --ground: #f5f7f7;
+  --line: #dce3e3;
+  --brand: #3584fb;
+  --action: #214fae;
+  --hover: #193f8c;
+  --pressed: #102f73;
+  --tint: #e8f0ff;
+  --focus: #5835a2;
+  --disabled-bg: #e3e7eb;
+  --disabled-ink: #4a5663;
+  --success: #225c46;
+  --success-bg: #dcefe3;
+  --hero: #edf4df;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+  --font: var(--eli-font-family-sans, "Pretendard Variable", sans-serif);
+}
+[data-theme="green"] {
+  --brand: #29836c;
+  --action: #19604e;
+  --hover: #124c3d;
+  --pressed: #0b3a2f;
+  --tint: #e1f2ea;
+}
+.app {
+  --eli-background-interaction-brand-default: var(--action);
+  --eli-background-interaction-brand-hover: var(--hover);
+  --eli-background-interaction-brand-pressed: var(--pressed);
+  --eli-foreground-brand: var(--action);
+  --eli-foreground-disabled: var(--disabled-ink);
+  --eli-foreground-subtle: var(--muted);
+  --eli-border-brand: var(--action);
+  --eli-background-interaction-brand-disabled: var(--disabled-bg);
+  --eli-foreground-inverse-disabled: var(--disabled-ink);
+  --eli-foreground-inverse: var(--paper);
+  --radius: 14px;
+  --pad: 24px;
+  --nav: #f3f6f5;
+  --nav-ink: var(--ink);
+  --nav-active: var(--tint);
+}
+[data-role="EM"] {
+  --radius: 22px;
+  --pad: 28px;
+  --nav: #f4f7f0;
+}
+[data-role="CA"] {
+  --radius: 12px;
+  --pad: 24px;
+  --nav: #edf2f4;
+}
+[data-role="PA"] {
+  --radius: 6px;
+  --pad: 20px;
+  --nav: #192c3d;
+  --nav-ink: #f5f7ff;
+  --nav-active: #334961;
+}
+
+/* Shared office, journey map, and document feedback surfaces. */
+.app {
+  --forest: #234e48;
+  --leaf: #d9edbe;
+  --map-ground: #f3f3df;
+  --map-line: #94aa87;
+  --soft: #edf2f0;
+  --amber: #784a17;
+  --peach: #fcf0dc;
+}

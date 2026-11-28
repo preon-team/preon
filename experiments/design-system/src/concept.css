@@ -1,0 +1,576 @@
+/* Review controls occupy their own utility strip above the service canvas. */
+.top {
+  background: #253740;
+  color: #f9fcff;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 6px 28px;
+  font-size: 12px;
+}
+.top strong {
+  margin-right: auto;
+}
+.top code {
+  color: #eef5fa;
+}
+.top .rolePick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  font-size: 12px;
+}
+.top select {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.canvas {
+  padding-top: 28px;
+}
+.heading {
+  margin-bottom: 22px;
+}
+.heading h1 {
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+[data-role="EM"] .canvas {
+  background: #f9faf5;
+}
+.atlasHero,
+.spaceboard,
+.brief,
+.missionMini {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.atlasHero {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  background: var(--forest);
+  color: white;
+  align-items: center;
+  min-height: 190px;
+}
+.atlasHero > div {
+  padding: 24px 32px;
+}
+.atlasHero h2 {
+  font-size: clamp(27px, 3vw, 42px);
+  margin: 6px 0;
+}
+.atlasHero small,
+.atlasHero p {
+  color: #e3f2e2;
+}
+.atlasHero .action {
+  margin-top: 14px;
+}
+.studio {
+  width: 100%;
+  max-height: 360px;
+  display: block;
+}
+.atlasHero .studio {
+  background: radial-gradient(ellipse at center, #638d78, transparent 72%);
+  height: 205px;
+}
+.journeyLayout,
+.workbench,
+.lesson,
+.reviewDesk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(232px, 1fr);
+  gap: 18px;
+}
+.journeyLayout {
+  margin-top: 18px;
+}
+.stack {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.journeyLayout > .panel {
+  position: relative;
+}
+.switcher,
+.pickRow {
+  background: white;
+  border: 1px solid #869694;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 7px 12px;
+}
+.journeyLayout .switcher {
+  position: absolute;
+  right: 16px;
+  top: 20px;
+  font-size: 13px;
+}
+.stops {
+  list-style: none;
+  padding: 8px 0;
+  margin: 0;
+  width: 100%;
+}
+.stops.map {
+  background-color: var(--map-ground);
+  background-image: radial-gradient(#bccdb4 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-radius: 14px;
+}
+.stops li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  isolation: isolate;
+  position: relative;
+}
+.stops.map li {
+  height: 80px;
+  padding-left: calc(15% - 18px);
+}
+.stops.map li:nth-child(even) {
+  padding-left: calc(58% - 18px);
+}
+.road {
+  position: absolute;
+  top: 50%;
+  height: 80px;
+  width: 100%;
+  left: 0;
+  z-index: -1;
+  color: var(--map-line);
+  pointer-events: none;
+}
+.node {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--forest);
+  border-radius: 50%;
+  background: #edf8de;
+  color: var(--forest);
+  font-weight: 800;
+}
+.stops li[data-state="현재 미션"] .node {
+  color: white;
+  background: var(--action);
+  border-color: white;
+  outline: 3px solid var(--brand);
+}
+.stops li[data-state="잠금"] .node {
+  background: #ecece6;
+  border-style: dashed;
+  border-color: #6d7674;
+}
+.stops li > div {
+  position: relative;
+  background: var(--map-ground);
+  border-radius: 8px;
+  padding: 2px 5px;
+  max-width: calc(100% - 48px);
+}
+.stops small,
+.pickRow small,
+.queue small,
+td small,
+.paper small,
+figcaption small {
+  display: block;
+  font-size: 12px;
+}
+.stops a,
+.stops strong {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.stops.list li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.stops.list li > div {
+  background: transparent;
+}
+.guidePanel {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: #e8f2e8;
+  color: #224c44;
+  padding: 16px;
+  border-radius: 15px;
+}
+.guidePanel small {
+  font-size: 12px;
+  font-weight: 750;
+  color: #325f52;
+}
+.guidePanel p {
+  color: #294f48;
+  font-size: 14px;
+}
+.orb {
+  width: 40px;
+  height: 37px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  border: 3px solid #3e6d62;
+  border-radius: 48% 48% 35% 35%;
+  background: #c0e8cc;
+  box-shadow: inset 0 -5px #99c8aa;
+}
+.orb i {
+  width: 5px;
+  height: 8px;
+  border-radius: 5px;
+  background: #234e48;
+}
+.spaceboard {
+  background: #eaf1e9;
+  border: 1px solid #d6e3d8;
+  margin-bottom: 16px;
+}
+.spaceHead,
+.legend {
+  padding: 14px 22px;
+}
+.spaceHead,
+.versionbar,
+.queue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.legend {
+  margin: 0;
+  border-top: 1px solid #cbdcd1;
+  color: var(--forest);
+  font-size: 14px;
+}
+.mapPin {
+  cursor: pointer;
+}
+.sprite {
+  transition: transform 0.35s ease-out;
+}
+.overview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.overview svg {
+  width: 58%;
+}
+.overview button {
+  margin: 4px;
+  border: 0;
+  background: white;
+  border-radius: 6px;
+}
+.lesson {
+  grid-template-columns: 1fr 1.15fr;
+}
+.brief {
+  padding: var(--pad);
+  background: #22464a;
+  color: white;
+  display: grid;
+  align-content: center;
+  gap: 22px;
+}
+.brief > small {
+  color: #d3eadf;
+}
+.brief h2 {
+  max-width: 13em;
+  font-size: 32px;
+}
+.message,
+.paper,
+.missionMini {
+  padding: 18px;
+  background: var(--soft);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.message p,
+.paper p {
+  margin-top: 8px;
+}
+.feedback,
+.warning {
+  background: var(--peach);
+  color: var(--amber);
+  padding: 12px;
+  border-radius: 8px;
+}
+.panel > .feedback:empty {
+  display: none;
+}
+.pickRow {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  border-color: var(--line);
+  padding: 14px;
+}
+.pickRow[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--action);
+}
+.paper {
+  width: 100%;
+  min-height: 80px;
+  border-left: 4px solid var(--action);
+}
+.opsBand p {
+  color: #dfebeb;
+  margin-top: 8px;
+}
+.queue {
+  width: 100%;
+  font-size: 14px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.versionbar {
+  background: #e7efee;
+  padding: 12px 18px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.versionbar b {
+  margin-left: 6px;
+}
+.editorGrid {
+  display: grid;
+  grid-template-columns: 0.85fr 1.3fr 1fr;
+  gap: 14px;
+}
+.editorGrid > * {
+  min-width: 0;
+}
+.editorGrid .panel,
+.workbench .panel,
+.reviewDesk .panel,
+.lesson .panel {
+  margin: 0 !important;
+}
+.editorGrid .panel {
+  padding: 18px;
+}
+.editorGrid h2 {
+  font-size: 20px;
+}
+.missionMini {
+  background: #eef4df;
+  width: 100%;
+}
+.missionMini h3 {
+  margin: 8px 0;
+}
+.missionMini ol,
+.overview ol {
+  padding-left: 19px;
+}
+.missionMini li {
+  margin-block: 8px;
+}
+.missionMini .guidePanel {
+  padding: 10px;
+}
+.editorGrid dl {
+  margin: 0;
+}
+.editorGrid dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.editorGrid dd {
+  margin: 0 0 12px;
+}
+.editorGrid blockquote {
+  margin: 0;
+  border-left: 3px solid var(--action);
+  padding-left: 12px;
+}
+.optionEdit {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+.optionEdit input:not([type="radio"]) {
+  width: 100%;
+  border: 1px solid #83939b;
+  border-radius: 6px;
+  padding: 7px;
+}
+.reviewDesk td strong {
+  display: block;
+}
+.settingsGrid,
+.specimens {
+  width: 100%;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+}
+.setting {
+  background: var(--soft);
+  padding: 18px;
+  border-radius: 8px;
+}
+.setting > * + * {
+  margin-top: 14px;
+}
+.palette {
+  display: flex;
+  height: 28px;
+}
+.palette i {
+  width: 32px;
+  background: #3584fb;
+}
+.palette i:nth-child(2) {
+  background: #214fae;
+}
+.palette i:last-child {
+  background: #e8f0ff;
+}
+.palette.green i {
+  background: #29836c;
+}
+.palette.green i:nth-child(2) {
+  background: #19604e;
+}
+.palette.green i:last-child {
+  background: #e1f2ea;
+}
+.specimens {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.specimens figure {
+  margin: 0;
+}
+.frame {
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 1.65;
+  background: #edf1ee;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  container-type: inline-size;
+}
+.frame iframe {
+  position: absolute;
+  border: 0;
+  width: 960px;
+  height: 600px;
+  pointer-events: none;
+  transform-origin: 0 0;
+  scale: var(--frame-scale, 0.28);
+}
+.specimens figcaption {
+  padding: 8px 0;
+}
+.app[data-specimen="true"] {
+  display: block;
+}
+.app[data-specimen="true"] > aside,
+.app[data-specimen="true"] .top {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .editorGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .editorGrid > .panel:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 760px) {
+  .top {
+    justify-content: flex-start;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .top strong {
+    margin: 0;
+  }
+  .top label,
+  .top .rolePick {
+    font-size: 11px;
+  }
+  .top .rolePick {
+    display: flex;
+  }
+  .top select {
+    max-width: 120px;
+  }
+  .canvas {
+    padding-top: 18px;
+  }
+  .atlasHero {
+    grid-template-columns: 1.15fr 0.85fr;
+    min-height: 160px;
+  }
+  .atlasHero > div {
+    padding: 14px;
+  }
+  .atlasHero .studio {
+    height: 150px;
+  }
+  .atlasHero h2 {
+    font-size: 24px;
+  }
+  .journeyLayout,
+  .workbench,
+  .reviewDesk,
+  .editorGrid,
+  .lesson,
+  .specimens,
+  .settingsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stops.map li:nth-child(even) {
+    padding-left: calc(48% - 18px);
+  }
+  .stops.map .road {
+    width: 82%;
+  }
+  .stops small {
+    font-size: 11px;
+  }
+  .specimens .frame {
+    aspect-ratio: 2;
+  }
+  .brief h2 {
+    font-size: 25px;
+  }
+  .overview {
+    flex-wrap: wrap;
+  }
+  .versionbar {
+    font-size: 13px;
+  }
+  .studio {
+    min-height: 165px;
+  }
+  .journeyLayout .panel h2 {
+    font-size: 19px;
+  }
+}
