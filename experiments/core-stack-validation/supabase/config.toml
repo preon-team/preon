@@ -29,7 +29,7 @@ site_url = "http://127.0.0.1:55321"
 enable_signup = false
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 max_frequency = "1s"
 
 [auth.email.template.magic_link]
