@@ -18,3 +18,8 @@
 4. 팀이 채택 시 선택 조합·승인자·일자·잠금 버전·테스트 및 운영 근거를 이 ADR에 기록한다. 고객의 데이터 사용 승인과 기술 채택 승인은 각각 남긴다.
 
 [아키텍처 책임과 실패 처리](../04-engineering/ARCHITECTURE.md) · [기능·비기능 수용 기준](../02-product/FEATURE_SPEC.md)
+
+
+## 2026-11-28 검증 근거
+
+합성 데이터의 Fastify·PostgreSQL 로컬 시험 17건과 Windows React/Vite 빌드를 통과했다. Auth·Storage의 실제 서비스와 Linux 배포는 추가 검증이 필요하다. 서울 Lightsail과 같은 애플리케이션을 사용하는 서울 ECS/Fargate를 배포 하위 선택지로 문서 비교했다. VM 운영 담당, 월 비용, 복구 목표 및 서비스 실측 결과를 채택 검토에 첨부한다. **상태는 Draft / Proposed다.** [시험 결과·재현 방법·배포 비교](../04-engineering/CORE_STACK_VALIDATION.md)
