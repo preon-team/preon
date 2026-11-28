@@ -11,4 +11,4 @@
 - 완료되지 않은 기능이나 테스트를 완료로 표시하지 않는다. 사용자 승인 없이 main에 PR을 병합하지 않는다.
 - 세션 시작 시 [프로젝트 현황과 인계](docs/00-project/PROJECT_OVERVIEW.md)의 기준 PR·커밋, 현재 단계, 미결 사항과 다음 작업을 확인한다. 단계 전환 PR에서 이 정보를 갱신한다.
 
-Codex와 Antigravity는 [공동 작업 규칙](docs/00-project/GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)을 따른다. 작업 전 Issue의 담당·허용 파일 및 PR의 최신 head·Review·댓글을 확인한다. 이미 진행 중인 작업이나 파일은 작성 담당과 합의한 후 이어받는다.
+Codex와 Antigravity는 [공동 작업 규칙](docs/00-project/GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)을 따른다. 후속 작업 지시를 받으면 이전 세션의 완료 보고나 권장 메시지보다 GitHub의 최신 `origin/main`, Issue 및 PR의 최신 head·Review·인계 상태를 먼저 확인하고 이를 기준으로 삼는다. 이미 처리된 작업은 반복하지 않고, 검토가 끝난 동일 커밋은 특별한 사유 없이 재검토하지 않으며, 이미 진행 중인 작업이나 파일은 작성 담당과 합의한 후 이어받는다.
