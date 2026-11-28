@@ -21,6 +21,7 @@ export function ExperiencePreview() {
   const [tenantId, setTenantId] = useState(fixtures[0].tenantId);
   const [mock] = useState(createLearningMock);
   const heading = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(view);
   const assignment =
     fixtures.find((fixture) => fixture.tenantId === tenantId) ?? fixtures[0];
   const screen = screens.find(({ id }) => id === view)!;
@@ -36,8 +37,11 @@ export function ExperiencePreview() {
 
   useEffect(() => {
     document.title = screen.label + " · PreOn Experience";
-    heading.current?.focus();
-  }, [screen]);
+    if (previousView.current !== view) {
+      heading.current?.focus();
+      previousView.current = view;
+    }
+  }, [screen, view]);
 
   return (
     <div className="app experience" data-role="EM" data-theme={theme}>

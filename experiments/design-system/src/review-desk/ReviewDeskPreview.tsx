@@ -68,6 +68,7 @@ export function ReviewDeskPreview() {
   const [tick, setTick] = useState(0);
   const [mock] = useState(createDocumentReviewMock);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(view);
 
   const actor: ReviewerActor =
     reviewerActors.find((item) => item.actorId === actorId) ??
@@ -84,8 +85,11 @@ export function ReviewDeskPreview() {
 
   useEffect(() => {
     document.title = `${screen.label} · PreOn CA Review Desk`;
-    headingRef.current?.focus();
-  }, [screen]);
+    if (previousView.current !== view) {
+      headingRef.current?.focus();
+      previousView.current = view;
+    }
+  }, [screen, view]);
 
   let listError: string | null = null;
   let items: ReadonlyArray<DocumentListItem> = [];
