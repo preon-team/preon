@@ -1,22 +1,85 @@
-# API 명세
+# PreOn Core API 상세 설계
 
-## 문서 관리
-- 목적: 아래 항목을 작성하고 근거와 결정을 공유한다.
-- 작성 책임자: 미정
-- 검토자: 미정
-- 상태: Draft (Draft / In Review / Approved / Deprecated)
-- 연결 Issue 및 문서: 미정
+**Draft · 2026-11-28 · 기준 main `ec6ac0b596727c763b327a37ff25e03dc4ab71d7`.** Codex 초안 · 팀 승인 및 독립 검토 대기. [Issue #31](https://github.com/preon-team/preon/issues/31) · [아키텍처 #54](https://github.com/preon-team/preon/pull/54) · [데이터 모델](ERD.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [접근 흐름](../03-design/USER_FLOW.md)
 
-## 필수 작성 항목
-- 목적 및 연결 요구사항
-- 인증 및 권한
-- 요청과 응답
-- 오류 및 예외
-- 버전과 테스트
+Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 코드는 설계 이름이며 구현과 전송 보안 실증은 후속이다. 주요 정책 및 기술 승인 상태는 [제품 원장](../06-decisions/PRODUCT_DECISIONS.md)과 [ADR-001](../06-decisions/ADR-001-core-stack.md)을 따른다. #23의 선행 팀 검토를 확인한 뒤 계약을 확정한다.
 
-## 작성 예시
-> 예시는 형식만 설명한다. 실제 내용과 요구사항은 조사 및 팀 승인 후 기록한다.
+## 공통 요청과 응답
 
-## 완료 및 승인 기준
-- 필수 항목과 근거, 연결 문서를 작성하고 미확정 사항을 표시한다.
-- 지정된 검토자가 검토하고 팀이 승인 여부를 기록한다.
+- 경로 표의 `A`는 `/api/v1`, `T`는 `/api/v1/tenants/{tenantId}`다. 브라우저의 기업 식별자는 후보일 뿐이다. Fastify가 현재 세션과 기업·행위·객체 관계를 확인하고 검증된 문맥만 DB에 사용한다.
+- 성공은 단건 JSON 또는 `{ items, nextCursor }` 목록이다. 생성은 `201`, 비동기 접수/스캔·발송·생성은 `202`와 상태 조회 참조를 돌려준다. 상태 응답은 접수와 처리 완료를 구분한다. 리스트의 커서는 같은 기업·정렬·필터에 귀속된다. 서버 UTC 시간을 반환하고 원문·스토리지 경로·인증 토큰은 응답 필드를 허용한 경로에서만 다룬다.
+- 상태 변경마다 예상 `revision` 또는 도메인 버전을 필요한 곳에 받는다. 재시도 가능한 쓰기는 `Idempotency-Key`를 사용한다. 동일 기업·주체·명령 유형·논리 요청 키와 정규화한 요청 지문이 일치하면 인가를 다시 검사한 뒤 기존 응답/작업 참조를 돌려준다. 값이 다르면 `409 idempotency_conflict`다. 최초 요청이 처리 중이면 새 작업을 만들지 않는다. DB 상태 변경·감사·키 저장을 원자화하며 기간을 넘긴 요청도 업무 고유키로 재검증한다.
+- 비정상 응답은 `application/problem+json` 형식의 `type`, `title`, `status`, `code`, `correlationId`를 사용한다. `detail`은 안전한 문구만 허용한다. 권한 밖 객체나 다른 기업 객체는 존재 여부를 노출하지 않는다. [HTTP 상태](https://www.rfc-editor.org/rfc/rfc9110.html) · [Problem Details](https://www.rfc-editor.org/rfc/rfc9457.html)
+
+| HTTP / 코드 초안 | 해석 및 클라이언트 조치 |
+| --- | --- |
+| 400 `invalid_request` / 422 `validation_failed` | 구문·형식 오류 또는 형식은 맞지만 허용 범위·업무 입력 조건 미충족. 허용된 필드 오류만 돌려준다. |
+| 401 `session_required` / 403 `access_denied` / 404 `not_found` | 유효 세션 필요, 인가/CSRF 거부, 조회 권한 없는 대상의 존재 비노출. UI는 재인증 또는 허용 경로로 복구한다. |
+| 409 `stale_version`, `invalid_state`, `idempotency_conflict` | 최신 상태를 다시 읽는다. 권한이 확인된 대상에 한해 현재 버전을 응답한다. 자동으로 새 버전에 쓰기를 재시도하지 않는다. |
+| 413 `upload_too_large` / 415 `upload_type_unsupported` / 416 `range_not_satisfiable` | 현재 제한과 허용 파일/요청 범위를 사용자에게 안내한다. 파일 상세 검사는 대상 인가 후에만 응답한다. |
+| 429 `rate_limited` / 503 `temporarily_unavailable` | 재시도 가능 시각을 확인한다. 호출 결과를 모르면 같은 키로 조회하고, 불명 외부 AI 작업은 자동 재전송하지 않는다. |
+
+## 인증과 권한
+
+- 보호 브라우저 요청은 서버 발급 불투명 세션 식별자를 `HttpOnly; Secure; SameSite=Lax` 쿠키로 사용한다. 변경 요청은 Origin과 CSRF 증명을 검증한다. 인증 전 OTP 요청·증명 교환도 Origin 검증·짧은 챌린지·속도 제한을 적용하고 초대 존재를 인증 전 응답으로 노출하지 않는다. 공급자 증명은 서버에서 처리한다.
+- 제한 세션은 특정 기업·제안·수신자·버전의 본문, 허용 첨부와 회신만 허용한다. 수락과 별도 활성화가 필요하다. 활성화 후 제한 세션을 폐기하고 새 기업 세션을 발급한다. 활성화 응답 유실은 별도 유효 인증으로 복구하며 이전 제한 세션에 다시 권한을 주지 않는다.
+- 기업 회수는 해당 기업의 현재 소속과 세션 범위에 반영하고 다른 기업에는 전파하지 않는다. 전체 계정 회수는 모든 보호 요청·재발급을 차단한다. 플랫폼 전체 계정 회수의 승인자·침해 대응 절차 및 관리자 인증 강화는 #33과 검토한다.
+- 제한 파일, HR 서류와 민감 응답은 `private, no-store`를 적용한다. 파일은 Fastify 중계 경로에서 GET/Range의 각 전송 시작 직전에 권한을 재검사하고, 이미 진행 중인 스트림의 중단 조건은 #33 증거를 따른다. 브라우저용 원본 서명 URL은 발급하지 않는다.
+
+## 리소스와 명령
+
+표의 모든 명령은 대상 기업과 객체 인가를 전제로 한다. `E`는 활성 입사자 본인, `C`는 현재 기업의 권한 있는 관리자, `P`는 확인된 플랫폼 운영자, `O`는 지정 제안의 제한 세션이다. API가 호출할 내부 작업자 명령은 브라우저에 개방하지 않는다.
+
+| 계약 | 경로와 요청 | 권한 및 주요 응답 |
+| --- | --- | --- |
+| 기업 생성·전입 | `GET A/platform/tenants`, `POST A/platform/tenants`, `GET A/entry/{slug}` | P의 목록·생성만 전역 운영 메타데이터를 다룬다. 공개 진입은 브랜드 표시 필드만 반환한다. |
+| 기업 초기 구축·설정 | `GET/PATCH T/settings`, `GET/POST T/templates`, `POST T/setup-drafts`, `POST T/invites` | C 또는 해당 구축 권한이 있는 P. PA-03~06에서 T의 기업 문맥 필수. PA-05는 초안만 편집한다. 모듈 변경은 새 배정 기준을 갱신한다. 관리자 초대와 입사자 초대는 권한 및 대상 종류를 따로 검증한다. |
+| 인증/활성화/회수 | `POST A/auth/challenges`, `POST A/auth/exchange`, `GET A/session`, `POST A/session/logout`, `POST T/activation`, `POST T/members/{id}/revoke` | 챌린지 요청은 후보 기업과 초대 증빙을 검증해 최소 응답을 돌려준다. 교환은 제한/정식 범위를 서버에서 결정한다. 활성화는 검증된 내부 수락/외부 수락 근거가 있어야 한다. 기업 관리자 회수는 T에만 적용한다. |
+| 합격자/외부 수락 | `GET/POST T/hires`, `GET/PATCH T/hires/{id}`, `POST T/hires/{id}/external-acceptance`, `POST T/hire-match-cases/{id}/resolve` | C. 내부 입사자 ID가 이메일과 독립이며 중복 의심은 관리자 확인을 거친다. 외부 수락 증거가 확인되더라도 활성화는 별도다. |
+| 제안 작성·회신 | `GET/POST T/hires/{id}/offers`, `POST T/offers/{id}/versions`, `POST T/offers/{id}/actions/{action}`, `GET T/offer-session/offer`, `POST T/offer-session/replies`, `GET T/offer-session/attachments/{id}`, `POST T/offers/{id}/versions/{version}/attachments`, `PUT T/offers/{id}/versions/{version}/attachments/{attachmentId}/file` | C의 발행·연장·철회·재발송 명령은 예상 버전을 받는다. O의 회신은 지정 제안·버전에 한한다. 발송 실패·거절·문의·만료를 구분하고, 정상 수락한 버전은 기한 경과나 이후 수정으로 변경하지 않는다. 첨부는 격리·검사 뒤 해당 제안 버전의 권한으로만 중계한다. |
+| 준비·일정·계약 | `GET/PATCH T/preboarding-settings`, `GET T/hires/{id}/preboarding`, `POST T/hires/{id}/checklist/{itemId}/complete`, `POST T/hires/{id}/contract-confirmations` | 설정·체결 확인은 C, 화면 조회 및 허용 준비 항목 수행은 E/C 각각의 범위. 계약 방문·복귀는 완료와 별개다. 미션 일정과 안내는 배정 기준으로 표시하며 발송 옵션은 팀 검토 대상이다. |
+| 서류 접수·검수 | `GET T/hires/{id}/documents`, `POST T/documents/{id}/submissions`, `PUT T/documents/{id}/submissions/{version}/file`, `GET T/documents/{id}/submissions/{version}/file`, `POST T/documents/{id}/reviews`, `POST T/documents/{id}/resubmit-notices` | E 본인 제출 및 허용 원문 조회, C 지정 범위 조회·검수·재제출 안내. 예약 뒤 파일을 서버에 중계하며 검사 통과 전 원문 접근 차단. 승인·보완은 최신 정상본, 별도 안내는 현재 최신 검사 실패본 대상. |
+| 소스·AI 작업·게시 | `GET/POST T/education-sources`, `PUT T/education-sources/{id}/versions/{version}/file`, `POST T/education-sources/{id}/approvals`, `POST T/education-sources/{id}/revoke`, `POST T/generation-jobs`, `GET T/generation-jobs/{id}`, `GET/POST T/content`, `PATCH T/content/{id}/versions/{version}`, `POST T/content/{id}/versions/{version}/approve`, `POST T/content/{id}/versions/{version}/publish` | C 중 각각의 자료 승인·생성·게시 권한을 확인한다. 등록·생성은 HR 원문을 받지 않는다. 승인과 게시는 독립 요청이다. 작업 API에 외부 송신 직접 진입점이 없다. |
+| 여정·배정·재이수 | `GET/POST T/journeys`, `PATCH T/journeys/{id}/versions/{version}`, `POST T/journeys/{id}/versions/{version}/publish`, `GET T/assignments/{id}`, `POST T/assignments/{id}/changes`, `POST T/assignments/{id}/retraining-tasks` | C가 편집·게시 및 사유 있는 예외 변경·별도 재이수를 요청한다. 필수 0이면 게시 금지. 변경 권한과 진도 이관 기준 확정 전 예외 버튼/명령은 활성화하지 않는다. 조회는 E 본인 또는 C 허용 대상. |
+| 활동·공간·운영 | `GET T/assignments/{id}/activities/{activityId}`, `PUT T/assignments/{id}/activities/{activityId}/checkpoint`, `POST T/assignments/{id}/activities/{activityId}/attempts`, `POST T/retraining-tasks/{id}/attempts`, `GET T/assignments/{id}/space`, `GET/PATCH T/space-settings`, `GET/PATCH T/guide-settings`, `GET T/operations/overview`, `GET T/operations/progress` | 공간·일반 경로는 같은 배정 활동과 서버 A/B/C 완료 판단을 사용한다. 활동 조회는 공개 콘텐츠와 사용자에게 공개된 피드백만 반환하며 서버의 평가 조건·정답 키를 노출하지 않는다. 활동 시작/쓰기 인가와 공개·선행 조건을 확인한다. 완료 후 복습도 현재 권한을 확인한다. 이동·Guide 동행은 동의/중단을 다루는 UI 상태다. 운영자는 허용 기업 집계만 받는다. |
+| OJT 카탈로그 | `GET T/ojt-catalog` | 28개와 기업별 실행 가능 여부를 구분한다. OJT-01/16/27은 유효한 게시본이 있을 때 기존 활동 계약으로 배정한다. |
+
+## 대표 요청과 경합 복구
+
+| 명령 | 입력과 응답 예시(필드) | 순서·실패 기대 |
+| --- | --- | --- |
+| 제안 답변 | `{ offerVersion, expectedRevision, action }` → `{ offerVersion, acceptanceStatus, acceptedAt }`; 문의는 제한된 메시지 필드 | 만료·철회·교체된 버전은 `409` 뒤 최신의 허용 상태를 읽는다. 동일 인가된 정상 수락은 결과 한 건. 응답에 조건 원문 또는 다른 대상 정보는 포함하지 않는다. |
+| CA-10 검수 | `{ submissionVersion, decision, reason }` → `{ reviewedVersion, reviewStatus, approvedVersion }` | 같은 서류의 최신 접수본·검수 가능본과 모두 일치해야 한다. 최신본이 검사 대기/실패이면 v1 검수는 `409 stale_version` 또는 `409 invalid_state`. |
+| CA-10 재제출 안내 | `{ failedSubmissionVersion, reasonCode }` → `{ noticeId, failedSubmissionVersion, status }` | 권한 있는 C가 현재 최신 실패 접수본을 대상으로 요청한다. 동일 요청은 안내 한 건, 새 접수 후 오래된 요청은 `409`. EM-08/09의 상태는 보안 검사 원문 없이 갱신한다. |
+| 활동 응답 저장 | `{ contentVersion, expectedRevision, answer }` → `{ checkpointRevision, completed, completedAt }` | 일반·공간 경합에도 배정 활동 완료 한 건. 저장 실패는 완료 처리하지 않고 마지막 성공 지점에서 복구한다. 미리보기에는 실제 쓰기 엔드포인트 호출 권한이 없다. |
+| AI 생성·철회 | `{ sources: [{ sourceId, version }], contentType }` → `202 { jobId, state }`; 자료 승인 철회는 별도 관리 권한 | 작업 임대/DB 상태는 실제 송신 증거로 표시하지 않는다. 철회 커밋이 첫 자료 전송 인계보다 빠르면 송신 0바이트, 먼저 송신했다면 응답 폐기와 추가 송신 차단. 불명 상태에는 자동 재시도하지 않는다. [#33 검증 관문](ARCHITECTURE.md#ai-송신-직전의-승인과-철회) |
+
+## 요구사항과 검증 추적
+
+아래 ID는 기존 기획·QA의 연결 대상이다. 표의 검증은 후속 실행 계획이며 실제 제품이 통과한 결과는 아니다. 경합은 시간 지연 추측 대신 통제된 배리어·DB 관찰·합성 수신 결과로 재현한다.
+
+| 흐름 | 연결 기능 | 확인할 계약 및 기존 E2E |
+| --- | --- | --- |
+| UF-01 | FR-001, FR-004, FR-006, FR-007, FR-029, FR-030, FR-035, FR-043 | 플랫폼 전역/기업별 권한·초안 전이, TC-E2E-01 |
+| UF-02 | FR-002, FR-003, FR-004, FR-005 | OTP·제한 세션·역할, TC-E2E-03/04 |
+| UF-03 | FR-009, FR-010, FR-011, FR-012 | 회신·교체·철회 경합, TC-E2E-03/04 |
+| UF-04 | FR-005, FR-013, FR-021 | 외부 수락 근거와 한 건 배정, TC-E2E-04 |
+| UF-05 | FR-014, FR-015, FR-016, FR-017 | 서류 3포인터·검사 실패 안내·인가, TC-E2E-05 |
+| UF-06 | FR-018, FR-019, FR-024 | 관리자 확인·진도 한 번, TC-E2E-06 |
+| UF-07 | FR-036~FR-042, FR-047, FR-048 | 승인·게시 분리, AI 송신 경합, OJT 배정 자격, TC-E2E-02/13 |
+| UF-08 | FR-006, FR-008, FR-020~FR-027, FR-042 | 필수 0 차단·버전·모듈 보존, TC-E2E-11/12 |
+| UF-09 | FR-022~FR-038, FR-048 | 동행 동의·중단과 같은 활동 ID, TC-E2E-07 |
+| UF-10 | FR-024~FR-028, FR-036~FR-038 | 일반 경로의 동일 이수·동시 완료, TC-E2E-08 |
+| UF-11 | FR-023~FR-027, FR-031~FR-034, FR-046 | 공개·해금·현재 권한, TC-E2E-09 |
+| UF-12 | FR-004, FR-042, FR-044, FR-045 | 허용 집계·분모·재이수 분리, TC-E2E-10/13 |
+| UF-13 | FR-005, FR-026, FR-046 | 회수 범위·재접속, TC-E2E-09 |
+
+| 비기능·규칙 | 계약 검토 및 증거 |
+| --- | --- |
+| NFR-001, NFR-002 · BR-01~BR-03 | 쿠키 전환·기업 A/B 회수·전체 회수, DB/API의 플랫폼 및 테넌트 부정 인가. #56 TC-PROV-01/02/03, #58 SEC-V01/02/03. |
+| NFR-003 · BR-08 | 격리·검사·검수·프록시·Range·실패 안내. #56 TC-PROV-05/06, #58 SEC-V04/05. |
+| NFR-004 · BR-07, BR-13 | 승인 개정, 승인 후 별도 게시, 첫 송신·철회 경합 및 작업자 자격증명. #56 TC-PROV-07/08, #58 SEC-V06/07. |
+| NFR-005, NFR-006 · BR-10 | 성공 감사 원자성, 독립 실패 감사, 실패·보호된 복구. #56 TC-PROV-04, #58 SEC-V08/11. |
+| NFR-007, NFR-008 · BR-04~BR-06, BR-09, BR-11, BR-12, BR-14 | 필수 분모·과거 이수·별도 재이수 보존, UI 오류 복구 및 접근성, 권한/공개 조건별 탐색, 파일럿의 데이터 승인 관문. #35·#37 및 기존 E2E. |
+
+#58과 #56은 이 명세의 권한·입출력·상태 전이를 각자의 보안·QA 문서에 연결한다. #31은 엔드포인트의 실제 API 스키마, 계약 시험과 마이그레이션을 작성할 구현 순서를 검토 후 확정한다. [보안 #33](https://github.com/preon-team/preon/issues/33) · [QA #35](https://github.com/preon-team/preon/issues/35) · [출시 검토 #37](https://github.com/preon-team/preon/issues/37)
