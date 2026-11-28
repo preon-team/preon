@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
+import { trackPoolShutdown } from './pool-lifecycle.mjs';
 
 const { Pool } = pg;
 
@@ -49,19 +50,19 @@ export async function bootDatabase() {
     onLog: entry => diagnostics.push(String(entry)),
     onError: entry => diagnostics.push(String(entry)),
   });
-  const pools = [];
+  const closePools = [];
   const pool = (user, password, application_name) => {
     const result = new Pool({
       host: '127.0.0.1', port, database: 'postgres', user, password,
       application_name, options: '-c search_path=lab -c statement_timeout=8000',
     });
-    pools.push(result);
+    closePools.push(trackPoolShutdown(result));
     return result;
   };
   let running = false;
   async function close() {
     try {
-      await Promise.all(pools.map(instance => instance.end()));
+      await Promise.all(closePools.map(closePool => closePool()));
       if (running) await cluster.stop();
     } finally {
       // The directory is freshly allocated by this process and contains only synthetic data.

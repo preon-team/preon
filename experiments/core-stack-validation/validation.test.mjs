@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildApp } from './api.mjs';
 import { bootDatabase, one, transaction } from './database.mjs';
 import { seed } from './fixtures.mjs';
+import { trackPoolShutdown } from './pool-lifecycle.mjs';
 import { processJob } from './worker.mjs';
 
 let lab;
@@ -23,7 +25,7 @@ before(async () => {
   console.log((integrated ? 'Supabase CLI' : 'Embedded') + ' PostgreSQL ' + lab.version + ' / Node ' + process.version);
   assert.match(lab.version, integrated ? /^17\./ : /^17\.12\b/);
 }, { timeout: 90_000 });
-after(async () => { if (lab) await lab.close(); });
+after(async () => { if (lab) await lab.close(); }, { timeout: 15_000 });
 beforeEach(async () => {
   data = await seed(lab.admin, integrated);
   beforeCommit = async () => {};
@@ -375,6 +377,28 @@ test('11 audit allows only identifiers and decision metadata', async () => {
     assert.equal(captured.includes(value), false);
   }
   await assert.rejects(transaction(lab.api, 'a', db => db.query('SELECT * FROM audit')), { code: '42501' });
+});
+
+test('17 pool shutdown waits for every client removal after end resolves', async () => {
+  const pool = new EventEmitter();
+  pool.end = async () => {};
+  const close = trackPoolShutdown(pool);
+  const first = {};
+  const last = {};
+  pool.emit('connect', first);
+  pool.emit('connect', last);
+  let completed = false;
+  const closing = close().then(() => { completed = true; });
+
+  // Model pg-pool's callback order: end has resolved, but sockets can still be closing.
+  await delay(0);
+  assert.equal(completed, false);
+  pool.emit('remove', first);
+  await delay(0);
+  assert.equal(completed, false);
+  pool.emit('remove', last);
+  await closing;
+  assert.equal(completed, true);
 });
 
 if (process.env.PREON_SUPABASE_INTEGRATION === '1') {

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
+import { trackPoolShutdown } from './pool-lifecycle.mjs';
 
 const { Pool } = pg;
 const secret = () => randomBytes(24).toString('hex');
@@ -29,14 +30,18 @@ export async function startIntegration() {
     throw new Error('Expected a fresh CLI database');
   }
 
-  const pool = (user, password, application_name, max = 10) => new Pool({
-    host: connection.hostname, port: Number(connection.port), database: 'postgres',
-    user, password, application_name, max, options: '-c search_path=lab -c statement_timeout=8000',
-  });
+  const closePools = [];
+  const pool = (user, password, application_name, max = 10) => {
+    const result = new Pool({
+      host: connection.hostname, port: Number(connection.port), database: 'postgres',
+      user, password, application_name, max, options: '-c search_path=lab -c statement_timeout=8000',
+    });
+    closePools.push(trackPoolShutdown(result));
+    return result;
+  };
   const admin = pool('postgres', decodeURIComponent(connection.password), 'preon-fixture');
-  const pools = [admin];
   async function close() {
-    await Promise.all(pools.map(instance => instance.end()));
+    await Promise.all(closePools.map(closePool => closePool()));
   }
   try {
     const { rows: [existing] } = await admin.query("SELECT to_regnamespace('lab') IS NOT NULL AS present");
@@ -52,7 +57,6 @@ export async function startIntegration() {
     const api = pool('lab_api', apiPassword, 'preon-api');
     const worker = pool('lab_worker', workerPassword, 'preon-worker');
     const single = pool('lab_api', apiPassword, 'preon-api-reuse', 1);
-    pools.push(api, worker, single);
     const { rows: [{ server_version: version }] } = await admin.query('SHOW server_version');
 
     function client(key = PREON_ANON, authorization) {
