@@ -1,0 +1,225 @@
+.app.review-desk {
+  display: block;
+  overflow-x: clip;
+}
+.review-desk .eli-text-field,
+.review-desk .eli-text-field__container,
+.review-desk .eli-text-field__input,
+.review-desk .rd-actor-label,
+.review-desk .rd-actor-label select,
+.review-desk .rd-reason-select {
+  max-width: 100%;
+  min-width: 0;
+}
+.review-desk .eli-text-field {
+  width: 100%;
+}
+.review-desk .state {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+}
+.review-desk code {
+  overflow-wrap: anywhere;
+}
+.rd-toolbar,
+.rd-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px clamp(12px, 4vw, 32px);
+}
+.rd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rd-brand,
+.rd-actions,
+.rd-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rd-wordmark {
+  font-size: 1.4rem;
+  font-weight: 800;
+  text-decoration: none;
+  color: var(--ink);
+}
+.rd-actor-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.rd-actor-label select,
+.rd-reason-select {
+  max-width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.rd-shell nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rd-shell nav a {
+  color: var(--action);
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.rd-shell nav a[aria-current="page"] {
+  background: var(--tint);
+  font-weight: 700;
+}
+.rd-heading {
+  margin: 18px 0;
+}
+.rd-heading h1 {
+  margin: 4px 0 0;
+}
+.rd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.rd-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.rd-filter-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.rd-filter-btn[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--action);
+  color: var(--action);
+  font-weight: 700;
+}
+.rd-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rd-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.rd-card-main {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.rd-card-main strong {
+  display: block;
+}
+.rd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rd-pointers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.rd-pointer-box {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.rd-pointer-box span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rd-pointer-box strong {
+  font-size: 1rem;
+  color: var(--ink);
+}
+.rd-paper {
+  padding: 14px;
+  border: 1px dashed var(--action);
+  border-radius: 12px;
+  background: var(--tint);
+  margin: 12px 0;
+  word-break: break-word;
+}
+.rd-alert {
+  padding: 12px 14px;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  background: var(--peach);
+  color: var(--amber);
+  margin: 12px 0;
+}
+.rd-version-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rd-version-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+.rd-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.rd-status-msg {
+  min-height: 1.4em;
+  margin: 12px 0 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .rd-grid,
+  .rd-pointers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review-desk .panel {
+    padding: 16px;
+  }
+}
