@@ -3,7 +3,7 @@
 ## 문서 관리
 
 - 기준일: 2026-11-28
-- 기준 커밋: 현재 `main` (`de8590dc99e1b3e3fcae3e67a67bd64b93dd92f4`, #55 병합) · 역사적 제품 기준선 스냅샷 `122d5c68778974ecd18d7f6526aa022cb320e530` · 대조 중인 미병합 PR #54 head (`418a8a7c7442dfffcef30817614327dd42ee724e`)
+- 기준 커밋: 최신 `main` (`ec6ac0b596727c763b327a37ff25e03dc4ab71d7`, PR #54 병합 · `ARCHITECTURE.md` `418a8a7` 반영) · 역사적 제품 기준선 스냅샷 `122d5c68778974ecd18d7f6526aa022cb320e530`
 - 상태: Draft / 팀 승인 대기
 - 작성 책임자: 미정 (팀 지정 대기)
 - 검토자: 미정 (팀 지정 대기)
@@ -11,7 +11,7 @@
 - 연결 Issue: [#35 QA 및 고객 검증 계획 수립](https://github.com/preon-team/preon/issues/35) (연계: [#14](https://github.com/preon-team/preon/issues/14), [#23](https://github.com/preon-team/preon/issues/23), [#30](https://github.com/preon-team/preon/issues/30), [#31](https://github.com/preon-team/preon/issues/31), [#32](https://github.com/preon-team/preon/issues/32), [#33](https://github.com/preon-team/preon/issues/33), [#34](https://github.com/preon-team/preon/issues/34), [#36](https://github.com/preon-team/preon/issues/36), [#37](https://github.com/preon-team/preon/issues/37))
 - 기준 문서: [PRD](../02-product/PRD.md) · [제품 범위](../02-product/SCOPE.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [비즈니스 규칙](../02-product/BUSINESS_RULES.md) · [요구사항 추적표](../02-product/REQUIREMENTS_MATRIX.md) · [OJT 콘텐츠 명세](../02-product/OJT_INITIAL_CONTENT.md) · [사용자 흐름](../03-design/USER_FLOW.md) · [화면 인벤토리](../03-design/SCREEN_INVENTORY.md) · [디자인 시스템](../03-design/DESIGN_SYSTEM.md) · [기술 스택](../04-engineering/TECH_STACK.md) · [아키텍처](../04-engineering/ARCHITECTURE.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md) · [제품 의사결정 원장](../06-decisions/PRODUCT_DECISIONS.md) · [테스트 케이스](TEST_CASES.md) · [출시 체크리스트](RELEASE_CHECKLIST.md)
 
-> 이 문서는 팀 승인 전 기획 기준선과 잠정 기술 후보(조합 B, ADR-001 Draft / Proposed) 및 PR #54(#32 상세 아키텍처 초안)의 논의 사항을 반영한 초안이다. 기존 실험 스파이크의 테스트 통과는 기술 타당성 증거이며, 실제 제품 동작·보안 인증·파일럿 적합성 완료를 의미하지 않는다. 비식별화 대기 중인 [PR #40](https://github.com/preon-team/preon/pull/40) 및 실제 고객 개인정보가 포함된 자료는 테스트 설계·실행·외부 AI 호출에서 전면 배제한다.
+> 이 문서는 팀 승인 전 기획 기준선과 잠정 기술 후보(조합 B, ADR-001 Draft / Proposed) 및 `main`에 병합된 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 아키텍처 초안)를 반영한 초안이다. 기존 실험 스파이크의 테스트 통과는 기술 타당성 증거이며, 실제 제품 동작·보안 인증·파일럿 적합성 완료를 의미하지 않는다. 비식별화 대기 중인 [PR #40](https://github.com/preon-team/preon/pull/40) 및 실제 고객 개인정보가 포함된 자료는 테스트 설계·실행·외부 AI 호출에서 전면 배제한다.
 
 ## 1. 목표와 범위
 
