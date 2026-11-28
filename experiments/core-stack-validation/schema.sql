@@ -3,7 +3,8 @@ SET search_path TO lab;
 
 CREATE TABLE members (
   tenant text NOT NULL, id integer NOT NULL, kind text NOT NULL,
-  active boolean NOT NULL, revoked boolean NOT NULL DEFAULT false, PRIMARY KEY (tenant, id)
+  active boolean NOT NULL, revoked boolean NOT NULL DEFAULT false,
+  provider_subject uuid, PRIMARY KEY (tenant, id), UNIQUE (tenant, provider_subject)
 );
 CREATE TABLE offers (
   tenant text NOT NULL, id integer NOT NULL, version integer NOT NULL,

@@ -39,3 +39,29 @@ jobs:
         run: |
           npm ci --engine-strict
           npm run build
+
+  local-supabase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+        working-directory: experiments/core-stack-validation
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - name: Install locked verification dependencies
+        run: npm ci --engine-strict
+      - name: Start isolated Supabase CLI stack
+        run: |
+          npx --yes supabase@2.108.0 start \
+            --exclude studio,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor > /dev/null
+      - name: Run existing regressions and provider integration cases
+        run: npx --yes supabase@2.108.0 status --output json | node run-supabase.mjs
+      - name: Stop CI lab
+        if: always()
+        run: npx --yes supabase@2.108.0 stop --no-backup > /dev/null

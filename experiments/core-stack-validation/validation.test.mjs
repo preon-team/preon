@@ -11,17 +11,27 @@ let lab;
 let data;
 let app;
 let beforeCommit;
+let integrated;
+let providerRequired;
 
 before(async () => {
-  lab = await bootDatabase();
-  console.log('PostgreSQL ' + lab.version + ' / Node ' + process.version);
-  assert.match(lab.version, /^17\.12\b/);
+  if (process.env.PREON_SUPABASE_INTEGRATION === '1') {
+    const { startIntegration } = await import('./supabase-local.mjs');
+    integrated = await startIntegration();
+  }
+  lab = integrated?.lab ?? await bootDatabase();
+  console.log((integrated ? 'Supabase CLI' : 'Embedded') + ' PostgreSQL ' + lab.version + ' / Node ' + process.version);
+  assert.match(lab.version, integrated ? /^17\./ : /^17\.12\b/);
 }, { timeout: 90_000 });
 after(async () => { if (lab) await lab.close(); });
 beforeEach(async () => {
-  data = await seed(lab.admin);
+  data = await seed(lab.admin, integrated);
   beforeCommit = async () => {};
-  app = buildApp(lab.api, { store: data.store, beforeCommit: (...args) => beforeCommit(...args) });
+  providerRequired = false;
+  app = buildApp(lab.api, {
+    store: data.store, beforeCommit: (...args) => beforeCommit(...args),
+    verifyProvider: integrated?.verifyProvider, requiresProvider: () => providerRequired,
+  });
 });
 afterEach(async () => { if (app) await app.close(); });
 
@@ -366,3 +376,160 @@ test('11 audit allows only identifiers and decision metadata', async () => {
   }
   await assert.rejects(transaction(lab.api, 'a', db => db.query('SELECT * FROM audit')), { code: '42501' });
 });
+
+if (process.env.PREON_SUPABASE_INTEGRATION === '1') {
+  test('12 Supabase OTP through Mailpit, no implicit signup, and verified JWT session', async () => {
+    const { email, userId } = integrated.users.employee;
+    const auth = integrated.client().auth;
+    const unknown = await auth.signInWithOtp({
+      email: 'uninvited@preon.example.test', options: { shouldCreateUser: false },
+    });
+    assert.ok(unknown.error);
+    const sent = await auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    assert.equal(sent.error?.code, undefined);
+    const token = await integrated.mailCode(email, 'PREON-OTP');
+    assert.match(token, /^\d{6}$/);
+    const wrong = token === '000000' ? '111111' : '000000';
+    assert.ok((await auth.verifyOtp({ email, token: wrong, type: 'email' })).error);
+    const verified = await auth.verifyOtp({ email, token, type: 'email' });
+    assert.equal(verified.error?.code, undefined);
+    assert.equal(verified.data.user?.id === userId, true);
+    const jwt = verified.data.session.access_token;
+    await expect(request('GET', '/t/a/progress', jwt), 200);
+    await expect(request('GET', '/t/b/progress', jwt), 403);
+    assert.ok((await auth.verifyOtp({ email, token, type: 'email' })).error);
+  });
+
+  test('13 Supabase admin invite and one-use proof yield only the mapped offer session', async () => {
+    const email = 'invited-candidate@preon.example.test';
+    const sent = await integrated.service.auth.admin.inviteUserByEmail(email);
+    assert.equal(sent.error?.code, undefined);
+    const tokenHash = await integrated.mailCode(email, 'PREON-INVITE');
+    const auth = integrated.client().auth;
+    const verified = await auth.verifyOtp({ token_hash: tokenHash, type: 'invite' });
+    assert.equal(verified.error?.code, undefined);
+    const subject = sent.data.user.id;
+    assert.equal(verified.data.user?.id === subject, true);
+    const jwt = verified.data.session.access_token;
+    await lab.admin.query("UPDATE members SET provider_subject=$1 WHERE tenant='a' AND id=4", [subject]);
+    providerRequired = true;
+
+    const exchange = (actor, tenant = 'a') =>
+      request('POST', `/t/${tenant}/invites/100/exchange`, actor, { proof: data.proofs[100] });
+    await expect(exchange(undefined), 403);
+    await expect(exchange('employee'), 403);
+    await expect(exchange(jwt, 'b'), 403);
+    await expect(request('GET', '/t/a/progress', jwt), 403);
+    const restricted = (await expect(exchange(jwt), 201)).json().token;
+    assert.ok((await auth.verifyOtp({ token_hash: tokenHash, type: 'invite' })).error);
+    await expect(exchange(jwt), 403);
+    await expect(request('GET', '/t/a/offers/1/v/1', restricted), 200);
+    await expect(request('GET', '/t/a/offers/3/v/2', restricted), 403);
+    await expect(request('GET', '/t/a/progress', restricted), 403);
+    await expect(request('POST', '/t/a/offers/1/accept', restricted, { version: 1, revision: 1 }), 200);
+    await expect(request('POST', '/t/a/offers/1/activate', restricted), 201);
+    await expect(request('GET', '/t/a/progress', jwt), 200);
+  });
+
+  test('14 private Storage upload, old JWT and prior file URL blocked at new read', async () => {
+    const jwt = data.tokens.employee;
+    await expect(request('POST', '/t/a/documents/1/submit', jwt), 201);
+    const content = 'SYNTHETIC-HR-A1-V3';
+    const uploaded = await expect(request('POST', '/t/a/documents/1/submit', jwt, { content }), 201);
+    assert.equal(uploaded.json().version, 3);
+    const listener = await app.listen({ host: '127.0.0.1', port: 0 });
+    const url = listener + '/t/a/documents/1/v/3/file';
+    const headers = { authorization: 'Bearer ' + jwt };
+    const file = await fetch(url, { headers });
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get('cache-control'), 'private, no-store');
+    assert.equal(await file.text(), content);
+
+    const vendorUser = integrated.asUser(jwt).storage.from(integrated.bucket);
+    const object = data.store.path('a', 'fixture-1-3');
+    assert.ok((await vendorUser.download(object)).error);
+    assert.ok((await vendorUser.createSignedUrl(object, 60)).error);
+    const control = await integrated.storage.createSignedUrl(object, 60);
+    assert.equal(control.error?.status, undefined);
+
+    await expect(request('POST', '/t/a/members/1/revoke', 'reviewer'), 200);
+    assert.equal(Boolean(await integrated.verifyProvider(jwt)), true, 'previous JWT is still valid at Auth');
+    await expect(request('GET', '/t/a/progress', jwt), 403);
+    for (const input of [headers, { ...headers, range: 'bytes=0-7' }]) {
+      const blocked = await fetch(url, { headers: input });
+      assert.equal(blocked.status, 403);
+      assert.deepEqual(await blocked.json(), { error: 'forbidden' });
+    }
+    assert.ok((await vendorUser.download(object)).error);
+    assert.ok((await vendorUser.createSignedUrl(object, 60)).error);
+    const independent = await fetch(control.data.signedUrl);
+    assert.equal(independent.status, 200, 'privileged signed URLs bypass application membership');
+    assert.equal(await independent.text(), content);
+  });
+
+  test('15 hosted-service roles denied at Data API and private DB boundaries', async () => {
+    const { rows } = await lab.admin.query(`SELECT role,has_schema_privilege(role,'lab','USAGE') AS allowed
+      FROM (VALUES ('anon'),('authenticated')) r(role) ORDER BY role`);
+    assert.deepEqual(rows, [{ role: 'anon', allowed: false }, { role: 'authenticated', allowed: false }]);
+    const publicHeaders = { apikey: integrated.key, authorization: 'Bearer ' + integrated.key };
+    const rest = integrated.url + '/rest/v1/';
+    assert.equal((await fetch(rest, { headers: publicHeaders })).status, 200);
+    for (const token of [integrated.key, data.tokens.employee]) {
+      const headers = { apikey: integrated.key, authorization: 'Bearer ' + token };
+      const read = await fetch(rest + 'submissions?select=object_ref', {
+        headers: { ...headers, 'accept-profile': 'lab' },
+      });
+      assert.equal(read.status, 406);
+      assert.equal((await read.json()).code, 'PGRST106');
+      const write = await fetch(rest + 'submissions', {
+        method: 'POST', headers: { ...headers, 'content-profile': 'lab', 'content-type': 'application/json' },
+        body: JSON.stringify({ tenant: 'a', document: 1, version: 99, state: 'pending', object_ref: 'fixture' }),
+      });
+      assert.equal(write.status, 406);
+      assert.equal((await write.json()).code, 'PGRST106');
+    }
+    await assert.rejects(lab.api.query('SELECT id FROM auth.users'), { code: '42501' });
+    await assert.rejects(lab.api.query('SELECT id FROM storage.objects'), { code: '42501' });
+    await assert.rejects(lab.worker.query('SELECT id FROM documents'), { code: '42501' });
+
+    const client = await lab.api.connect();
+    try {
+      const sample = () => one(client, `SELECT pg_backend_pid() AS pid,
+        (SELECT COALESCE(array_agg(DISTINCT tenant),'{}') FROM documents) AS tenants`);
+      const base = await sample();
+      assert.deepEqual(base.tenants, []);
+      for (const [tenant, end] of [['a', 'COMMIT'], ['b', 'ROLLBACK']]) {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('preon.tenant',$1,true)", [tenant]);
+        assert.deepEqual(await sample(), { pid: base.pid, tenants: [tenant] });
+        await client.query(end);
+        assert.deepEqual(await sample(), base);
+      }
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    const stored = await one(lab.admin, 'SELECT count(*)::int AS count FROM submissions WHERE version=99');
+    assert.equal(stored.count, 0);
+  });
+
+  test('16 provider logout revokes refresh while current app authorization denies the old JWT', async () => {
+    const email = 'signout-check@preon.example.test';
+    const sent = await integrated.service.auth.admin.inviteUserByEmail(email);
+    assert.equal(sent.error?.code, undefined);
+    const tokenHash = await integrated.mailCode(email, 'PREON-INVITE');
+    const auth = integrated.client().auth;
+    const verified = await auth.verifyOtp({ token_hash: tokenHash, type: 'invite' });
+    assert.equal(verified.error?.code, undefined);
+    const { access_token: jwt, refresh_token: refresh } = verified.data.session;
+    await lab.admin.query("UPDATE members SET provider_subject=$1 WHERE tenant='a' AND id=1",
+      [verified.data.user.id]);
+    await expect(request('GET', '/t/a/progress', jwt), 200);
+    await expect(request('POST', '/t/a/members/1/revoke', 'reviewer'), 200);
+    await expect(request('GET', '/t/a/progress', jwt), 403);
+    const revoked = await integrated.service.auth.admin.signOut(jwt, 'global');
+    assert.equal(revoked.error?.code, undefined);
+    assert.ok((await integrated.client().auth.refreshSession({ refresh_token: refresh })).error);
+    await expect(request('GET', ownFile, jwt), 403);
+  });
+}

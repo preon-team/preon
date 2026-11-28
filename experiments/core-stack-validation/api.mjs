@@ -11,12 +11,13 @@ const badInput = () => result(400, { error: 'invalid_input' }, 'invalid');
 const positive = value => Number.isInteger(value) && value > 0 && value <= 2147483647;
 
 function credential(req) {
-  return /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization ?? '')?.[1];
+  return /^Bearer ([a-zA-Z0-9_.-]{1,4096})$/.exec(req.headers.authorization ?? '')?.[1];
 }
 
-async function session(db, req, activate) {
-  const token = credential(req);
-  if (!token) return null;
+async function session(db, token, subject, activate) {
+  if (subject) return one(db, `SELECT id,kind,active,revoked,NULL AS offer,NULL AS version
+    FROM members WHERE provider_subject=$1 FOR SHARE`, [subject]);
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   return one(db, `SELECT m.id, m.kind, m.active, m.revoked, s.offer, s.version
     FROM sessions s JOIN members m ON m.tenant=s.tenant AND m.id=s.member
     WHERE s.token_hash=$1 AND s.expires_at > clock_timestamp() FOR ${activate ? 'UPDATE' : 'SHARE'} OF m`, [digest(token)]);
@@ -30,7 +31,8 @@ async function issueSession(db, tenant, id, offer = null, version = null) {
 }
 
 // Verification fixture only. The proof stands in for a successful, verified email challenge.
-async function exchange({ db, req, tenant, target }) {
+async function exchange({ db, req, tenant, target, subject, requiresProvider }) {
+  if (requiresProvider && !subject) return denied();
   const { proof } = req.body ?? {};
   if (typeof proof !== 'string' || !/^[0-9a-f]{64}$/.test(proof)) return denied();
   const mark = await one(db, `UPDATE invites i SET used_at=clock_timestamp()
@@ -39,8 +41,9 @@ async function exchange({ db, req, tenant, target }) {
     AND i.expires_at > clock_timestamp() AND i.proof_expires_at > clock_timestamp()
     AND (i.tenant,i.offer,i.version,i.recipient)=(o.tenant,o.id,o.version,o.recipient)
     AND o.state='pending' AND o.deadline > clock_timestamp()
-    AND EXISTS (SELECT 1 FROM members m WHERE (m.tenant,m.id)=(i.tenant,i.recipient) AND NOT m.revoked)
-    RETURNING i.recipient, i.offer, i.version`, [target, digest(proof)]);
+    AND EXISTS (SELECT 1 FROM members m WHERE (m.tenant,m.id)=(i.tenant,i.recipient) AND NOT m.revoked
+      AND ($3::uuid IS NULL OR m.provider_subject=$3))
+    RETURNING i.recipient, i.offer, i.version`, [target, digest(proof), subject]);
   if (!mark) return denied();
   return result(201, { token: await issueSession(db, tenant, mark.recipient, mark.offer, mark.version) });
 }
@@ -106,18 +109,22 @@ function download(store) {
     const version = Number(req.params.version);
     if (!positive(version) || !await getDocument(db, actor, target)) return denied();
     const row = await one(db, 'SELECT object_ref FROM submissions WHERE document=$1 AND version=$2', [target, version]);
-    const bytes = row && store.get(tenant, row.object_ref);
+    const bytes = row && await store.get(tenant, row.object_ref);
     return bytes ? result(200, bytes) : denied();
   };
 }
 
 function submit(store) {
-  return async ({ db, actor, tenant, target }) => {
+  return async ({ db, actor, tenant, target, req }) => {
     const doc = await getDocument(db, actor, target, true);
     if (!doc || actor.kind !== 'candidate') return denied();
     const version = doc.latest + 1;
     const object = `fixture-${target}-${version}`;
-    if (!store.get(tenant, object)) return conflict();
+    const input = req.body?.content;
+    if (input !== undefined) {
+      if (!store.put || typeof input !== 'string' || input.length < 1 || input.length > 1024) return badInput();
+      await store.put(tenant, object, Buffer.from(input, 'utf8'));
+    } else if (!await store.get(tenant, object)) return conflict();
     await db.query("INSERT INTO submissions VALUES ($1,$2,$3,'pending',$4)", [tenant, target, version, object]);
     await db.query('UPDATE documents SET latest=$1 WHERE id=$2', [version, target]);
     return result(201, { version });
@@ -202,7 +209,8 @@ async function enqueue({ db, actor, tenant, req, target }) {
   return result(200, prior, 'already_applied');
 }
 
-export function buildApp(pool, { store, beforeCommit = async () => {} }) {
+export function buildApp(pool, { store, beforeCommit = async () => {},
+  verifyProvider = async () => null, requiresProvider = () => false }) {
   const app = Fastify({ logger: false, bodyLimit: 8_192 });
   app.addHook('onRequest', async (_, reply) => { reply.header('cache-control', 'private, no-store'); });
   app.setErrorHandler((error, _, reply) => {
@@ -217,11 +225,13 @@ export function buildApp(pool, { store, beforeCommit = async () => {} }) {
       if (!/^[ab]$/.test(tenant) || (target !== null && !positive(target))) {
         return reply.code(400).send({ error: 'invalid_input' });
       }
+      const token = credential(req);
+      const subject = token?.includes('.') ? await verifyProvider(token) : null;
       const output = await transaction(pool, tenant, async db => {
-        const actor = mode === 'exchange' ? null : await session(db, req, action === 'offer_activate');
+        const actor = mode === 'exchange' ? null : await session(db, token, subject, action === 'offer_activate');
         const allowed = mode === 'exchange'
           || (mode === 'offer' ? actor?.offer != null && !actor.revoked : actor?.offer === null && actor.active && !actor.revoked);
-        const outcome = allowed ? await handler({ db, actor, req, tenant, target }) : denied();
+        const outcome = allowed ? await handler({ db, actor, req, tenant, target, subject, requiresProvider: requiresProvider() }) : denied();
         await audit(db, tenant, actor?.id ?? null, target, action, outcome.outcome);
         await beforeCommit(action, outcome, db);
         return outcome;
