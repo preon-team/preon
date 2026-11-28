@@ -66,9 +66,9 @@ export type DocumentListItem = {
   latestReceivedScanState: ScanState;
   latestReviewableVersion: number | null;
   latestApprovedVersion: number | null;
+  reviewedVersion: number | null;
   reviewStatus: ReviewStatus;
   missionCompleted: boolean;
-  inReviewerScope: boolean;
 };
 
 export type DocumentDetail = DocumentListItem & {

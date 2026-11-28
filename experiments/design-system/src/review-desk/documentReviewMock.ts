@@ -84,6 +84,7 @@ type StoredDocument = {
   latestReceivedVersion: number;
   latestReviewableVersion: number | null;
   latestApprovedVersion: number | null;
+  reviewedVersion: number | null;
   reviewStatus: ReviewStatus;
   revisionReason: string | null;
   missionCompleted: boolean;
@@ -104,6 +105,7 @@ function createInitialDocuments(): StoredDocument[] {
       latestReceivedVersion: 1,
       latestReviewableVersion: 1,
       latestApprovedVersion: null,
+      reviewedVersion: null,
       reviewStatus: "pending_review",
       revisionReason: null,
       missionCompleted: false,
@@ -130,6 +132,7 @@ function createInitialDocuments(): StoredDocument[] {
       latestReceivedVersion: 2,
       latestReviewableVersion: 1,
       latestApprovedVersion: 1,
+      reviewedVersion: 1,
       reviewStatus: "approved",
       revisionReason: null,
       missionCompleted: true,
@@ -164,6 +167,7 @@ function createInitialDocuments(): StoredDocument[] {
       latestReceivedVersion: 2,
       latestReviewableVersion: 1,
       latestApprovedVersion: null,
+      reviewedVersion: null,
       reviewStatus: "pending_review",
       revisionReason: null,
       missionCompleted: false,
@@ -197,6 +201,7 @@ function createInitialDocuments(): StoredDocument[] {
       latestReceivedVersion: 1,
       latestReviewableVersion: 1,
       latestApprovedVersion: null,
+      reviewedVersion: null,
       reviewStatus: "pending_review",
       revisionReason: null,
       missionCompleted: false,
@@ -261,10 +266,7 @@ export function createDocumentReviewMock() {
     return doc;
   }
 
-  function toListItem(
-    doc: StoredDocument,
-    actor: ReviewerActor,
-  ): DocumentListItem {
+  function toListItem(doc: StoredDocument): DocumentListItem {
     const latest = doc.submissions.find(
       (item) => item.version === doc.latestReceivedVersion,
     )!;
@@ -279,24 +281,30 @@ export function createDocumentReviewMock() {
       latestReceivedScanState: latest.scanState,
       latestReviewableVersion: doc.latestReviewableVersion,
       latestApprovedVersion: doc.latestApprovedVersion,
+      reviewedVersion: doc.reviewedVersion,
       reviewStatus: doc.reviewStatus,
       missionCompleted: doc.missionCompleted,
-      inReviewerScope: doc.assignedReviewerIds.includes(actor.actorId),
     };
   }
 
   const port: DocumentReviewPort = {
     listDocuments(actor) {
       requireActiveSession(actor);
+      // Enforce both tenant isolation and document_reviewer_scope on queue listing
+      // so unassigned Company Admins receive 0 out-of-scope document metadata rows.
       return docs
-        .filter((doc) => doc.tenantId === actor.tenantId)
-        .map((doc) => toListItem(doc, actor));
+        .filter(
+          (doc) =>
+            doc.tenantId === actor.tenantId &&
+            doc.assignedReviewerIds.includes(actor.actorId),
+        )
+        .map((doc) => toListItem(doc));
     },
 
     readDocument(actor, documentId): DocumentDetail {
       const doc = findTenantScopedDocument(actor, documentId);
       return {
-        ...toListItem(doc, actor),
+        ...toListItem(doc),
         revisionReason: doc.revisionReason,
         submissions: doc.submissions.map((item) => ({
           version: item.version,
@@ -337,14 +345,6 @@ export function createDocumentReviewMock() {
         return { ...existing.result };
       }
 
-      if (command.decision === "request_revision" && !normalizedReason) {
-        throw new DocumentContractError(
-          422,
-          "validation_failed",
-          "모의 422 validation_failed: 보완 요청 시 입사자에게 안내할 사유를 입력해 주세요.",
-        );
-      }
-
       const latest = doc.submissions.find(
         (item) => item.version === doc.latestReceivedVersion,
       )!;
@@ -366,6 +366,30 @@ export function createDocumentReviewMock() {
         );
       }
 
+      // A submission version can only be decided once. Conflicting or duplicate decisions
+      // under a new idempotency key are rejected until a newer scan_passed submission arrives.
+      if (
+        doc.reviewStatus !== "pending_review" ||
+        doc.reviewedVersion === command.submissionVersion
+      ) {
+        throw new DocumentContractError(
+          409,
+          "invalid_state",
+          doc.reviewStatus === "approved"
+            ? `모의 409 invalid_state: v${command.submissionVersion}은 이미 승인 완료된 제출본입니다. 새 제출본이 접수된 후에만 재검수할 수 있습니다.`
+            : `모의 409 invalid_state: v${command.submissionVersion}은 이미 보완 요청 처리되었습니다. 입사자의 새 제출본 접수·검사 통과 후 검수를 재개하세요.`,
+        );
+      }
+
+      if (command.decision === "request_revision" && !normalizedReason) {
+        throw new DocumentContractError(
+          422,
+          "validation_failed",
+          "모의 422 validation_failed: 보완 요청 시 입사자에게 안내할 사유를 입력해 주세요.",
+        );
+      }
+
+      doc.reviewedVersion = command.submissionVersion;
       if (command.decision === "approve") {
         doc.latestApprovedVersion = command.submissionVersion;
         doc.reviewStatus = "approved";

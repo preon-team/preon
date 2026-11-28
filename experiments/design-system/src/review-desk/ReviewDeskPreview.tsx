@@ -18,7 +18,7 @@ import {
 import "./review-desk.css";
 
 type View = "CA-02" | "CA-10";
-type FilterKey = "all" | "pending" | "blocked_scan" | "approved";
+type FilterKey = "all" | "pending" | "revision" | "blocked_scan" | "approved";
 
 const views: ReadonlyArray<{ id: View; label: string }> = [
   { id: "CA-02", label: "서류 검수 목록" },
@@ -242,9 +242,13 @@ function DocumentQueue({
     if (!matchesSearch) return false;
     if (filter === "pending") {
       return (
-        item.reviewStatus !== "approved" &&
-        item.latestReceivedScanState === "scan_passed"
+        item.reviewStatus === "pending_review" &&
+        item.latestReceivedScanState === "scan_passed" &&
+        item.latestReviewableVersion === item.latestReceivedVersion
       );
+    }
+    if (filter === "revision") {
+      return item.reviewStatus === "revision_requested";
     }
     if (filter === "blocked_scan") {
       return item.latestReceivedScanState !== "scan_passed";
@@ -258,6 +262,7 @@ function DocumentQueue({
   const filters: ReadonlyArray<{ id: FilterKey; label: string }> = [
     { id: "all", label: `전체 (${items.length})` },
     { id: "pending", label: "검수 가능" },
+    { id: "revision", label: "보완 대기" },
     { id: "blocked_scan", label: "검사 대기·실패" },
     { id: "approved", label: "승인 완료" },
   ];
@@ -287,7 +292,12 @@ function DocumentQueue({
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {items.length === 0 ? (
+          <p role="status">
+            지정 검수 범위(document_reviewer_scope)에 배정된 서류가 없습니다.
+            비지정 대상의 서류 메타데이터와 원문은 노출되지 않습니다.
+          </p>
+        ) : filtered.length === 0 ? (
           <p role="status">조건에 맞는 합성 서류가 없습니다.</p>
         ) : (
           <ul className="rd-list">
@@ -315,15 +325,9 @@ function DocumentQueue({
                         ? `v${item.latestApprovedVersion}`
                         : "없음"}
                     </span>
-                    {!item.inReviewerScope && (
-                      <span>검수 권한 범위 밖 (403 차단 대상)</span>
-                    )}
                   </div>
                 </div>
-                <Action
-                  secondary={!item.inReviewerScope}
-                  onClick={() => onOpenDetail(item.documentId)}
-                >
+                <Action onClick={() => onOpenDetail(item.documentId)}>
                   {`${item.hireLabel} 검수 상세 열기`}
                 </Action>
               </li>
@@ -338,13 +342,13 @@ function DocumentQueue({
           관리합니다.
         </p>
         <p>
-          같은 기업이라도 <code>document_reviewer_scope</code>에 지정되지 않은
-          관리자는 원문 열람·검수·재제출 안내가 403으로 차단되며 보호 바이트는
-          0입니다.
+          검수 목록과 상세 모두 <code>document_reviewer_scope</code>에 지정된
+          담당자에게만 반환되며, 비지정 관리자는 목록 0건·직접 접근 403(보호
+          바이트 0)으로 차단됩니다.
         </p>
         <p>
-          최신 접수본이 검사 실패(격리) 상태일 때는 보안 검사 원문을 노출하지
-          않고 별도 재제출 안내만 멱등하게 발송합니다.
+          동일 제출본은 1회만 판정할 수 있으며, 승인·보완 이후에는 입사자의 새
+          정상본이 접수되어야 검수를 재개합니다(기존 승인 이력·완료 미션 보존).
         </p>
       </Section>
     </div>
@@ -427,6 +431,9 @@ function DocumentDetailDesk({
     (item) => item.version === detail.latestReceivedVersion,
   )!;
   const isLatestFailed = latestSubmission.scanState === "scan_failed";
+  const isCurrentVersionDecided =
+    detail.reviewStatus !== "pending_review" &&
+    detail.reviewedVersion === viewedVersion;
 
   function executeReview(decision: ReviewDecision) {
     const key = pendingReviewKey.current ?? crypto.randomUUID();
@@ -562,21 +569,33 @@ function DocumentDetailDesk({
         )}
 
         <div className="rd-field-group">
+          {isCurrentVersionDecided && (
+            <p role="note">
+              v{viewedVersion}은 이미{" "}
+              {reviewStatusLabel[detail.reviewStatus]} 처리되었습니다. 새 정상
+              제출본이 접수되면 검수를 재개할 수 있습니다.
+            </p>
+          )}
           <TextField
             label="보완 요청 사유"
             placeholder="보완이 필요한 항목을 간단히 입력하세요"
             value={revisionReason}
+            state={isCurrentVersionDecided ? "disabled" : "default"}
             onChange={(event) => {
               pendingReviewKey.current = null;
               setRevisionReason(event.target.value);
             }}
           />
           <div className="rd-actions">
-            <Action onClick={() => setConfirmDecision("approve")}>
+            <Action
+              disabled={isCurrentVersionDecided}
+              onClick={() => setConfirmDecision("approve")}
+            >
               최신본 승인
             </Action>
             <Action
               secondary
+              disabled={isCurrentVersionDecided}
               onClick={() => setConfirmDecision("request_revision")}
             >
               보완 요청
