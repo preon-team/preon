@@ -10,3 +10,5 @@
 - 인증정보 및 실제 고객 개인정보를 저장소에 포함하지 않는다.
 - 완료되지 않은 기능이나 테스트를 완료로 표시하지 않는다. 사용자 승인 없이 main에 PR을 병합하지 않는다.
 - 세션 시작 시 [프로젝트 현황과 인계](docs/00-project/PROJECT_OVERVIEW.md)의 기준 PR·커밋, 현재 단계, 미결 사항과 다음 작업을 확인한다. 단계 전환 PR에서 이 정보를 갱신한다.
+
+Codex와 Antigravity는 [공동 작업 규칙](docs/00-project/GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)을 따른다. 작업 전 Issue의 담당·허용 파일 및 PR의 최신 head·Review·댓글을 확인한다. 이미 진행 중인 작업이나 파일은 작성 담당과 합의한 후 이어받는다.
