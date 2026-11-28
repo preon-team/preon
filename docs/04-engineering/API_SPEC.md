@@ -26,6 +26,8 @@ Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 
 - 기업 회수는 해당 기업의 현재 소속과 세션 범위에 반영하고 다른 기업에는 전파하지 않는다. 전체 계정 회수는 모든 보호 요청·재발급을 차단한다. 플랫폼 전체 계정 회수의 승인자·침해 대응 절차 및 관리자 인증 강화는 #33과 검토한다.
 - 제한 파일, HR 서류와 민감 응답은 `private, no-store`를 적용한다. 파일은 Fastify 중계 경로에서 GET/Range의 각 전송 시작 직전에 권한을 재검사하고, 이미 진행 중인 스트림의 중단 조건은 #33 증거를 따른다. 브라우저용 원본 서명 URL은 발급하지 않는다.
 
+지정 제안의 `T/offer-session/*`에서는 경로의 `tenantId`가 세션에 고정된 기업과 일치해야 한다. 유효한 제한 세션의 문맥 불일치는 대상 조회·기업 문맥 바인딩 전에 `403 access_denied`로 거부하며 객체 존재 여부를 표시하지 않는다. [세션 범위 제약](ERD.md#세션-해석과-범위-제약)
+
 ## 리소스와 명령
 
 표의 모든 명령은 대상 기업과 객체 인가를 전제로 한다. `E`는 활성 입사자 본인, `C`는 현재 기업의 권한 있는 관리자, `P`는 확인된 플랫폼 운영자, `O`는 지정 제안의 제한 세션이다. API가 호출할 내부 작업자 명령은 브라우저에 개방하지 않는다.
@@ -34,21 +36,28 @@ Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 
 | --- | --- | --- |
 | 기업 생성·전입 | `GET A/platform/tenants`, `POST A/platform/tenants`, `GET A/entry/{slug}` | P의 목록·생성만 전역 운영 메타데이터를 다룬다. 공개 진입은 브랜드 표시 필드만 반환한다. |
 | 기업 초기 구축·설정 | `GET/PATCH T/settings`, `GET/POST T/templates`, `POST T/setup-drafts`, `POST T/invites` | C 또는 해당 구축 권한이 있는 P. PA-03~06에서 T의 기업 문맥 필수. PA-05는 초안만 편집한다. 모듈 변경은 새 배정 기준을 갱신한다. 관리자 초대와 입사자 초대는 권한 및 대상 종류를 따로 검증한다. |
+| 운영·관리자 조회 | `GET T/administrators`, `GET T/administrator-invites`, `GET T/platform/operational-status` | CA-25는 C의 해당 기업 관리자 관리 권한을 검사하고 허용된 계정·초대 상태만 반환한다. PA-07은 해당 기업의 P만 상태·정제된 오류 요약을 받으며 HR·제안·교육 원문과 고객자료는 반환하지 않는다. |
 | 인증/활성화/회수 | `POST A/auth/challenges`, `POST A/auth/exchange`, `GET A/session`, `POST A/session/logout`, `POST T/activation`, `POST T/members/{id}/revoke` | 챌린지 요청은 후보 기업과 초대 증빙을 검증해 최소 응답을 돌려준다. 교환은 제한/정식 범위를 서버에서 결정한다. 활성화는 검증된 내부 수락/외부 수락 근거가 있어야 한다. 기업 관리자 회수는 T에만 적용한다. |
+| 전체 계정 회수 | `POST A/security/identities/{id}/revoke` | 침해 대응 권한과 강화 인증을 확인한 승인된 운영 경로만 사용한다. 일반 P 구축 역할과 C의 기업별 회수 경로에는 이 권한을 주지 않는다. 앱 인가 변경 커밋부터 전체 기업/플랫폼 보호 요청과 새 세션을 차단한다. 공급자 세션 폐기는 별도로 추적하고 실패해도 앱 차단은 유지한다. 승인자·운영 절차는 #33 확정 전까지 잠정이다. |
+| 인증 이메일 변경 | `POST A/account/email-changes`, `POST A/account/email-changes/{id}/confirm` | 활성 본인의 재인증과 인증 공급자가 확인한 변경 증명이 모두 필요하다. 확인 전에는 기존 주소를 유지한다. 같은 공급자 subject에 연결된 내부 신원·소속·입사자 키와 이수/행정 이력은 유지한다. 요청/증명은 신원·새 주소·만료에 귀속하고 일회용으로 처리한다. 다른 계정과 주소가 겹치면 자동 연결하지 않는다. 세부 증명 교환·재발급은 #33 검토 대상이다. |
 | 합격자/외부 수락 | `GET/POST T/hires`, `GET/PATCH T/hires/{id}`, `POST T/hires/{id}/external-acceptance`, `POST T/hire-match-cases/{id}/resolve` | C. 내부 입사자 ID가 이메일과 독립이며 중복 의심은 관리자 확인을 거친다. 외부 수락 증거가 확인되더라도 활성화는 별도다. |
-| 제안 작성·회신 | `GET/POST T/hires/{id}/offers`, `POST T/offers/{id}/versions`, `POST T/offers/{id}/actions/{action}`, `GET T/offer-session/offer`, `POST T/offer-session/replies`, `GET T/offer-session/attachments/{id}`, `POST T/offers/{id}/versions/{version}/attachments`, `PUT T/offers/{id}/versions/{version}/attachments/{attachmentId}/file` | C의 발행·연장·철회·재발송 명령은 예상 버전을 받는다. O의 회신은 지정 제안·버전에 한한다. 발송 실패·거절·문의·만료를 구분하고, 정상 수락한 버전은 기한 경과나 이후 수정으로 변경하지 않는다. 첨부는 격리·검사 뒤 해당 제안 버전의 권한으로만 중계한다. |
+| 제안 작성·회신 | `GET/POST T/hires/{id}/offers`, `POST T/offers/{id}/versions`, `POST T/offers/{id}/actions/{action}`, `GET T/offer-session/offer`, `POST T/offer-session/replies`, `GET T/offer-session/attachments/{id}`, `GET T/offers/{id}/versions/{version}/attachments/{attachmentId}/file`, `POST T/offers/{id}/versions/{version}/attachments`, `PUT T/offers/{id}/versions/{version}/attachments/{attachmentId}/file` | C의 발행·연장·철회·재발송 명령은 예상 버전을 받는다. O의 회신은 지정 제안·버전에 한한다. 발송 실패·거절·문의·만료를 구분하고, 정상 수락한 버전은 기한 경과나 이후 수정으로 변경하지 않는다. 첨부는 격리·검사 후 현재 인가를 받은 C와 해당 기수락 제안의 본인 E, 지정 제안에 제한된 O가 각 경로로 중계받는다. 원문 URL은 발급하지 않는다. |
+| 서류 요구 항목·보존 설정 | `GET/POST T/document-requirements`, `GET/PATCH T/document-requirements/{id}` | CA-08의 설정 권한을 가진 C가 항목명·필수 여부·기한·수집 안내·보존 정책 참조를 관리한다. 비활성화는 과거 제출·이력 삭제와 구분한다. 허용 보존 설정 값은 #33/파일럿 관문을 따른다. |
+| 입사자 일정·알림 | `GET T/me/schedule`, `GET T/me/notifications`, `POST T/me/notifications/{id}/acknowledge` | EM-16의 E 본인과 현재 기업·배정 범위에 한한다. 이전 알림을 열 때도 연결 활동의 현재 권한과 공개 조건을 검사한다. 확인 상태는 활동 완료와 별도다. |
 | 준비·일정·계약 | `GET/PATCH T/preboarding-settings`, `GET T/hires/{id}/preboarding`, `POST T/hires/{id}/checklist/{itemId}/complete`, `POST T/hires/{id}/contract-confirmations` | 설정·체결 확인은 C, 화면 조회 및 허용 준비 항목 수행은 E/C 각각의 범위. 계약 방문·복귀는 완료와 별개다. 미션 일정과 안내는 배정 기준으로 표시하며 발송 옵션은 팀 검토 대상이다. |
-| 서류 접수·검수 | `GET T/hires/{id}/documents`, `POST T/documents/{id}/submissions`, `PUT T/documents/{id}/submissions/{version}/file`, `GET T/documents/{id}/submissions/{version}/file`, `POST T/documents/{id}/reviews`, `POST T/documents/{id}/resubmit-notices` | E 본인 제출 및 허용 원문 조회, C 지정 범위 조회·검수·재제출 안내. 예약 뒤 파일을 서버에 중계하며 검사 통과 전 원문 접근 차단. 승인·보완은 최신 정상본, 별도 안내는 현재 최신 검사 실패본 대상. |
+| 서류 접수·검수 | `GET T/hires/{id}/documents`, `POST T/documents/{id}/submissions`, `PUT T/documents/{id}/submissions/{version}/file`, `GET T/documents/{id}/submissions/{version}/file`, `POST T/documents/{id}/reviews`, `POST T/documents/{id}/resubmit-notices` | E 본인 제출 및 허용 원문 조회, C 지정 범위 조회·검수·재제출 안내. 같은 기업이라도 검수 대상 범위에 포함되지 않은 C의 보호 바이트는 0이다. 예약 뒤 파일을 서버에 중계하며 검사 통과 전 원문 접근 차단. 승인·보완은 최신 정상본, 별도 안내는 현재 최신 검사 실패본 대상. |
 | 소스·AI 작업·게시 | `GET/POST T/education-sources`, `PUT T/education-sources/{id}/versions/{version}/file`, `POST T/education-sources/{id}/approvals`, `POST T/education-sources/{id}/revoke`, `POST T/generation-jobs`, `GET T/generation-jobs/{id}`, `GET/POST T/content`, `PATCH T/content/{id}/versions/{version}`, `POST T/content/{id}/versions/{version}/approve`, `POST T/content/{id}/versions/{version}/publish` | C 중 각각의 자료 승인·생성·게시 권한을 확인한다. 등록·생성은 HR 원문을 받지 않는다. 승인과 게시는 독립 요청이다. 작업 API에 외부 송신 직접 진입점이 없다. |
 | 여정·배정·재이수 | `GET/POST T/journeys`, `PATCH T/journeys/{id}/versions/{version}`, `POST T/journeys/{id}/versions/{version}/publish`, `GET T/assignments/{id}`, `POST T/assignments/{id}/changes`, `POST T/assignments/{id}/retraining-tasks` | C가 편집·게시 및 사유 있는 예외 변경·별도 재이수를 요청한다. 필수 0이면 게시 금지. 변경 권한과 진도 이관 기준 확정 전 예외 버튼/명령은 활성화하지 않는다. 조회는 E 본인 또는 C 허용 대상. |
 | 활동·공간·운영 | `GET T/assignments/{id}/activities/{activityId}`, `PUT T/assignments/{id}/activities/{activityId}/checkpoint`, `POST T/assignments/{id}/activities/{activityId}/attempts`, `POST T/retraining-tasks/{id}/attempts`, `GET T/assignments/{id}/space`, `GET/PATCH T/space-settings`, `GET/PATCH T/guide-settings`, `GET T/operations/overview`, `GET T/operations/progress` | 공간·일반 경로는 같은 배정 활동과 서버 A/B/C 완료 판단을 사용한다. 활동 조회는 공개 콘텐츠와 사용자에게 공개된 피드백만 반환하며 서버의 평가 조건·정답 키를 노출하지 않는다. 활동 시작/쓰기 인가와 공개·선행 조건을 확인한다. 완료 후 복습도 현재 권한을 확인한다. 이동·Guide 동행은 동의/중단을 다루는 UI 상태다. 운영자는 허용 기업 집계만 받는다. |
-| OJT 카탈로그 | `GET T/ojt-catalog` | 28개와 기업별 실행 가능 여부를 구분한다. OJT-01/16/27은 유효한 게시본이 있을 때 기존 활동 계약으로 배정한다. |
+| OJT 카탈로그 | `GET T/ojt-catalog` | 28개와 기업별 실행 가능 여부를 구분한다. `T/content`에서 기업 콘텐츠 버전에 카탈로그 코드를 연결한다. OJT-01/16/27은 유효한 게시본이 있을 때 기존 여정 활동 계약으로 배정한다. |
 
 ## 대표 요청과 경합 복구
 
 | 명령 | 입력과 응답 예시(필드) | 순서·실패 기대 |
 | --- | --- | --- |
 | 제안 답변 | `{ offerVersion, expectedRevision, action }` → `{ offerVersion, acceptanceStatus, acceptedAt }`; 문의는 제한된 메시지 필드 | 만료·철회·교체된 버전은 `409` 뒤 최신의 허용 상태를 읽는다. 동일 인가된 정상 수락은 결과 한 건. 응답에 조건 원문 또는 다른 대상 정보는 포함하지 않는다. |
+| 제안 첨부 발행·중계 | C의 발행 요청은 제안 개정과 첨부 집합을 같은 경계에서 검증한다. 해당 버전의 첨부가 접수 대기·검사 중 또는 실패라면 `409 invalid_state`로 차단한다. | 발행 상태와 발송 작업을 만들지 않는다. 검사 전/실패 파일의 다운로드는 금지한다. 해당 기업의 권한 있는 C, 기수락 제안의 본인 E, 지정 제안의 O는 현재 인가와 통과한 객체를 확인한 뒤에만 중계한다. |
+| OJT 콘텐츠 연결·배정 | 여정 활동의 `{ ojtCode, contentId, contentVersion }`은 `T/content`로 작성·승인·게시한 같은 기업 콘텐츠 버전의 `tenant_ojt_content` 매핑을 참조한다. 작성/검토·게시와 실제 배정에서 현재 자격을 다시 확인한다. | 권한 내 조회가 가능하지만 미게시·미준비 또는 Phase 1 비대상이면 `422 ojt_not_assignable`. 권한이 회수된 확인 가능한 대상은 `403 access_denied`, 공개할 수 없는 타 기업 버전은 `404 not_found`. 실패 시 활동을 실행 대상으로 반영하거나 필수 분모에 포함하지 않는다. |
 | CA-10 검수 | `{ submissionVersion, decision, reason }` → `{ reviewedVersion, reviewStatus, approvedVersion }` | 같은 서류의 최신 접수본·검수 가능본과 모두 일치해야 한다. 최신본이 검사 대기/실패이면 v1 검수는 `409 stale_version` 또는 `409 invalid_state`. |
 | CA-10 재제출 안내 | `{ failedSubmissionVersion, reasonCode }` → `{ noticeId, failedSubmissionVersion, status }` | 권한 있는 C가 현재 최신 실패 접수본을 대상으로 요청한다. 동일 요청은 안내 한 건, 새 접수 후 오래된 요청은 `409`. EM-08/09의 상태는 보안 검사 원문 없이 갱신한다. |
 | 활동 응답 저장 | `{ contentVersion, expectedRevision, answer }` → `{ checkpointRevision, completed, completedAt }` | 일반·공간 경합에도 배정 활동 완료 한 건. 저장 실패는 완료 처리하지 않고 마지막 성공 지점에서 복구한다. 미리보기에는 실제 쓰기 엔드포인트 호출 권한이 없다. |
@@ -73,9 +82,9 @@ Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 
 | --- | --- | --- |
 | UF-01 | FR-001, FR-004, FR-006, FR-007, FR-029, FR-030, FR-035, FR-043 | 플랫폼 전역/기업별 권한·초안 전이, TC-E2E-01 |
 | UF-02 | FR-002, FR-003, FR-004, FR-005 | OTP·제한 세션·역할, TC-E2E-03/04 |
-| UF-03 | FR-009, FR-010, FR-011, FR-012 | 회신·교체·철회 경합, TC-E2E-03/04 |
+| UF-03 | FR-009, FR-010, FR-011, FR-012 | 회신·첨부 검사·버전 교체·철회 경합, TC-E2E-03/04 |
 | UF-04 | FR-005, FR-013, FR-021 | 외부 수락 근거와 한 건 배정, TC-E2E-04 |
-| UF-05 | FR-014, FR-015, FR-016, FR-017 | 서류 3포인터·검사 실패 안내·인가, TC-E2E-05 |
+| UF-05 | FR-014, FR-015, FR-016, FR-017 | CA-08 서류 설정·서류 3포인터·검사 실패 안내·지정 검수자 인가, TC-E2E-05 |
 | UF-06 | FR-018, FR-019, FR-024 | 관리자 확인·진도 한 번, TC-E2E-06 |
 | UF-07 | FR-036~FR-042, FR-047, FR-048 | 승인·게시 분리, AI 송신 경합, OJT 배정 자격, TC-E2E-02/13 |
 | UF-08 | FR-006, FR-008, FR-020~FR-027, FR-042 | 필수 0 차단·버전·모듈 보존, TC-E2E-11/12 |
