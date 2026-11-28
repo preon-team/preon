@@ -67,3 +67,7 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 | Cursor | 복제본을 프로젝트로 열고 루트 `AGENTS.md`가 적용되는지 확인한다. [Cursor Rules](https://cursor.com/docs/rules) |
 
 실험 폴더의 ELI 스킬과 Codex 훅은 해당 실험의 선택 기능이다. 훅·MCP 등 외부 도구를 활성화하기 전 해당 계정의 권한과 실행 범위를 별도로 확인한다. [디자인 시스템 실험](../../experiments/design-system/README.md) · [인터랙션 실험](../../experiments/interaction/README.md)
+
+### Codex·Antigravity 협업 시작
+
+두 도구는 Issue에서 담당·검토·수정 경로를 확인하고 PR 댓글을 통해 인계한다. 사용자는 Issue 또는 PR 번호와 역할만 전달하면 된다. 작업 시작과 검토 절차는 [다중 에이전트 협업 프로토콜](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜), 현재 작업별 배정과 선행 조건은 [적용 계획](ROADMAP.md#다중-에이전트-적용-계획)을 따른다.
