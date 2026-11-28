@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import {
@@ -208,8 +208,19 @@ function App() {
     </div>
   );
 }
+const ExperiencePreview = lazy(() =>
+  import("./experience/ExperiencePreview").then(({ ExperiencePreview }) => ({
+    default: ExperiencePreview,
+  })),
+);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={<p role="status">미리보기를 여는 중이에요.</p>}>
+      {previewParams.get("preview") === "experience" ? (
+        <ExperiencePreview />
+      ) : (
+        <App />
+      )}
+    </Suspense>
   </StrictMode>,
 );
