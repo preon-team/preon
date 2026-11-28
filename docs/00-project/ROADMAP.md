@@ -64,3 +64,7 @@
 
 - [#32 상세 시스템 아키텍처](https://github.com/preon-team/preon/issues/32)의 검토 대상은 [Draft PR #54](https://github.com/preon-team/preon/pull/54)다. [현재 기준 브랜치·커밋](PROJECT_OVERVIEW.md#제품-목적과-기준-자료)과 [진행·미결 사항](PROJECT_OVERVIEW.md#현재-진행과-미결-사항)을 먼저 확인한다. 상세 설계 검토 이후 데이터 모델·API는 [#31](https://github.com/preon-team/preon/issues/31), 보안은 [#33](https://github.com/preon-team/preon/issues/33)에서 이어간다.
 - [#40](https://github.com/preon-team/preon/pull/40) Discovery는 비식별화·재검수 대기다. 고객 가설 검증과 팀의 PRD·UX 검토, ADR 최종 승인 및 파일럿 검증은 각 Issue에서 추적한다. [#14](https://github.com/preon-team/preon/issues/14) · [#23](https://github.com/preon-team/preon/issues/23) · [#30](https://github.com/preon-team/preon/issues/30) · [#35](https://github.com/preon-team/preon/issues/35)
+
+## 다중 에이전트 적용 계획
+
+단계별 선행 조건은 이 로드맵에 두고 현재 담당·검토자·허용 파일은 각 Issue에서 확인한다. 초기 적용 예시로 [#32 상세 설계](https://github.com/preon-team/preon/issues/32)는 PR에서 고정 head의 독립 검토를 기록하며, [#35 QA 계획](https://github.com/preon-team/preon/issues/35)은 설계 종속 케이스를 잠정 상태로 관리한다. 실제 제품 QA와 종료는 M4 검토·승인 및 실행 증거를 따른다. [공동 작업 규칙](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)

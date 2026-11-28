@@ -12,8 +12,8 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 | 기술 분석 PR #48 · `dde6b53ad41eb8ebc2e05b2ad89301f160ae8562` | 후보 비교 문서 및 격리 호환성 확인 완료. B 78점, A 74점, C 62점. ADR-001은 Draft / Proposed. 데이터 처리·동시성 시험 후속 결과는 아래 통합 CI에서 확인한다. 팀 채택 승인 대기. | [PR #48](https://github.com/preon-team/preon/pull/48) · [기술 스택과 시험표](../04-engineering/TECH_STACK.md) · [비용 산식](../04-engineering/TECH_STACK_COSTS.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md) |
 | 운영 인계 PR #49 · `6fb89b80eda3f716b4f7060fb8eb5e09802609ba` | 핵심 기술 검증 #50이 분기한 기준 커밋. | [PR #49](https://github.com/preon-team/preon/pull/49) · [실행 결과](../04-engineering/CORE_STACK_VALIDATION.md) |
 | 핵심 검증 PR #50 · `d21cd2b4707a9268f4ad1bdc5a765e70220f0c1e` | Linux·Supabase 통합 시험 #51의 출발점. | [PR #50](https://github.com/preon-team/preon/pull/50) · [Linux·Supabase 통합 검증](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md) |
-| 공통 개발 기준 `main` · `122d5c68778974ecd18d7f6526aa022cb320e530` | 2026-11-28에 확인한 #53 병합 직후의 원격 기준. 새 작업을 시작하기 전에 최신 `origin/main`을 다시 확인한다. | [확인한 커밋](https://github.com/preon-team/preon/commit/122d5c68778974ecd18d7f6526aa022cb320e530) · [코드·문서 통합 시점 #51](https://github.com/preon-team/preon/commit/8ce7fdf393c73af151e82037bfaa0d789dd74036) |
-| 상세 설계 Draft PR #54 · `docs/32-system-architecture` · `ea789f1da774f98a8b0f8015ab1654bfe097307a` | #32의 현재 작업으로 확인한 base는 위 `main` 커밋이다. 상세 설계 검토 시 PR의 최신 head를 조회한다. | [Issue #32](https://github.com/preon-team/preon/issues/32) · [Draft PR #54](https://github.com/preon-team/preon/pull/54) |
+| 공통 개발 기준 `main` · `de8590dc99e1b3e3fcae3e67a67bd64b93dd92f4` | 2026-11-28에 확인한 #55 병합 직후의 원격 기준. 새 작업을 시작하기 전에 최신 `origin/main`을 다시 확인한다. | [확인한 커밋](https://github.com/preon-team/preon/commit/de8590dc99e1b3e3fcae3e67a67bd64b93dd92f4) · [코드·문서 통합 시점 #51](https://github.com/preon-team/preon/commit/8ce7fdf393c73af151e82037bfaa0d789dd74036) |
+| 상세 설계 Draft PR #54 · `docs/32-system-architecture` · `b439be5c94af218f225841f054f47380b8ce5e44` | #32의 현재 작업으로 확인한 base는 위 `main` 커밋이다. 상세 설계 재검토 시 PR의 최신 head와 인계 댓글을 확인한다. | [Issue #32](https://github.com/preon-team/preon/issues/32) · [Draft PR #54](https://github.com/preon-team/preon/pull/54) · [독립 재검토 인계](https://github.com/preon-team/preon/pull/54#issuecomment-7238192613) |
 
 ## 통합 당시의 PR 대상 브랜치와 Git 조상
 
@@ -67,3 +67,7 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 | Cursor | 복제본을 프로젝트로 열고 루트 `AGENTS.md`가 적용되는지 확인한다. [Cursor Rules](https://cursor.com/docs/rules) |
 
 실험 폴더의 ELI 스킬과 Codex 훅은 해당 실험의 선택 기능이다. 훅·MCP 등 외부 도구를 활성화하기 전 해당 계정의 권한과 실행 범위를 별도로 확인한다. [디자인 시스템 실험](../../experiments/design-system/README.md) · [인터랙션 실험](../../experiments/interaction/README.md)
+
+### Codex·Antigravity 협업 시작
+
+두 도구는 Issue에서 담당·검토·수정 경로를 확인하고 PR 댓글을 통해 인계한다. 사용자는 Issue 또는 PR 번호와 역할만 전달하면 된다. 작업 시작과 검토 절차는 [다중 에이전트 협업 프로토콜](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜), 현재 작업별 배정은 해당 Issue에서, 단계별 선행 조건과 초기 적용 예시는 [로드맵](ROADMAP.md#다중-에이전트-적용-계획)에서 확인한다.
