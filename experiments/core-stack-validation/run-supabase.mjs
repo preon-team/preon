@@ -12,7 +12,7 @@ const config = {
 if (Object.values(config).some(value => typeof value !== 'string' || value.length === 0)) {
   throw new Error('Missing local Supabase CLI status fields');
 }
-const child = spawnSync(process.execPath, ['--test', 'validation.test.mjs'], {
+const child = spawnSync(process.execPath, ['--test', '--test-isolation=none', 'validation.test.mjs'], {
   stdio: 'inherit', env: { ...process.env, ...config, PREON_SUPABASE_INTEGRATION: '1' },
 });
 if (child.error) throw child.error;
