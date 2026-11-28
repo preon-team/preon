@@ -38,8 +38,22 @@
 
 디자인 리뷰는 의존성이 큰 동작을 저비용으로 비교하는 순서로 진행한다. 첫 리뷰에서는 EM-03의 모바일 진행·완료와 EM-05의 목적지 식별, EM-12~14의 A/B/C 차이를 한 입사자 여정으로 읽는다. 다음에는 CA-13/14·16/18과 CA-22를 나란히 놓고 ‘게시된 버전’과 ‘현재 배정 버전’을 검토한다. 세 번째에는 제안·외부 수락·서류·계약에 실제 파일럿 담당자의 업무 순서를 대입한다. 개발은 위 표의 권한·배정 경계를 먼저 마련한 뒤 연결한다.
 
-## 통합 기준선 이후의 검토 순서
+## 통합 기준선 이후의 작업 순서
 
-1. [범위](../02-product/SCOPE.md)와 [아키텍처 인계](../04-engineering/ARCHITECTURE.md)를 공통 입력으로 기술 후보를 비교한다. 권한·객체 격리·버전·경합·이수·감사·송신 검증을 통과할 수 있는지 먼저 확인한다.
-2. Phase 1 PreOn Core의 인증·제안·배정·이수 기반을 검증하고 프리보딩과 일반 온보딩을 연결한다. 카탈로그 전체 등록과 세 개 콘텐츠의 기업 검수·게시·배정·실행을 서로 다른 완료 증거로 확인한다. [세 과제 명세](../02-product/OJT_INITIAL_CONTENT.md)
-3. Phase 2 PreOn Practice와 Phase 3 PreOn OJT는 가칭과 후속 방향으로 관리한다. 실제 사례 사용권, 코칭·평가의 책임, 교육용 앱 인가 및 인계 근거를 단계별로 검증한다. 상세 범위와 일정은 팀 결정 대기다.
+**Draft · 순서와 완료 조건 제안.** 현재는 1단계의 후보 비교를 완료하고 2단계의 기술 검증을 준비한다. 팀은 담당·일정과 주요 결정의 승인자를 정한다. 각 단계의 작업은 기존 Issue에 연결하고 검증 결과에 따라 다음 단계의 선택과 근거를 기록한다. [현재 상태와 인계](PROJECT_OVERVIEW.md) · [범위](../02-product/SCOPE.md) · [기능·화면·흐름 추적](../02-product/REQUIREMENTS_MATRIX.md)
+
+| 순서 | 작업 및 기존 Issue | 종료 시 남길 산출물과 다음 단계 판단 |
+| --- | --- | --- |
+| 1 | 기술 스택 비교 및 채택 후보 선정 · [#30](https://github.com/preon-team/preon/issues/30) | 비교표·비용·재사용·승인 조건을 #48에 제출했다. B를 우선 검증하고 운영 여건에 따라 A를 재평가한다. |
+| 2 | 필수 기술 검증 · [#30](https://github.com/preon-team/preon/issues/30), [#33](https://github.com/preon-team/preon/issues/33) | 합성 데이터로 [시험 1~10](../04-engineering/TECH_STACK.md#채택-전-시험과-판정)의 결과를 남긴다. Windows 호환성 근거를 재사용하고 Linux 재현, 기업·파일 격리 및 회수, 동시성, 이력 보존, AI 승인·재시도 경계를 검증한다. 보안·무결성 시험 실패 시 보완 또는 A 재검증을 제안한다. |
+| 3 | 기술 스택 승인 · [#30](https://github.com/preon-team/preon/issues/30) | #14·23의 팀 검토 상태, 필수 시험, 월 예산, 운영 담당과 처리국·복구 목표를 확인한다. [ADR-001](../06-decisions/ADR-001-core-stack.md)에 채택·재시험·보류 결정과 승인 이력을 남긴다. |
+| 4 | 시스템 아키텍처 상세 설계 · [#32](https://github.com/preon-team/preon/issues/32) | [아키텍처](../04-engineering/ARCHITECTURE.md)에 9개 도메인, API와 작업자 권한, 트랜잭션·비동기 경계, 환경 격리와 복구 경로를 구체화한다. Phase 1의 배포 단위 및 운영 책임을 검토한다. |
+| 5 | ERD 및 데이터 모델 · [#31](https://github.com/preon-team/preon/issues/31) | [ERD](../04-engineering/ERD.md)에 기업 키와 관계, 상태·버전·이수·감사 이력, 고유 제약·경합·마이그레이션을 정의한다. 기존 배정 보존과 재이수·철회 사례를 대조한다. |
+| 6 | API·인증·권한·보안 설계 · [#31](https://github.com/preon-team/preon/issues/31), [#33](https://github.com/preon-team/preon/issues/33) | [API](../04-engineering/API_SPEC.md)와 [보안](../04-engineering/SECURITY.md)에 역할·객체별 인가, 오류·멱등성, 제한 세션·회수, 서류·AI 데이터 경계와 위협 대응을 정의한다. 정책 판단이 필요한 사항은 원장·ADR 검토로 연결한다. |
+| 7 | 테스트 계획 · [#35](https://github.com/preon-team/preon/issues/35) | [테스트 계획](../05-qa/TEST_PLAN.md)과 [케이스](../05-qa/TEST_CASES.md)에 요구사항별 단위·DB·API·브라우저 검증과 정상·실패·동시성·복구를 연결한다. 파일럿 이전에 필요한 운영 시험을 명시한다. |
+| 8 | WBS 및 개발 Issue 정리 · [#36](https://github.com/preon-team/preon/issues/36) | 기존 보드와 Issue를 확인하고 기능 묶음·선행 관계·수용 기준·검증 담당을 제안한다. 팀이 우선순위·용량·담당을 확인한 뒤 부족한 구현 Issue를 구체화한다. |
+| 9 | 개발 환경 구축 · [#34](https://github.com/preon-team/preon/issues/34), [#36](https://github.com/preon-team/preon/issues/36) | 잠금 파일, 격리된 환경, 합성 데이터, 마이그레이션, CI와 비밀 관리의 재현 절차를 만든다. 새 작업 환경에서 테스트와 스테이징 승격 경로를 확인한다. |
+| 10 | 실제 제품 개발 · [#36](https://github.com/preon-team/preon/issues/36) | 기업·인증·제안 기반부터 행정과 여정·학습, 공간·Guide, 교육 제작·OJT 범위까지 선행 순서에 맞춰 구현한다. 변경별로 문서·코드·시험·PR을 연결하고 완료 기준을 확인한다. |
+| 11 | 통합 QA 및 파일럿 준비 · [#35](https://github.com/preon-team/preon/issues/35), [#37](https://github.com/preon-team/preon/issues/37) | 13개 흐름과 비기능 요건, 접근성·회귀·복원·감사·실제 처리 조건을 점검한다. 미결 정책, 기업 승인, 데이터 처리와 운영 지원을 [출시 체크리스트](../05-qa/RELEASE_CHECKLIST.md)에 연결해 파일럿 준비 상태를 판단한다. |
+
+제품 후속 범위인 Phase 2 PreOn Practice와 Phase 3 PreOn OJT의 책임, 상세 범위, 일정은 별도 팀 검토를 따른다. [제품 범위와 단계](../02-product/SCOPE.md)
