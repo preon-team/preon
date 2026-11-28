@@ -3,7 +3,7 @@
 ## 문서 관리
 
 - 기준일: 2026-11-28
-- 기준 커밋: `main` (`122d5c68778974ecd18d7f6526aa022cb320e530`)
+- 기준 커밋: 현재 `main` (`de8590dc99e1b3e3fcae3e67a67bd64b93dd92f4`, #55 병합) · 역사적 제품 기준선 스냅샷 `122d5c68778974ecd18d7f6526aa022cb320e530` · 대조 중인 미병합 PR #54 head (`418a8a7c7442dfffcef30817614327dd42ee724e`)
 - 상태: Draft / 팀 승인 대기
 - 작성 책임자: 미정 (팀 지정 대기)
 - 검토자: 미정 (팀 지정 대기)
@@ -36,7 +36,7 @@
 
 | 검증 자산 | 이미 통과한 실험 범위 (기준 근거) | 실험의 한계 (제품 완료로 간주 불가) | 실제 제품에서 추가 검증할 항목 |
 |---|---|---|---|
-| **핵심 스택 로컬 회귀** ([validation.test.mjs](../../experiments/core-stack-validation/validation.test.mjs), [CORE_STACK_VALIDATION.md](../04-engineering/CORE_STACK_VALIDATION.md)) | Linux(Ubuntu 24.04)·Windows에서 Node 24.22.3, Fastify 5.12.8, Embedded PG 17.12 기준 **18건 통과** (01~11 핵심 시나리오 17건 + 17 풀 종료 회귀). RLS·초대 1회 교환·제안 6순서 잠금 경합·서류 v1/v2 경합·v2 게시 후 v1 보존 및 재이수·공간/일반 동시 완료·OJT 28/3 자격·AI 승인 철회/불명 격리·감사 원문 배제. | 합성 메모리 어댑터(제한 세션, AI 송신, JSON 1KB 파일 업로드) 사용. 9개 도메인 중 일부 핵심 테이블만 모델링. PreOn Admin 전역 경로, 쿠키/CSRF, ClamAV 스캔, 감사 롤백 분리, 3단계 AI 비동기 송신 미포함. | 실제 제품 스키마(#31)와 전체 48 FR 대상 API/DB/작업자 테스트. `schema.sql`에 잔존한 불필요 `lab_worker` UPDATE 권한 제거 검증 포함. |
+| **핵심 스택 로컬 회귀** ([validation.test.mjs](../../experiments/core-stack-validation/validation.test.mjs), [CORE_STACK_VALIDATION.md](../04-engineering/CORE_STACK_VALIDATION.md)) | Linux(Ubuntu 24.04)·Windows에서 Node 24.22.3, Fastify 5.12.8, Embedded PG 17.12 기준 **18건 통과** (01~11 핵심 시나리오 17건 + 17 풀 종료 회귀). RLS·초대 1회 교환·제안 6순서 잠금 경합·서류 v1/v2 경합·v2 게시 후 v1 보존 및 재이수·공간/일반 동시 완료·OJT 28/3 자격·AI 승인 철회/불명 격리·감사 원문 배제. | 합성 메모리 어댑터(제한 세션, AI 송신, JSON 1KB 파일 업로드) 사용. 9개 도메인 중 일부 핵심 테이블만 모델링. PreOn Admin 전역 경로, 쿠키/CSRF, ClamAV 스캔, 감사 롤백 분리, 공통 AI 송신 관문 미포함. 기존 `schema.sql`의 `lab_worker` 열 `UPDATE` 2건은 실험 `FOR SHARE` 잠금용 권한이다. | 실제 제품 스키마(#31)와 전체 48 FR 대상 API/DB/작업자 테스트. 운영 작업자가 구성원 활성·자료 승인 열을 변경하지 않도록 #31의 별도 잠금 경계 대체 방식 검증 포함. |
 | **로컬 Supabase CLI 통합** ([SUPABASE_INTEGRATION_VALIDATION.md](../04-engineering/SUPABASE_INTEGRATION_VALIDATION.md), [CI 워크플로](../../.github/workflows/core-stack-validation.yml)) | Ubuntu 24.04에서 Supabase CLI 2.108.0(PG 17.6, Auth, Mailpit, Storage, PostgREST) 기준 **23건 통과** (기존 18건 + 12 OTP/미초대 차단, 13 관리자 초대 교환, 14 private Storage 프록시/회수/서명 URL 대조, 15 PostgREST `PGRST106`/비소유자 역할/단일 풀 컨텍스트 초기화, 16 글로벌 로그아웃). | 로컬 CLI 컨테이너 환경이며 호스팅 Supavisor·CDN·실제 SMTP 미검증. Storage 접근에 `SERVICE_ROLE_KEY` 사용(버킷별 작업자 물리 격리 미입증). | 호스팅 스테이징의 Supavisor 트랜잭션 풀, 실제 SES 도메인/반송/메일 보안 스캐너, 버킷별 최소 권한 자격증명 격리, 진행 중 다운로드 스트림 회수 정책 실측. |
 | **디자인 시스템 브라우저 검증** ([VERIFICATION.md](../../experiments/design-system/VERIFICATION.md), [DESIGN_SYSTEM.md](../03-design/DESIGN_SYSTEM.md)) | Chrome Playwright로 대표 화면 10개 + 갤러리, 1280/390/320px 가로 넘침 0건, 콘솔 오류 0건, WCAG 명암비, 키보드 포커스·Esc 복귀, 가상 테마 격리, 필수 0개 게시 차단 UI, 모의 검수 확인. | 브라우저 메모리 가상 데이터 사용. 새로고침 시 초기화. 나머지 43개 논리 화면, 실제 API 연동, 스크린 리더, 실기기, Safari/Edge/Firefox 미검증. | 53개 논리 화면(23개 독립 페이지 + 30개 하위 표현) 전체 실제 API 연동 Playwright E2E, 스크린 리더 과업, 멀티 브라우저·실기기 검증. |
 | **ELI·2.5D 공간 타당성 검증** ([ELI_FEASIBILITY_REPORT.md](../04-engineering/ELI_FEASIBILITY_REPORT.md), [VIRTUAL_SPACE_FEASIBILITY_REPORT.md](../04-engineering/VIRTUAL_SPACE_FEASIBILITY_REPORT.md)) | React 19.3.0 / Vite 8.1.7 / ELI UI 0.3.0 빌드 통과. 6×6 SVG 등각 공간에서 33×36 BFS 경로, 클릭 이동, Guide 동행 동의·중단, 일반/공간 단일 미션 공유 진도, 90프레임 간격 p95 16.9ms 확인. | 소규모 합성 장면(6×6)과 브라우저 로컬 저장소 기준. 대규모 승인 에셋, 다중 구역 해금/공개 일정, 서버 권한 동기화, 오프라인/실패 복구 미검증. | 실제 공간 템플릿·에셋 규모에서 목표 PC/모바일 기기 프레임 p95·메모리·축소 모션·키보드/낭독기 대체 경로 검증(성능 미달 시 Canvas/PixiJS 재검토 기준 적용, PD-083). |
@@ -47,10 +47,10 @@
 
 | 논의 영역 | 미확정 / 보완 대기 쟁점 | 잠정 테스트 ID | 확정 선행 문서 |
 |---|---|---|---|
-| **1. 인증·세션 계약** | 브라우저↔Fastify 세션 매체 통일(`HttpOnly; Secure; SameSite=Lax` 앱 쿠키 + CSRF vs Supabase Bearer JWT), 제한 세션→정식 세션 승격 시 기존 세션 폐기(Session Fixation 방지), 관리자 인증 강화(MFA/재인증/TTL), 이메일 변경 시 Auth 주체와 내부 입사자 ID 동기화 절차 | `TC-PROV-01`, `TC-PROV-02` | PR #54(#32), #31 `API_SPEC.md`, #33 `SECURITY.md` |
-| **2. DB 역할 및 감사 경계** | PreOn Admin 전역 조회·기업 생성·구축 지원용 DB 역할 분리(`app_platform_api` 등)와 HR 민감 테이블 0권한 구조적 차단, 업무 롤백 시에도 거부(403)/충돌(409)/오류(500) 및 미식별 테넌트 차단 감사를 보존하는 독립 트랜잭션 경계 | `TC-PROV-03`, `TC-PROV-04` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
-| **3. 파일 상태 머신 및 Storage 격리** | `uploading → quarantined → scan_passed(latest 갱신) / scan_failed` 상태 머신, 스캔 지연 중 재제출·검수 경합, `SERVICE_ROLE_KEY` 제거 및 HR/교육 버킷 물리 격리(커스텀 JWT+RLS vs S3 IAM), 입사 제안 첨부파일 프록시, 진행 중 다운로드 스트림 회수 정책 | `TC-PROV-05`, `TC-PROV-06` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
-| **4. AI 송신 정책 및 비동기 경계** | 장시간 DB 잠금을 피하는 3단계 짧은 트랜잭션(임대·재검증 → 트랜잭션 밖 송신 → 결과 검증·저장), 송신 도중 승인 철회 시 응답 폐기, `uncertain` 불명 응답 대사·재개 기준, 실제 공급자(OpenAI/Gemini) `store=false`/ZDR/처리국·한국어 합성 20종 품질 평가 | `TC-PROV-07`, `TC-PROV-08` | PR #54(#32), #33 `SECURITY.md`, #30 `ADR-001` |
+| **1. 인증·세션 계약** | 브라우저↔Fastify 세션 매체 통일(`HttpOnly; Secure; SameSite=Lax` 앱 쿠키 + CSRF), 제한 세션→정식 세션 승격 시 기존 세션 폐기, **기업별 회수(A 차단·B 유지) vs 전체 계정 회수(전역 차단)** 분리, 관리자 인증 강화(MFA/재인증/TTL), 이메일 변경 시 입사자 ID(`hire_id`)·구성원·인증 주체·이력 연속성 | `TC-PROV-01`, `TC-PROV-02` | PR #54(#32), #31 `API_SPEC.md`, #33 `SECURITY.md` |
+| **2. DB 역할 및 감사 경계** | `PA-01/02` 전역 `tenants` 목록·생성과 `PA-03~06` 인가된 단일 `preon.tenant` 강제, `PA-05` 승인·게시 전이(API·DB) 차단, HR 민감 테이블 0권한 차단, 업무 롤백 시에도 거부(403)/충돌(409)/오류(500) 및 미식별 테넌트 차단 감사를 보존하는 독립 트랜잭션 경계 | `TC-PROV-03`, `TC-PROV-04` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
+| **3. 파일 상태 머신 및 Storage 격리** | **최신 접수본 · 최신 검수 가능본 · 승인본** 3포인터 분리, 스캔 대기/실패 중 구버전 검수 차단, 늦은 스캔 결과 포인터 역행 금지, `CA-10` 최신 실패본 재제출 안내(원문 비노출·중복/구버전 차단·이수 보존), `SERVICE_ROLE_KEY` 제거 및 HR/교육 버킷 물리 격리(범위 제한 자격증명+RLS vs S3/IAM), 입사 제안 첨부 프록시, 진행 중 스트림 회수 | `TC-PROV-05`, `TC-PROV-06` | PR #54(#32), #31 `ERD.md`, #33 `SECURITY.md` |
+| **4. AI 송신 정책 및 비동기 경계** | 외부 DNS·TCP·TLS·HTTP 쓰기·응답 대기 중 DB 트랜잭션·행 잠금·잠금용 연결 0건, **최종 DB 재확인 커밋↔첫 자료 바이트 인계** 구간의 철회 경합을 순서화하는 공통 송신 관문(소유권 상실·전환·백프레셔·`uncertain` 자동 재송신 0건, 검증 전 실자료 송신 기본 차단), 공급자별 자료 보존·전송 조건(공통 옵션 가정 금지) 및 한국어 합성 20종 평가 | `TC-PROV-07`, `TC-PROV-08` | PR #54(#32), #33 `SECURITY.md`, #30 `ADR-001` |
 
 ## 4. 검증 유형, 도구 및 책임
 
