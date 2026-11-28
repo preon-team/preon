@@ -1,6 +1,6 @@
 # PreOn Core API 상세 설계
 
-**Draft · 2026-11-28 · 기준 main `ec6ac0b596727c763b327a37ff25e03dc4ab71d7`.** Codex 초안 · 팀 승인 및 독립 검토 대기. [Issue #31](https://github.com/preon-team/preon/issues/31) · [아키텍처 #54](https://github.com/preon-team/preon/pull/54) · [데이터 모델](ERD.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [접근 흐름](../03-design/USER_FLOW.md)
+**Draft · 2026-11-28 · 기준 main `850bdabc7a9d604e5ecb3fb06c65df579fd95300`.** Codex 초안 · 팀 승인 및 독립 검토 대기. [Issue #31](https://github.com/preon-team/preon/issues/31) · [아키텍처 #54](https://github.com/preon-team/preon/pull/54) · [데이터 모델](ERD.md) · [기능명세](../02-product/FEATURE_SPEC.md) · [접근 흐름](../03-design/USER_FLOW.md)
 
 Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 코드는 설계 이름이며 구현과 전송 보안 실증은 후속이다. 주요 정책 및 기술 승인 상태는 [제품 원장](../06-decisions/PRODUCT_DECISIONS.md)과 [ADR-001](../06-decisions/ADR-001-core-stack.md)을 따른다. #23의 선행 팀 검토를 확인한 뒤 계약을 확정한다.
 
@@ -53,6 +53,17 @@ Phase 1의 동일 출처 서버 API 초안이다. 아래 경로·필드·오류 
 | CA-10 재제출 안내 | `{ failedSubmissionVersion, reasonCode }` → `{ noticeId, failedSubmissionVersion, status }` | 권한 있는 C가 현재 최신 실패 접수본을 대상으로 요청한다. 동일 요청은 안내 한 건, 새 접수 후 오래된 요청은 `409`. EM-08/09의 상태는 보안 검사 원문 없이 갱신한다. |
 | 활동 응답 저장 | `{ contentVersion, expectedRevision, answer }` → `{ checkpointRevision, completed, completedAt }` | 일반·공간 경합에도 배정 활동 완료 한 건. 저장 실패는 완료 처리하지 않고 마지막 성공 지점에서 복구한다. 미리보기에는 실제 쓰기 엔드포인트 호출 권한이 없다. |
 | AI 생성·철회 | `{ sources: [{ sourceId, version }], contentType }` → `202 { jobId, state }`; 자료 승인 철회는 별도 관리 권한 | 작업 임대/DB 상태는 실제 송신 증거로 표시하지 않는다. 철회 커밋이 첫 자료 전송 인계보다 빠르면 송신 0바이트, 먼저 송신했다면 응답 폐기와 추가 송신 차단. 불명 상태에는 자동 재시도하지 않는다. [#33 검증 관문](ARCHITECTURE.md#ai-송신-직전의-승인과-철회) |
+
+## QA·보안과 맞춘 판정 계약
+
+| 상황 | 정책과 API 판정 | 저장·보안 관찰 결과 |
+| --- | --- | --- |
+| 기존 세션으로 재접근 | 세션 만료·폐기·누락은 `401 session_required`. 유효한 인증에서 현재 역할·기업 소속 권한이 없는 요청은 `403 access_denied`. 호출자에게 공개할 수 없는 기업/객체의 존재는 `404 not_found`의 같은 응답 형태로 숨긴다. | 세 경우 모두 보호 본문·파일 0바이트. 기업 A만 회수하면 유효한 B 요청은 계속 성공하고 전체 회수면 둘 다 차단한다. “회수 시험은 무조건 403” 대신 테스트의 인증·대상 전제에 맞춰 검증한다. |
+| 플랫폼 설정 및 PA-05 | 전역 목록·생성은 PA-01/02만 허용한다. PA-03~06은 인가된 기업이 있어야 한다. PA-05 승인과 게시 요청은 각각 직무 권한에서 거부한다. | 서버 문맥 없는 쓰기·교차 기업 FK는 DB에서도 거부한다. HR 테이블에는 직접 권한이 없으며 구체 DB 오류는 감사에만 사용한다. |
+| 최신 실패본 안내 | 유효한 검수자가 현재 검사 실패 접수본을 대상으로 안내한다. 신원과 대상 확인 후 예상 버전 불일치는 `409 stale_version`, 현재 실패 상태가 아니면 `409 invalid_state`. 같은 실패 버전이 여전히 최신일 때 인가된 재시도는 기존 `noticeId`를 반환한다. 새 접수 후에는 이전 안내의 재시도도 `409 stale_version`으로 처리하며 기존 이력은 유지한다. | 원문을 반환하지 않으며 안내·작업을 한 건만 기록한다. 세 포인터·판정·이수는 그대로다. 응답과 감사는 원문 없이 처리 결과만 남긴다. |
+| AI 송신 우선순위 | 최종 DB 인가 확인과 `202` 접수는 첫 자료 전송과 별개다. 승인 철회·회수가 먼저 커밋되면 합성 수신기 자료 0바이트, 인계가 먼저면 철회 후 응답 폐기와 새 송신 차단을 기대한다. | 외부 DNS·TCP·TLS·HTTP 쓰기와 응답 대기 동안 DB 트랜잭션·행 잠금·잠금용 연결을 유지하지 않는다. 관문 소유권 상실, 지연·백프레셔, 재시작 또는 불명 결과를 별도로 시험하고 입증 전에는 실자료 전송을 차단한다. |
+
+이 판정은 [#56 QA 재검토 대상](https://github.com/preon-team/preon/pull/56#issuecomment-7238758436)의 TC-PROV-02/03/05/07/08과 [#58 보안 재검토 대상](https://github.com/preon-team/preon/pull/58#issuecomment-7238758805)의 SEC-V02/03/05/06에 연결한다. 단일 HTTP 코드 여부와 중복 요청의 기존 결과 반환은 테스트 입력의 권한 상태·예상 버전·멱등 키를 분리해 확인한다.
 
 ## 요구사항과 검증 추적
 

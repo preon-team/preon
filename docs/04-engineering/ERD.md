@@ -1,6 +1,6 @@
 # PreOn Core ERD 및 데이터 모델
 
-**Draft · 2026-11-28 · 기준 main `ec6ac0b596727c763b327a37ff25e03dc4ab71d7`.** Codex 초안 · 팀 승인 및 독립 검토 대기. [Issue #31](https://github.com/preon-team/preon/issues/31) · [병합된 #54](https://github.com/preon-team/preon/pull/54) · [아키텍처](ARCHITECTURE.md) · [API 명세](API_SPEC.md) · [요구사항 추적표](../02-product/REQUIREMENTS_MATRIX.md) · [정책 원장](../06-decisions/PRODUCT_DECISIONS.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md)
+**Draft · 2026-11-28 · 기준 main `850bdabc7a9d604e5ecb3fb06c65df579fd95300`.** Codex 초안 · 팀 승인 및 독립 검토 대기. [Issue #31](https://github.com/preon-team/preon/issues/31) · [병합된 #54](https://github.com/preon-team/preon/pull/54) · [아키텍처](ARCHITECTURE.md) · [API 명세](API_SPEC.md) · [요구사항 추적표](../02-product/REQUIREMENTS_MATRIX.md) · [정책 원장](../06-decisions/PRODUCT_DECISIONS.md) · [ADR-001](../06-decisions/ADR-001-core-stack.md)
 
 이 문서는 잠정 PostgreSQL 기반의 논리 스키마와 트랜잭션 설계다. 정책 상태는 원장을 따르고, #23의 M2 검토·팀 승인 및 #31의 계약 검토 후 구현한다. #58/#33은 보안 기준과 운영 실증, #56/#35는 QA 계획을 각각 소유한다.
 
@@ -58,6 +58,15 @@ erDiagram
 | 게시·배정·진도 | 유효한 필수 활동 1개 이상과 게시 버전 참조를 확인한다. 게시 중 승인·공개 철회와 경합하면 같은 근거를 재확인한다. 신규 배정의 필수 분모는 생성 시 고정하며 기존 버전과 분리한다. 예외 변경의 과거 이력은 보존한다. 현재 인정 이수 매핑 기준이 검토되기 전에는 구 배정과 새 분모를 임의 합산하지 않는다. |
 | 일관된 활동 완료 | 공간과 일반 경로가 같은 배정 활동을 쓴다. 체크포인트는 예상 개정으로 갱신한다. 완료는 승인 규칙과 근거 저장이 성공할 때 고유 키로 한 번 확정하며 늦은 체크포인트·재시도·실패가 완료를 되돌리지 않는다. 계약 링크 방문·공간 도착은 이수 근거가 아니다. |
 | 감사 및 외부 작업 | 업무 상태·성공 감사·outbox를 함께 커밋한다. 거부·충돌·롤백은 검증된 기업 범위 또는 제한된 플랫폼 범위에 별도 append-only 기록한다. AI 작업 등록과 승격은 송신 허가가 아니다. [송신 관문](ARCHITECTURE.md#ai-송신-직전의-승인과-철회)과 #33 실증이 선행되며 외부 네트워크 동안 DB 트랜잭션·잠금을 보유하지 않는다. 불명 시도는 자동 재전송하지 않는다. |
+
+### 경합 처리에 필요한 업무 키
+
+| 경계 | 저장 제약 및 판정 |
+| --- | --- |
+| 세션과 회수 | 동일 기업 명령은 `identity_id`와 `membership_id`를 함께 확인한다. 변경 명령의 인가와 회수 명령은 같은 현재 인가 상태로 순서를 판정한다. 기업 A의 소속 변경은 기업 B의 상태를 바꾸지 않는다. 전체 비활성화는 신원 상태로 모든 기업과 플랫폼을 차단한다. 폐기된 세션은 멱등 결과에 대한 읽기 권한을 주지 않는다. |
+| 제안별 수락 | `acceptance_evidence`의 내부 수락 근거는 `(tenant_id, offer_id, version, hire_id)`로 대상에 귀속시키고 하나의 제안에 내부 최종 수락을 한 건만 허용한다. 같은 제안 행의 개정을 조건으로 발행·회신·연장·철회를 판정한다. 작성 중 버전은 회신 가능한 현재 버전과 분리한다. |
+| 최신 실패본 재제출 | `resubmit_notice`는 `(tenant_id, document_id, failed_submission_version)`에 귀속된다. 최초 안내와 발송·표시용 outbox를 원자적으로 등록하고 이 논리 키의 동시·중복 요청은 기존 결과 한 건으로 수렴한다. 새 접수로 현재 버전이 바뀌면 오래된 안내 생성은 거부한다. 안내는 `document_review`와 별도이며 3포인터와 이수는 변경하지 않는다. |
+| 플랫폼 PA-05 | 초안 쓰기는 인가된 대상 기업이 고정된 쓰기 경로로만 허용한다. 초안 행의 임의 상태 값 갱신으로 승인·게시를 만들 수 없으며, 승인·게시 근거 레코드의 쓰기 역할을 분리한다. HR 테이블은 플랫폼 역할에 권한을 부여하지 않는다. |
 
 ## DB 역할, 수명과 변경 절차
 
