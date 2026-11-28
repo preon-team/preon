@@ -67,9 +67,4 @@
 
 ## 다중 에이전트 적용 계획
 
-| 대상 | 작성·검토 및 수정 범위 | 선행 조건 및 다음 인계 |
-| --- | --- | --- |
-| [#32 시스템 아키텍처](https://github.com/preon-team/preon/issues/32) · [Draft PR #54](https://github.com/preon-team/preon/pull/54) | Codex가 기존 PR에서 아키텍처 문서만 수정한다. Antigravity는 별도 worktree에서 인계 댓글의 고정 head를 검토하고 같은 PR에 의견을 기록한다. | 재검토와 #23의 M2 승인 상태를 확인한다. #31·#33은 독립 초안과 합성 테스트 설계를 병행할 수 있고, 계약 확정·구현은 해당 관문을 따른다. |
-| [#35 QA·고객 검증 계획](https://github.com/preon-team/preon/issues/35) · [Draft PR #56](https://github.com/preon-team/preon/pull/56) | 기존 작성 흐름을 이어가며 수정 범위는 `docs/05-qa/TEST_PLAN.md`, `docs/05-qa/TEST_CASES.md`다. 작성 담당은 #56의 실제 배정을 재확인하고, Antigravity가 작성 담당으로 확인되면 Codex가 독립 검토를 맡는다. | 기존 추적 매핑과 합성 사례를 먼저 검토한다. #54·#31·#33 결정에 종속된 사례는 잠정 상태를 유지하며, 실제 제품 QA 및 #35 완료는 M4 검토·승인과 시험 증거를 요구한다. |
-
-[Project #2](https://github.com/orgs/preon-team/projects/2) 조회 시 #32와 #35는 Backlog였다. 기존 초안 검토 요청과 공식 착수·팀 승인을 구분하고 항목 이동은 [상태 전환 기준](GITHUB_WORKFLOW.md#project-상태와-작업-완료)을 따른다.
+단계별 선행 조건은 이 로드맵에 두고 현재 담당·검토자·허용 파일은 각 Issue에서 확인한다. 초기 적용 예시로 [#32 상세 설계](https://github.com/preon-team/preon/issues/32)는 PR에서 고정 head의 독립 검토를 기록하며, [#35 QA 계획](https://github.com/preon-team/preon/issues/35)은 설계 종속 케이스를 잠정 상태로 관리한다. 실제 제품 QA와 종료는 M4 검토·승인 및 실행 증거를 따른다. [공동 작업 규칙](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)
