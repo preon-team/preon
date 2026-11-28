@@ -3,7 +3,7 @@
 ## 문서 관리
 
 - 기준일: 2026-11-28
-- 기준 커밋: `main` (`de8590dc99e1b3e3fcae3e67a67bd64b93dd92f4`)
+- 기준 커밋: 최신 `main` (`ec6ac0b596727c763b327a37ff25e03dc4ab71d7`, PR #54 병합 · `ARCHITECTURE.md` `418a8a7` 반영)
 - 상태: Draft / 팀 승인 대기 (선행 아키텍처 비종속 초안 + 합성 데이터 보안 검증 계획)
 - 작성 책임자: 미정 (팀 지정 대기 · 초안 작성 Antigravity)
 - 검토자: 미정 (팀 지정 대기 · 독립 검토 제안 Codex)
@@ -15,7 +15,7 @@
 
 ## 1. 독립 착수 범위와 선행 설계 대기 범위
 
-[PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 아키텍처 초안) 및 후속 [#31](https://github.com/preon-team/preon/issues/31)(ERD·API)과 작업 충돌 없이 병행하기 위해 본 문서의 범위를 아래와 같이 구분한다.
+`main`에 병합된 [PR #54](https://github.com/preon-team/preon/pull/54)(#32 상세 아키텍처 초안, `ec6ac0b`)의 경계를 반영하고 후속 [#31](https://github.com/preon-team/preon/issues/31)(ERD·API) 및 호스팅 검증과 충돌 없이 병행하기 위해 본 문서의 범위를 아래와 같이 구분한다.
 
 | 구분 | 범위 | 처리 상태 |
 |---|---|---|
