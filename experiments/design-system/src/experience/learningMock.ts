@@ -38,6 +38,7 @@ export function createLearningMock() {
     }
   >();
   let failNextSave = false;
+  let conflictNextSave = false;
 
   function find(assignmentId: string, activityId: string) {
     const assignment = fixtures.find(
@@ -74,14 +75,28 @@ export function createLearningMock() {
       const previous = responses.get(key);
       if (previous) {
         if (previous.fingerprint !== fingerprint)
-          throw new Error("모의 409 idempotency_conflict");
+          throw Object.assign(new Error("모의 409 idempotency_conflict"), {
+            code: "idempotency_conflict",
+          });
         return { ...previous.result };
+      }
+      if (conflictNextSave) {
+        conflictNextSave = false;
+        records.set(assignment.id, {
+          ...record,
+          checkpointRevision: record.checkpointRevision + 1,
+        });
+        throw Object.assign(new Error("모의 409 stale_version"), {
+          code: "stale_version",
+        });
       }
       if (
         attempt.contentVersion !== assignment.contentVersion ||
         attempt.expectedRevision !== record.checkpointRevision
       ) {
-        throw new Error("모의 409 stale_version");
+        throw Object.assign(new Error("모의 409 stale_version"), {
+          code: "stale_version",
+        });
       }
       if (failNextSave) {
         failNextSave = false;
@@ -104,6 +119,9 @@ export function createLearningMock() {
 
   return {
     port,
+    simulateNextConflict: () => {
+      conflictNextSave = true;
+    },
     simulateNextSaveFailure: () => {
       failNextSave = true;
     },

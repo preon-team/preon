@@ -182,6 +182,7 @@ function SpaceMap({ onOpenActivity }: { onOpenActivity: () => void }) {
         open={consent}
         onOpenChange={setConsent}
         title="Guide와 함께 이동할까요?"
+        subMessage={null}
         message="팀 자료실까지 안내해요. 이동 중 언제든 동행을 중단할 수 있어요."
         positiveAction="함께 이동"
         secondaryAction="취소"

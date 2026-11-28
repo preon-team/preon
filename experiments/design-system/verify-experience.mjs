@@ -71,6 +71,10 @@ try {
   await page.getByRole("link", { name: "가상 회사 열기" }).click();
   await button(page, "Guide 동행 요청").click();
   await page.getByRole("dialog").waitFor();
+  assert.equal(
+    await page.getByRole("dialog").getByText("내용을 작성합니다").count(),
+    0,
+  );
   await button(page, "취소").click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await button(page, "Guide 동행 요청").click();
@@ -83,16 +87,23 @@ try {
   await page.keyboard.press("Enter");
   await button(page, "교육 게시판 미션 열기").click();
   await page.getByRole("radio", { name: "나만 보는 개인 메모" }).check();
+  await page
+    .getByRole("checkbox", { name: "다른 경로의 저장 충돌 한 번 발생시키기" })
+    .check();
   await button(page, "답변 저장").click();
-  await page.getByText(/개인 메모는 본인만/).waitFor();
+  await page.getByText(/최신 진행 상태를 불러왔어요/).waitFor();
   await page.getByText("현재 모의 체크포인트 1").waitFor();
+  await button(page, "답변 저장").click();
+  await page.getByText("현재 모의 체크포인트 2").waitFor();
+  await page.getByText(/개인 메모는 본인만/).waitFor();
+  await page.getByText("현재 모의 체크포인트 2").waitFor();
   await page.getByRole("radio", { name: "공유 작업 보드" }).check();
   await page
     .getByRole("checkbox", { name: "다음 저장을 한 번 실패시키기" })
     .check();
   await button(page, "답변 저장").click();
   await page.getByText(/모의 저장 실패/).waitFor();
-  await page.getByText("현재 모의 체크포인트 1").waitFor();
+  await page.getByText("현재 모의 체크포인트 2").waitFor();
   await button(page, "다시 저장").click();
   await page.getByText("이수 완료 · 복습").waitFor();
   await page.getByRole("link", { name: "여정에서 진행률 확인" }).click();

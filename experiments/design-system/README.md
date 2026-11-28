@@ -54,3 +54,5 @@ Vite가 표시한 주소에 `/?preview=experience#EM-03`을 붙여 연다. EM-03
 `src/experience/contract.ts`의 배정·활동·응답 모델은 [API 명세](../../docs/04-engineering/API_SPEC.md)의 활동 조회·응답 형태를 참고했다. UI가 `LearningPort`를 사용하며 메모리의 모의 응답은 새로고침 시 초기화된다. 실제 API·백엔드·인증 및 권한은 연결하지 않는다. 향후 연동에는 비동기 전송과 서버 인가를 포함한 별도 구현·검증이 필요하다.
 
 `npm run build` 후 `node verify-experience.mjs`를 실행한다. Chrome에서 두 기업의 진행 분리, 공간 이동과 일반 대체 경로, 실패·재시도, 화면 너비 1280px·390px·320px를 검사한다.
+
+공간 지도는 목적지 버튼으로 이동한다. 지도 타일 직접 클릭은 아직 지원하지 않는다. 축소 모션 설정에서도 Guide 동행은 중단 동작을 확인하도록 단계별로 이동한다. 신규 Experience 검증 스크립트는 로컬에서 실행하며 기존 CI는 빌드와 기존 회귀만 수행한다.

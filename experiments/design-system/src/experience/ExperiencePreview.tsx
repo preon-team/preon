@@ -110,6 +110,7 @@ export function ExperiencePreview() {
             assignment={assignment}
             learning={mock.port}
             onSimulateFailure={mock.simulateNextSaveFailure}
+            onSimulateConflict={mock.simulateNextConflict}
           />
         )}
       </main>
@@ -169,10 +170,12 @@ function Lesson({
   assignment,
   learning,
   onSimulateFailure,
+  onSimulateConflict,
 }: {
   assignment: Assignment;
   learning: LearningPort;
   onSimulateFailure: () => void;
+  onSimulateConflict: () => void;
 }) {
   const { id, activityId, contentVersion } = assignment;
   const [activity, setActivity] = useState(() =>
@@ -182,6 +185,7 @@ function Lesson({
   const [failed, setFailed] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [simulateFailure, setSimulateFailure] = useState(false);
+  const [simulateConflict, setSimulateConflict] = useState(false);
   const request = useRef<{ attempt: Attempt; key: string } | null>(null);
 
   function submit() {
@@ -199,6 +203,10 @@ function Lesson({
       onSimulateFailure();
       setSimulateFailure(false);
     }
+    if (simulateConflict) {
+      onSimulateConflict();
+      setSimulateConflict(false);
+    }
     try {
       const result = learning.submitAttempt(
         id,
@@ -215,6 +223,20 @@ function Lesson({
           : "개인 메모는 본인만 볼 수 있어요. 관련 팀이 확인할 수 있는 곳을 선택해 보세요.",
       );
     } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        (error.code === "stale_version" ||
+          error.code === "idempotency_conflict")
+      ) {
+        request.current = null;
+        setActivity(learning.readActivity(id, activityId));
+        setFailed(false);
+        setFeedback(
+          "최신 진행 상태를 불러왔어요. 내용을 확인한 뒤 다시 저장해 주세요.",
+        );
+        return;
+      }
       setFailed(true);
       setFeedback(
         error instanceof Error ? error.message : "모의 저장에 실패했어요.",
@@ -273,6 +295,15 @@ function Lesson({
             onChange={(event) => setSimulateFailure(event.target.checked)}
           />
           다음 저장을 한 번 실패시키기
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={simulateConflict}
+            disabled={activity.completed}
+            onChange={(event) => setSimulateConflict(event.target.checked)}
+          />
+          다른 경로의 저장 충돌 한 번 발생시키기
         </label>
       </Section>
     </div>
