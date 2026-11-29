@@ -1,5 +1,8 @@
 import type {
+  ContentStatus,
   JourneyActivity,
+  ReviewStatus,
+  ScanState,
   StageId,
   SyntheticHire,
   ZoneId,
@@ -27,6 +30,53 @@ export function zoneLabel(zoneId: ZoneId): string {
     case "handoff-lounge":
       return "인계 라운지";
   }
+}
+
+export function reviewStatusLabel(status: ReviewStatus): string {
+  switch (status) {
+    case "not_submitted":
+      return "미제출";
+    case "pending_review":
+      return "검수 대기";
+    case "approved":
+      return "승인 완료";
+    case "changes_requested":
+      return "보완 요청";
+    case "scan_failed":
+      return "보안 검사 실패";
+  }
+}
+
+export function scanStateLabel(state: ScanState): string {
+  switch (state) {
+    case "none":
+      return "미검사";
+    case "passed":
+      return "검사 통과";
+    case "failed":
+      return "검사 실패";
+  }
+}
+
+export function contentStatusLabel(status: ContentStatus): string {
+  switch (status) {
+    case "draft":
+      return "초안 (검수 대기)";
+    case "approved":
+      return "기업 승인 (게시 대기)";
+    case "published":
+      return "게시 완료";
+  }
+}
+
+export function isHireAssigned(hire: SyntheticHire): boolean {
+  return (
+    hire.assignedJourneyVersion !== null || hire.assignedActivities.length > 0
+  );
+}
+
+export function checkpointKey(hireId: string, activityId: string): string {
+  return `${hireId}::${activityId}`;
 }
 
 export function summarizeProgress(hire: SyntheticHire) {

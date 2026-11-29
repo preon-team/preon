@@ -1,5 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
-import { nextRecommendedActivity, summarizeProgress } from "../demo/helpers";
+import {
+  isHireAssigned,
+  nextRecommendedActivity,
+  summarizeProgress,
+} from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function AdminDashboardView() {
@@ -12,12 +16,13 @@ export function AdminDashboardView() {
   const pendingDocs = state.documents.filter(
     (d) => d.reviewStatus === "pending_review",
   ).length;
-  const avgProgress = state.hires.length
+  const assignedHires = state.hires.filter(isHireAssigned);
+  const avgProgress = assignedHires.length
     ? Math.round(
-        state.hires.reduce(
+        assignedHires.reduce(
           (sum, hire) => sum + summarizeProgress(hire).percent,
           0,
-        ) / state.hires.length,
+        ) / assignedHires.length,
       )
     : 0;
 
@@ -30,9 +35,9 @@ export function AdminDashboardView() {
           </p>
           <h1>온보딩 운영 현황 대시보드</h1>
           <p className="muted">
-            게시된 여정 v{state.publishedJourneys[0]?.version ?? 1} · 입사자{" "}
-            {state.hires.length}명의 학습·서류·가상 회사 진행 상황을 실시간 합성
-            데이터로 확인합니다.
+            최신 게시 여정 v{state.publishedJourneys[0]?.version ?? 1} · 입사자{" "}
+            {state.hires.length}명(배정 완료 {assignedHires.length}명)의
+            학습·서류·가상 회사 진행 상황을 실시간 합성 데이터로 확인합니다.
           </p>
         </div>
         <div className="hero-actions">
@@ -47,7 +52,7 @@ export function AdminDashboardView() {
 
       <div className="kpi-grid">
         <div className="kpi-card">
-          <span className="kpi-label">평균 필수 이수율</span>
+          <span className="kpi-label">배정 입사자 평균 필수 이수율</span>
           <strong className="kpi-value">{avgProgress}%</strong>
           <span className="kpi-sub">BR-09 · 인사평가 지표로 사용하지 않음</span>
         </div>
@@ -103,6 +108,7 @@ export function AdminDashboardView() {
             </thead>
             <tbody>
               {state.hires.map((hire) => {
+                const assigned = isHireAssigned(hire);
                 const prog = summarizeProgress(hire);
                 const nextAct = nextRecommendedActivity(hire);
                 const docs = state.documents.filter(
@@ -123,7 +129,13 @@ export function AdminDashboardView() {
                         {hire.department} · {hire.roleTitle}
                       </div>
                     </td>
-                    <td>v{hire.assignedJourneyVersion}</td>
+                    <td>
+                      {assigned ? (
+                        `v${hire.assignedJourneyVersion}`
+                      ) : (
+                        <span className="pill pill-info">배정 대기</span>
+                      )}
+                    </td>
                     <td>
                       <span
                         className={`pill ${hire.spaceEnabled ? "pill-success" : "pill-muted"}`}
@@ -132,18 +144,22 @@ export function AdminDashboardView() {
                       </span>
                     </td>
                     <td>
-                      <div className="progress-inline">
-                        <div className="progress-track" aria-hidden="true">
-                          <div
-                            className="progress-fill"
-                            style={{ width: `${prog.percent}%` }}
-                          />
+                      {assigned ? (
+                        <div className="progress-inline">
+                          <div className="progress-track" aria-hidden="true">
+                            <div
+                              className="progress-fill"
+                              style={{ width: `${prog.percent}%` }}
+                            />
+                          </div>
+                          <span className="tabular-num">
+                            {prog.completedRequiredCount}/{prog.requiredCount} (
+                            {prog.percent}%)
+                          </span>
                         </div>
-                        <span className="tabular-num">
-                          {prog.completedRequiredCount}/{prog.requiredCount} (
-                          {prog.percent}%)
-                        </span>
-                      </div>
+                      ) : (
+                        <span className="muted">최초 배정 전</span>
+                      )}
                     </td>
                     <td>
                       승인 {approvedCount}/{docs.length}
@@ -156,7 +172,13 @@ export function AdminDashboardView() {
                         </span>
                       )}
                     </td>
-                    <td>{nextAct ? nextAct.title : "모든 활동 완료"}</td>
+                    <td>
+                      {!assigned
+                        ? "여정 최초 배정 필요"
+                        : nextAct
+                          ? nextAct.title
+                          : "모든 활동 완료"}
+                    </td>
                     <td>
                       <button
                         type="button"
@@ -166,7 +188,7 @@ export function AdminDashboardView() {
                           navigate("/admin/hires");
                         }}
                       >
-                        결과 보기
+                        {assigned ? "결과 보기" : "최초 배정"}
                       </button>
                     </td>
                   </tr>

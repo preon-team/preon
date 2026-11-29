@@ -17,9 +17,7 @@ export function EmployeePreboardingView() {
     <div className="view-stack">
       <section className="hero-banner hero-em">
         <div>
-          <p className="eyebrow">
-            입사 준비 & 서류 제출 (EM-08 / EM-09 · 합성 데이터)
-          </p>
+          <p className="eyebrow">입사 전 준비 & 서류 제출 · 합성 데이터</p>
           <h1>{activeHire.name} · 입사 전 준비 및 서류 제출</h1>
           <p className="muted">
             외부 전자계약 방문은 HR 체결 확인 전까지 자동 완료되지

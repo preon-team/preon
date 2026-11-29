@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import type { CompletionRecord, JourneyActivity } from "../demo/contracts";
+import type {
+  CompletionRecord,
+  JourneyActivity,
+  SyntheticHire,
+  ZoneId,
+} from "../demo/contracts";
 import { nextRecommendedActivity } from "../demo/helpers";
 import {
   cellToIsoPoint,
@@ -8,11 +13,113 @@ import {
   SPACE_ROOMS,
   WALL_CELLS,
 } from "../demo/spaceMap";
-import type { SyntheticHire } from "../demo/contracts";
 
 interface SpaceMapProps {
   hire: SyntheticHire;
   onLaunchMission: (activityId: string) => void;
+}
+
+function renderZoneLandmark(zoneId: ZoneId, x: number, y: number) {
+  switch (zoneId) {
+    case "lobby":
+      // Reception desk + welcome sign
+      return (
+        <g className="iso-landmark" aria-hidden="true">
+          <polygon
+            points={`${x - 14},${y - 4} ${x},${y - 11} ${x + 14},${y - 4} ${x},${y + 3}`}
+            fill="#d97706"
+            stroke="#92400e"
+            strokeWidth="0.9"
+          />
+          <rect
+            x={x - 10}
+            y={y - 14}
+            width="20"
+            height="6"
+            rx="2"
+            fill="#1e3a5f"
+          />
+          <line
+            x1={x - 6}
+            y1={y - 11}
+            x2={x + 6}
+            y2={y - 11}
+            stroke="#93c5fd"
+            strokeWidth="1.5"
+          />
+        </g>
+      );
+    case "team-library":
+      // Isometric bookshelf + study table
+      return (
+        <g className="iso-landmark" aria-hidden="true">
+          <rect
+            x={x - 11}
+            y={y - 17}
+            width="22"
+            height="13"
+            rx="2"
+            fill="#8b5cf6"
+            stroke="#4c1d95"
+            strokeWidth="0.9"
+          />
+          <line
+            x1={x - 9}
+            y1={y - 12}
+            x2={x + 9}
+            y2={y - 12}
+            stroke="#ede9fe"
+            strokeWidth="1.4"
+          />
+          <line
+            x1={x - 9}
+            y1={y - 8}
+            x2={x + 9}
+            y2={y - 8}
+            stroke="#ddd6fe"
+            strokeWidth="1.4"
+          />
+        </g>
+      );
+    case "ops-board":
+      // Kanban request pinboard
+      return (
+        <g className="iso-landmark" aria-hidden="true">
+          <rect
+            x={x - 12}
+            y={y - 18}
+            width="24"
+            height="14"
+            rx="2"
+            fill="#ffffff"
+            stroke="#214fae"
+            strokeWidth="1.2"
+          />
+          <rect x={x - 9} y={y - 15} width="5" height="4" fill="#fbbf24" />
+          <rect x={x - 2} y={y - 15} width="5" height="4" fill="#60a5fa" />
+          <rect x={x + 5} y={y - 15} width="4" height="4" fill="#34d399" />
+          <rect x={x - 9} y={y - 9} width="9" height="3" fill="#e2e8f0" />
+        </g>
+      );
+    case "handoff-lounge":
+      // Round lounge table + chairs
+      return (
+        <g className="iso-landmark" aria-hidden="true">
+          <ellipse
+            cx={x}
+            cy={y - 5}
+            rx="12"
+            ry="6"
+            fill="#0d9488"
+            stroke="#115e59"
+            strokeWidth="1"
+          />
+          <circle cx={x - 13} cy={y - 4} r="3" fill="#f59e0b" />
+          <circle cx={x + 13} cy={y - 4} r="3" fill="#f59e0b" />
+          <circle cx={x} cy={y - 12} r="2.5" fill="#fef3c7" />
+        </g>
+      );
+  }
 }
 
 export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
@@ -107,6 +214,14 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
     ? hire.assignedActivities.filter((a) => a.zoneId === currentRoom.zoneId)
     : [];
 
+  const bubbleText = guided
+    ? `Guide 동행 중 · ${recommendedRoom.shortTag}`
+    : currentRoom
+      ? roomActivities.some((a) => !hire.completions[a.id])
+        ? `${currentRoom.shortTag} 미션이 열렸어요!`
+        : `${currentRoom.shortTag} 완료 구역`
+      : "이동 중...";
+
   return (
     <div className="space-layout">
       <div className="card">
@@ -118,24 +233,33 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
               완료해도 일반 여정과 동일한 이수로 기록됩니다.
             </p>
           </div>
-          <span className="pill pill-info">SVG + DOM · BFS 경로</span>
+          <span className="pill pill-info">SVG + DOM · 4개 오피스 구역</span>
         </div>
 
         <div className="space-map-frame">
           <svg
-            viewBox="0 0 480 260"
+            viewBox="0 -24 480 292"
             role="img"
             aria-label="한빛테크 6x6 가상 오피스 지도"
           >
+            <defs>
+              <linearGradient id="officeBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#f5f8eb" />
+                <stop offset="100%" stopColor="#e8f1da" />
+              </linearGradient>
+            </defs>
+            <rect y="-24" width="480" height="292" fill="url(#officeBg)" />
+
             {Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
               const { x, y } = cellToIsoPoint(index);
               const isWall = WALL_CELLS.has(index);
               const room = SPACE_ROOMS.find((r) => r.cell === index);
-              const hasPending = room
-                ? hire.assignedActivities.some(
-                    (a) => a.zoneId === room.zoneId && !hire.completions[a.id],
+              const roomActs = room
+                ? hire.assignedActivities.filter(
+                    (a) => a.zoneId === room.zoneId,
                   )
-                : false;
+                : [];
+              const hasPending = roomActs.some((a) => !hire.completions[a.id]);
               const isCurrent = cell === index;
 
               return (
@@ -154,13 +278,32 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
                   />
                   {room && (
                     <g>
+                      {renderZoneLandmark(room.zoneId, x, y)}
                       <circle
-                        cx={x}
-                        cy={y - 2}
-                        r={5}
+                        cx={x + 17}
+                        cy={y - 14}
+                        r={6.5}
                         className={
                           hasPending ? "iso-dot-pending" : "iso-dot-done"
                         }
+                      />
+                      <text
+                        x={x + 17}
+                        y={y - 11.5}
+                        textAnchor="middle"
+                        className="iso-dot-symbol"
+                      >
+                        {hasPending ? "!" : "✓"}
+                      </text>
+                      <rect
+                        x={x - 20}
+                        y={y + 4}
+                        width="40"
+                        height="13"
+                        rx="6"
+                        fill="rgba(255,255,255,0.9)"
+                        stroke="#b5c9a8"
+                        strokeWidth="0.7"
                       />
                       <text
                         x={x}
@@ -173,10 +316,16 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
                     </g>
                   )}
                   {isWall && (
-                    <path
-                      className="iso-wall"
-                      d={`M${x - 34} ${y} v-18 l34 17 34 -17 v18 l-34 17z`}
-                    />
+                    <g>
+                      <path
+                        className="iso-wall"
+                        d={`M${x - 34} ${y} v-18 l34 17 34 -17 v18 l-34 17z`}
+                      />
+                      <path
+                        className="iso-wall-top"
+                        d={`M${x} ${y - 35} l34 17 -34 17 -34 -17z`}
+                      />
+                    </g>
                   )}
                 </g>
               );
@@ -199,12 +348,15 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
             className="iso-sprite-wrap"
             style={{
               left: `${(character.x / 480) * 100}%`,
-              top: `${(character.y / 260) * 100}%`,
+              top: `${((character.y + 24) / 292) * 100}%`,
             }}
             aria-hidden="true"
           >
-            {guided && <span className="sprite-guide">G</span>}
-            <span className="sprite-player">나</span>
+            <span className="guide-bubble">{bubbleText}</span>
+            <div className="sprite-row">
+              {guided && <span className="sprite-guide">G</span>}
+              <span className="sprite-player">나</span>
+            </div>
           </div>
         </div>
 
@@ -249,7 +401,7 @@ export function SpaceMap({ hire, onLaunchMission }: SpaceMapProps) {
         </div>
 
         <div className="status-banner" role="status">
-          <strong>Guide 상태:</strong> {message}
+          <strong>Guide 안내:</strong> {message}
         </div>
 
         <div className="guide-actions-row">

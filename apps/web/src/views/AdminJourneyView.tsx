@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import type { StageId, ZoneId } from "../demo/contracts";
-import { stageLabel, zoneLabel } from "../demo/helpers";
+import { contentStatusLabel, stageLabel, zoneLabel } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function AdminJourneyView() {
@@ -28,6 +29,16 @@ export function AdminJourneyView() {
   const [required, setRequired] = useState(true);
   const [journeyTitle, setJourneyTitle] = useState(state.draftJourney.title);
 
+  useEffect(() => {
+    if (!publishedContents.some((c) => c.id === selectedContentId)) {
+      setSelectedContentId(publishedContents[0]?.id ?? "");
+    }
+  }, [publishedContents, selectedContentId]);
+
+  useEffect(() => {
+    setJourneyTitle(state.draftJourney.title);
+  }, [state.draftJourney.version, state.draftJourney.title]);
+
   const requiredCount = state.draftJourney.activities.filter(
     (a) => a.required,
   ).length;
@@ -36,11 +47,12 @@ export function AdminJourneyView() {
     <div className="view-stack">
       <section className="hero-banner hero-ca">
         <div>
-          <p className="eyebrow">HR 온보딩 여정 편집기 (CA-13 / CA-14)</p>
+          <p className="eyebrow">HR 온보딩 여정 편집기 · 버전 관리</p>
           <h1>여정 구성 및 버전 게시</h1>
           <p className="muted">
             게시된 교육·OJT 콘텐츠만 여정에 연결할 수 있습니다. 유효 필수 활동이
-            0개이면 게시는 자동 차단됩니다.
+            0개이면 게시는 자동 차단되며, 새 버전 게시는 기존 입사자 배정에
+            영향을 주지 않습니다.
           </p>
         </div>
         <div className="hero-actions">
@@ -51,13 +63,17 @@ export function AdminJourneyView() {
           >
             새 여정 버전 게시 (현재 필수 {requiredCount}개)
           </button>
+          <Link className="btn btn-secondary" to="/admin/hires">
+            입사자 배정으로 이동 →
+          </Link>
         </div>
       </section>
 
       {requiredCount === 0 && (
         <div className="alert-banner alert-warn" role="alert">
-          <strong>게시 차단 상태 (CA-13 규칙):</strong> 필수 활동이 0개입니다.
-          최소 1개 이상의 활동을 ‘필수’로 지정해야 여정을 게시할 수 있습니다.
+          <strong>게시 차단 상태 (필수 활동 정책):</strong> 필수 활동이
+          0개입니다. 최소 1개 이상의 활동을 ‘필수’로 지정해야 여정을 게시할 수
+          있습니다.
         </div>
       )}
 
@@ -136,7 +152,9 @@ export function AdminJourneyView() {
                 {unpublishedContents.map((c) => (
                   <li key={c.id}>
                     {c.title} —{" "}
-                    <span className="pill pill-warn">{c.status}</span>{" "}
+                    <span className="pill pill-warn">
+                      {contentStatusLabel(c.status)}
+                    </span>{" "}
                     (스튜디오에서 승인·게시 필요)
                   </li>
                 ))}

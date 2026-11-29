@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -8,8 +8,9 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { HealthResponseSchema } from "@preon/shared";
+import { DemoErrorBoundary } from "./components/DemoErrorBoundary";
 import type { RoleMode } from "./demo/contracts";
-import { summarizeProgress } from "./demo/helpers";
+import { isHireAssigned, summarizeProgress } from "./demo/helpers";
 import { DemoProvider, useDemo } from "./demo/store";
 import { AdminDashboardView } from "./views/AdminDashboardView";
 import { AdminDocumentsView } from "./views/AdminDocumentsView";
@@ -47,8 +48,13 @@ const DEMO_CUE_STEPS = [
     role: "EM" as RoleMode,
   },
   {
-    label: "6. HR 검수·결과 확인",
+    label: "6. HR 서류 검수",
     path: "/admin/documents",
+    role: "CA" as RoleMode,
+  },
+  {
+    label: "7. HR 결과 대시보드",
+    path: "/admin",
     role: "CA" as RoleMode,
   },
 ];
@@ -57,12 +63,25 @@ function DemoShell() {
   const { state, activeHire, lastNotice, clearNotice, resetDemo } = useDemo();
   const location = useLocation();
   const navigate = useNavigate();
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth > 980 : true,
+  );
+
+  const prevPathRef = useRef(location.pathname);
+  useEffect(() => {
+    if (prevPathRef.current !== location.pathname) {
+      prevPathRef.current = location.pathname;
+      clearNotice();
+    }
+  }, [location.pathname, clearNotice]);
 
   const role: RoleMode = location.pathname.startsWith("/employee")
     ? "EM"
     : "CA";
   const prog = summarizeProgress(activeHire);
+  const hireBadgeText = isHireAssigned(activeHire)
+    ? `${activeHire.name.replace(" (합성)", "")} ${prog.percent}%`
+    : `${activeHire.name.replace(" (합성)", "")} 미배정`;
 
   const navItems =
     role === "CA"
@@ -84,15 +103,16 @@ function DemoShell() {
       <header className="topbar">
         <div className="topbar-left">
           <Link to="/admin" className="brand-mark">
+            <span className="brand-dot" aria-hidden="true" />
             PreOn
           </Link>
-          <span className="pill pill-info">
+          <span
+            className="pill pill-info"
+            title={`공유 계약 스키마 검증: @preon/shared (${contractSample.status})`}
+          >
             합성 데모 · 브라우저 저장 · 모의 AI
           </span>
-          <span className="muted hide-mobile">
-            {state.companyName} · 계약{" "}
-            {sharedContractLabel(contractSample.status)}
-          </span>
+          <span className="muted hide-mobile">{state.companyName}</span>
         </div>
 
         <div className="topbar-right">
@@ -113,7 +133,7 @@ function DemoShell() {
               className={`btn btn-sm ${role === "EM" ? "btn-primary" : "btn-secondary"}`}
               onClick={() => navigate("/employee")}
             >
-              입사자 ({activeHire.name.replace(" (합성)", "")} {prog.percent}%)
+              입사자 ({hireBadgeText})
             </button>
           </div>
 
@@ -227,14 +247,12 @@ function DemoShell() {
   );
 }
 
-function sharedContractLabel(status: string) {
-  return `@preon/shared:${status}`;
-}
-
 export function App() {
   return (
-    <DemoProvider>
-      <DemoShell />
-    </DemoProvider>
+    <DemoErrorBoundary>
+      <DemoProvider>
+        <DemoShell />
+      </DemoProvider>
+    </DemoErrorBoundary>
   );
 }

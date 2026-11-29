@@ -83,6 +83,12 @@ export interface DocumentSubmission {
   submittedAt: string;
 }
 
+export interface ResubmitNoticeRecord {
+  noticeId: string;
+  failedVersion: number;
+  sentAt: string;
+}
+
 export interface HireDocument {
   id: string;
   hireId: string;
@@ -97,6 +103,7 @@ export interface HireDocument {
   revisionReason: string | null;
   reviewerAssigned: boolean;
   submissions: DocumentSubmission[];
+  resubmitNotices: Record<string, ResubmitNoticeRecord>;
   resubmitNoticeCount: number;
 }
 
@@ -116,6 +123,18 @@ export interface CompletionRecord {
   attempts: number;
 }
 
+export interface LearningCheckpoint {
+  hireId: string;
+  activityId: string;
+  assignedJourneyVersion: number;
+  contentId: string;
+  contentVersion: number;
+  stepIndex: number;
+  attempts: number;
+  replyBox: string | null;
+  updatedAt: string;
+}
+
 export interface SyntheticHire {
   id: string;
   code: string;
@@ -123,7 +142,8 @@ export interface SyntheticHire {
   roleTitle: string;
   department: string;
   startDate: string;
-  assignedJourneyVersion: number;
+  assignedJourneyVersion: number | null;
+  assignedAt: string | null;
   spaceEnabled: boolean;
   assignedActivities: JourneyActivity[];
   completions: Record<string, CompletionRecord>;
@@ -141,6 +161,8 @@ export interface AuditEvent {
 
 export interface DemoState {
   version: number;
+  revision: number;
+  resetEpoch: number;
   companyName: string;
   activeHireId: string;
   reviewerAccessMode: "assigned" | "unassigned";
@@ -151,5 +173,6 @@ export interface DemoState {
   publishedJourneys: JourneyVersion[];
   hires: SyntheticHire[];
   documents: HireDocument[];
+  learningCheckpoints: Record<string, LearningCheckpoint>;
   auditLogs: AuditEvent[];
 }

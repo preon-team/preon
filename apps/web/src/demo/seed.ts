@@ -518,6 +518,8 @@ export function createInitialDemoState(): DemoState {
 
   return {
     version: 1,
+    revision: 1,
+    resetEpoch: 0,
     companyName: "한빛테크 (합성 기업 A)",
     activeHireId: "hire-seoyeon",
     reviewerAccessMode: "assigned",
@@ -556,6 +558,7 @@ export function createInitialDemoState(): DemoState {
         department: "프로덕트 디자인팀",
         startDate: "2026-12-01",
         assignedJourneyVersion: 1,
+        assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
         assignedActivities: cloneActivities(),
         completions: {
@@ -597,6 +600,7 @@ export function createInitialDemoState(): DemoState {
         department: "플랫폼 개발팀",
         startDate: "2026-12-01",
         assignedJourneyVersion: 1,
+        assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
         assignedActivities: cloneActivities(),
         completions: {
@@ -638,6 +642,7 @@ export function createInitialDemoState(): DemoState {
         department: "피플·운영팀",
         startDate: "2026-11-25",
         assignedJourneyVersion: 1,
+        assignedAt: "2026-11-25 09:00",
         spaceEnabled: false,
         assignedActivities: cloneActivities(),
         completions: {
@@ -677,6 +682,35 @@ export function createInitialDemoState(): DemoState {
           },
         ],
       },
+      {
+        id: "hire-minsu",
+        code: "HIRE-SYN-04",
+        name: "최민수 (합성)",
+        roleTitle: "데이터 분석가",
+        department: "비즈니스 분석팀",
+        startDate: "2026-12-08",
+        assignedJourneyVersion: null,
+        assignedAt: null,
+        spaceEnabled: true,
+        assignedActivities: [],
+        completions: {},
+        checklist: [
+          {
+            id: "chk-m1",
+            label: "오피스 출입 보안 카드 사전 신청(합성)",
+            kind: "prep",
+            completed: false,
+          },
+          {
+            id: "chk-m2",
+            label: "전자근로계약서 외부 링크 확인(합성)",
+            kind: "external_contract",
+            completed: false,
+            contractVisited: false,
+            hrConfirmed: false,
+          },
+        ],
+      },
     ],
     documents: [
       {
@@ -700,6 +734,7 @@ export function createInitialDemoState(): DemoState {
             submittedAt: "2026-11-29 10:15",
           },
         ],
+        resubmitNotices: {},
         resubmitNoticeCount: 0,
       },
       {
@@ -716,6 +751,7 @@ export function createInitialDemoState(): DemoState {
         revisionReason: null,
         reviewerAssigned: true,
         submissions: [],
+        resubmitNotices: {},
         resubmitNoticeCount: 0,
       },
       {
@@ -739,6 +775,7 @@ export function createInitialDemoState(): DemoState {
             submittedAt: "2026-11-29 09:40",
           },
         ],
+        resubmitNotices: {},
         resubmitNoticeCount: 0,
       },
       {
@@ -762,9 +799,28 @@ export function createInitialDemoState(): DemoState {
             submittedAt: "2026-11-28 09:30",
           },
         ],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-minsu-pledge",
+        hireId: "hire-minsu",
+        title: "정보보안 서약서 (합성)",
+        required: true,
+        dueLabel: "입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
         resubmitNoticeCount: 0,
       },
     ],
+    learningCheckpoints: {},
     auditLogs: [
       {
         id: "aud-1",

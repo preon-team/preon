@@ -1,18 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { stageLabel, zoneLabel } from "../demo/helpers";
+import { checkpointKey, stageLabel, zoneLabel } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function EmployeeLearningView() {
   const { activityId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { state, activeHire, completeActivity } = useDemo();
+  const { state, activeHire, saveLearningCheckpoint, completeActivity } =
+    useDemo();
 
   const channel = searchParams.get("channel") === "space" ? "space" : "journey";
   const activity =
@@ -20,15 +21,59 @@ export function EmployeeLearningView() {
   const content = activity
     ? (state.contents.find((c) => c.id === activity.contentId) ?? null)
     : null;
+  const existingCompletion = activity
+    ? activeHire.completions[activity.id]
+    : undefined;
 
-  const [stepIndex, setStepIndex] = useState(0);
+  const cpKey = activity ? checkpointKey(activeHire.id, activity.id) : "";
+  const rawCheckpoint = cpKey ? state.learningCheckpoints[cpKey] : undefined;
+  const validCheckpoint =
+    rawCheckpoint &&
+    activity &&
+    content &&
+    !existingCompletion &&
+    rawCheckpoint.hireId === activeHire.id &&
+    rawCheckpoint.activityId === activity.id &&
+    rawCheckpoint.assignedJourneyVersion ===
+      (activeHire.assignedJourneyVersion ?? 0) &&
+    rawCheckpoint.contentId === content.id &&
+    rawCheckpoint.contentVersion === content.version &&
+    rawCheckpoint.stepIndex > 0 &&
+    rawCheckpoint.stepIndex < content.steps.length
+      ? rawCheckpoint
+      : null;
+
+  const [stepIndex, setStepIndex] = useState(validCheckpoint?.stepIndex ?? 0);
   const [selectedChoiceId, setSelectedChoiceId] = useState("");
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     text: string;
   } | null>(null);
-  const [replyBox, setReplyBox] = useState<string | null>(null);
-  const [attempts, setAttempts] = useState(0);
+  const [replyBox, setReplyBox] = useState<string | null>(
+    validCheckpoint?.replyBox ?? null,
+  );
+  const [attempts, setAttempts] = useState(validCheckpoint?.attempts ?? 0);
+  const [resumedNotice, setResumedNotice] = useState(Boolean(validCheckpoint));
+
+  const scopeSignature = `${activeHire.id}|${activity?.id ?? ""}|${activeHire.assignedJourneyVersion ?? "none"}|${content?.id ?? ""}|${content?.version ?? 0}|${state.resetEpoch}`;
+
+  useEffect(() => {
+    if (validCheckpoint) {
+      setStepIndex(validCheckpoint.stepIndex);
+      setReplyBox(validCheckpoint.replyBox);
+      setAttempts(validCheckpoint.attempts);
+      setSelectedChoiceId("");
+      setFeedback(null);
+      setResumedNotice(true);
+    } else {
+      setStepIndex(0);
+      setReplyBox(null);
+      setAttempts(0);
+      setSelectedChoiceId("");
+      setFeedback(null);
+      setResumedNotice(false);
+    }
+  }, [scopeSignature]);
 
   if (!activity || !content) {
     return (
@@ -44,37 +89,67 @@ export function EmployeeLearningView() {
     );
   }
 
-  const existingCompletion = activeHire.completions[activity.id];
   const currentStep = content.steps[stepIndex];
   const totalSteps = content.steps.length;
 
   function handleSaveChoice() {
-    if (!currentStep || !activity) return;
+    if (!currentStep || !activity || !content) return;
     const chosen = currentStep.choices.find((c) => c.id === selectedChoiceId);
     if (!chosen) {
       setFeedback({ ok: false, text: "선택지를 먼저 골라 주세요." });
       return;
     }
     const nextAttempts = attempts + 1;
-    setAttempts(nextAttempts);
 
     if (!chosen.correct) {
+      setAttempts(nextAttempts);
       setFeedback({ ok: false, text: chosen.feedback });
       return;
     }
 
-    setFeedback({ ok: true, text: chosen.feedback });
-    if (currentStep.requesterReply) {
-      setReplyBox(currentStep.requesterReply);
-    }
+    const nextReply = currentStep.requesterReply ?? replyBox;
 
     if (stepIndex + 1 < totalSteps) {
-      setStepIndex((idx) => idx + 1);
+      const nextStepIdx = stepIndex + 1;
+      if (!existingCompletion && activeHire.assignedJourneyVersion !== null) {
+        const saved = saveLearningCheckpoint({
+          hireId: activeHire.id,
+          activityId: activity.id,
+          assignedJourneyVersion: activeHire.assignedJourneyVersion,
+          contentId: content.id,
+          contentVersion: content.version,
+          stepIndex: nextStepIdx,
+          attempts: nextAttempts,
+          replyBox: nextReply,
+        });
+        if (!saved.ok) {
+          setFeedback({ ok: false, text: saved.message });
+          return;
+        }
+      }
+      setAttempts(nextAttempts);
+      setReplyBox(nextReply);
+      setStepIndex(nextStepIdx);
       setSelectedChoiceId("");
+      setResumedNotice(false);
+      setFeedback({ ok: true, text: chosen.feedback });
       return;
     }
 
-    completeActivity(activeHire.id, activity.id, channel, nextAttempts);
+    const res = completeActivity(
+      activeHire.id,
+      activity.id,
+      channel,
+      nextAttempts,
+    );
+    if (!res.ok) {
+      setFeedback({ ok: false, text: res.message });
+      return;
+    }
+    setAttempts(nextAttempts);
+    setReplyBox(nextReply);
+    setResumedNotice(false);
+    setFeedback({ ok: true, text: chosen.feedback });
   }
 
   return (
@@ -110,6 +185,13 @@ export function EmployeeLearningView() {
             ? "2.5D 가상 회사"
             : "일반 여정"}
           . 아래에서 복습해도 완료 수는 중복 증가하지 않습니다.
+        </div>
+      )}
+
+      {resumedNotice && !existingCompletion && (
+        <div className="alert-banner alert-info" role="status">
+          저장된 중간 학습 상태({stepIndex + 1}/{totalSteps} 단계 · 이전 시도{" "}
+          {attempts}회)에서 이어서 진행합니다.
         </div>
       )}
 
