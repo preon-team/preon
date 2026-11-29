@@ -1,6 +1,12 @@
 # ADR-001 · PreOn Core 기술 조합의 우선 검증 순서
 
-**Draft / Proposed · 2026-11-28 · 사용자·팀 승인 대기.** 작성 책임자·검토자·승인자·승인일은 팀 지정 대기. 이 ADR은 기술 후보 선정 기록이다. 제품 원장의 PD-001~102 및 팀 승인 상태는 [기존 원장](PRODUCT_DECISIONS.md)을 따른다. Refs [#30](https://github.com/preon-team/preon/issues/30), [#32](https://github.com/preon-team/preon/issues/32), [#33](https://github.com/preon-team/preon/issues/33).
+## 현재 채택 상태 · 2026-11-29
+
+[회의 확정 근거](https://github.com/preon-team/preon/issues/36#issuecomment-7250323968). 직전 권장안에 따라 React/Vite·Fastify·PostgreSQL·Supabase Auth/Storage·ELI·SVG+DOM·모듈러 모놀리스·GitHub Actions를 로컬/CI 개발 기준으로 채택한다. 배정호가 기술 인수·후속 검증을 담당한다. 기존 검증 자산을 보존하고 변경 필요 시 Decision Request를 제출한다.
+
+이 채택은 Lightsail·관리형 컨테이너·SES·AI 공급자 등 전체 후보 구성의 일괄 채택이 아니다. 운영 책임·비용·처리국·호스팅·실 AI 품질·복구 및 파일럿은 미검증/별도 승인 대상이다. #34 실제 착수 조건 확인과 새 PR의 병합 승인은 별개다. 아래 Draft/Proposed 문구는 과거 시점의 시험·판단 이력으로 보존한다.
+
+**Accepted (로컬·CI 코어 기준 한정) · 2026-11-29.** 승인 근거는 위 사용자 회의안 확정 기록이다. 개별 승인자 서명·전자 승인을 추정하지 않는다. 기존 검증 책임은 배정호가 인수하며 이 ADR의 호스팅·운영 후보는 별도 결정 대상으로 유지한다. 제품 원장의 PD-001~102 및 팀 승인 상태는 [기존 원장](PRODUCT_DECISIONS.md)을 따른다. Refs [#30](https://github.com/preon-team/preon/issues/30), [#32](https://github.com/preon-team/preon/issues/32), [#33](https://github.com/preon-team/preon/issues/33).
 
 ## 배경과 결정 제안
 
