@@ -562,3 +562,67 @@ export function parseDemoState(raw: string): DemoState | null {
     return null;
   }
 }
+
+export interface MigrateStateResult {
+  state: DemoState;
+  migrated: boolean;
+}
+
+/**
+ * Deterministically migrates valid prior v3 payloads (e.g., head 3fbc4a4 missing
+ * `writeId` or head c48b08a missing per-content `editRevision`) while preserving
+ * 100% of existing business data (companyName, hires, documents, submissions,
+ * completions, drafts, assignments, checkpoints, preboardingConfig, auditLogs).
+ * Returns null for any corrupted or unrecognized payload.
+ */
+export function migratePersistedDemoState(
+  raw: string,
+): MigrateStateResult | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+
+  if (isValidDemoState(parsed)) {
+    return { state: parsed, migrated: false };
+  }
+
+  if (!isRecord(parsed) || parsed.version !== 3) {
+    return null;
+  }
+
+  let changed = false;
+  const candidate: Record<string, unknown> = { ...parsed };
+
+  // Backfill `writeId` for valid v3 payloads created prior to writeId introduction
+  if (candidate.writeId === undefined && isPosInt(candidate.revision)) {
+    candidate.writeId = `migrated-v3-r${candidate.revision}`;
+    changed = true;
+  }
+
+  // Backfill per-content `editRevision` for valid v3 payloads (e.g., c48b08a)
+  if (Array.isArray(candidate.contents)) {
+    let contentsChanged = false;
+    const migratedContents = candidate.contents.map((item) => {
+      if (isRecord(item) && item.editRevision === undefined) {
+        contentsChanged = true;
+        return { ...item, editRevision: 1 };
+      }
+      return item;
+    });
+    if (contentsChanged) {
+      candidate.contents = migratedContents;
+      changed = true;
+    }
+  }
+
+  if (!changed) {
+    return null;
+  }
+
+  return isValidDemoState(candidate)
+    ? { state: candidate, migrated: true }
+    : null;
+}

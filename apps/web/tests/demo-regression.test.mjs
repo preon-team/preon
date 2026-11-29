@@ -1069,7 +1069,10 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
 
   it("DEMO72-R2-02: fails closed with lock_unavailable when Web Locks is absent and catches re-entrant interleaving after final pre-write getItem", async () => {
     // 1. Without navigator.locks and without injected test lockProvider -> MUST FAIL CLOSED (no silent write!)
-    const storage = createMemoryStorage();
+    const seedState = seedMod.createInitialDemoState();
+    const storage = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: JSON.stringify(seedState),
+    });
     const { state: s0 } = engineMod.loadPersistedDemoState(storage);
     const navObj = globalThis.navigator;
     const prevLocksDesc = navObj
@@ -1165,6 +1168,246 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.notEqual(
       finalDisk.preboardingConfig.welcomeHeadline,
       "SYNTH_A_OVERWRITE_ATTEMPT",
+    );
+  });
+
+  it("DEMO72-R3-01: deterministically migrates prior v3 (c48b08a) state preserving data, enforces 0 setItem without Web Locks, serializes boot vs write, and backs up corrupted storage before explicit recovery", async () => {
+    const lockProvider = engineMod.createInMemoryLockProvider();
+
+    // 1. Build a rich c48b08a-style v3 state (with submissions, completions, draft, assignment, custom companyName)
+    //    and strip `editRevision` from every content item.
+    const buildStorage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(buildStorage);
+    const step1 = engineMod.commitDemoMutation(buildStorage, s0, (prev) =>
+      engineMod.buildSubmitSyntheticDocument(
+        prev,
+        "doc-seoyeon-security",
+        "preserved_v2.pdf",
+        false,
+        "김서연",
+      ),
+    );
+    const step2 = engineMod.commitDemoMutation(
+      buildStorage,
+      step1.state,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-seoyeon",
+          "act-2",
+          "journey",
+          1,
+        ),
+    );
+    const step3 = engineMod.commitDemoMutation(
+      buildStorage,
+      step2.state,
+      (prev) => engineMod.buildAssignJourneyToHire(prev, "hire-minsu", 1, true),
+    );
+    const step4 = engineMod.commitDemoMutation(
+      buildStorage,
+      step3.state,
+      (prev) =>
+        engineMod.buildAiDraftAppend(
+          prev,
+          {
+            ...prev.contents[0],
+            id: "cnt-preserved-draft",
+            title: "PRESERVED_DRAFT",
+            status: "draft",
+            version: 1,
+            editRevision: 1,
+          },
+          "B",
+          prev.resetEpoch,
+          "local",
+        ),
+    );
+    const legacyC48 = JSON.parse(JSON.stringify(step4.state));
+    legacyC48.companyName = "SYNTH_PRESERVE";
+    for (const c of legacyC48.contents) {
+      delete c.editRevision;
+    }
+
+    let spySetCalls = 0;
+    const legacyBacking = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: JSON.stringify(legacyC48),
+    });
+    const spyStorage = {
+      getItem: (k) => legacyBacking.getItem(k),
+      setItem: (k, v) => {
+        spySetCalls += 1;
+        legacyBacking.setItem(k, v);
+      },
+    };
+
+    // Read-only initial load MUST NOT write and MUST preserve all business data + add editRevision=1
+    const hydrated = engineMod.loadPersistedDemoState(spyStorage);
+    assert.equal(spySetCalls, 0);
+    assert.equal(hydrated.recoveredFromCorruption, false);
+    assert.equal(hydrated.migratedFromPriorV3, true);
+    assert.equal(hydrated.state.companyName, "SYNTH_PRESERVE");
+    assert.equal(
+      hydrated.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+    assert.ok(
+      hydrated.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-2"
+      ],
+    );
+    assert.equal(
+      hydrated.state.hires.find((h) => h.id === "hire-minsu")
+        .assignedJourneyVersion,
+      1,
+    );
+    assert.ok(
+      hydrated.state.contents.some((c) => c.id === "cnt-preserved-draft"),
+    );
+    assert.equal(
+      hydrated.state.contents.every((c) => c.editRevision === 1),
+      true,
+    );
+
+    // Locked bootstrap writes migrated payload atomically inside lock
+    const initMigrated = await engineMod.initializePersistedDemoStateLocked(
+      spyStorage,
+      { lockProvider },
+    );
+    assert.equal(initMigrated.ok, true);
+    assert.equal(initMigrated.kind, "migrated");
+    assert.equal(initMigrated.didWrite, true);
+    assert.equal(spySetCalls, 1);
+    assert.equal(
+      engineMod.readValidDiskState(spyStorage).companyName,
+      "SYNTH_PRESERVE",
+    );
+
+    // 2. Without navigator.locks -> 0 setItem calls across empty, prior-v3, and corrupted storage
+    const navObj = globalThis.navigator;
+    const prevLocksDesc = navObj
+      ? Object.getOwnPropertyDescriptor(navObj, "locks")
+      : undefined;
+    try {
+      if (navObj) {
+        Object.defineProperty(navObj, "locks", {
+          value: undefined,
+          configurable: true,
+        });
+      }
+      for (const [label, initialRaw] of [
+        ["empty", null],
+        ["legacy-v3", JSON.stringify(legacyC48)],
+        ["corrupted", '{"version":1,"hires":[]}'],
+      ]) {
+        let writes = 0;
+        const backing = createMemoryStorage(
+          initialRaw === null ? {} : { [engineMod.STORAGE_KEY]: initialRaw },
+        );
+        const tracked = {
+          getItem: (k) => backing.getItem(k),
+          setItem: (k, v) => {
+            writes += 1;
+            backing.setItem(k, v);
+          },
+        };
+        const rLoad = engineMod.loadPersistedDemoState(tracked);
+        const rInit =
+          await engineMod.initializePersistedDemoStateLocked(tracked);
+        const rRecover = await engineMod.recoverCorruptedStateLocked(
+          tracked,
+          rLoad.state,
+        );
+        assert.equal(
+          writes,
+          0,
+          `Expected 0 setItem writes without Web Locks for case=${label}`,
+        );
+        assert.equal(rInit.kind, "lock_unavailable");
+        assert.equal(rRecover.kind, "lock_unavailable");
+        assert.equal(backing.getItem(engineMod.STORAGE_KEY), initialRaw);
+      }
+    } finally {
+      if (navObj && prevLocksDesc) {
+        Object.defineProperty(navObj, "locks", prevLocksDesc);
+      }
+    }
+
+    // 3. Concurrent two-tab boot on empty storage & boot racing existing tab write
+    const emptyShared = createMemoryStorage();
+    const [bootA, bootB] = await Promise.all([
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+    ]);
+    assert.equal(bootA.ok, true);
+    assert.equal(bootB.ok, true);
+    assert.equal(bootA.didWrite !== bootB.didWrite, true);
+    assert.equal(bootA.state.writeId, bootB.state.writeId);
+
+    const existingState = engineMod.readValidDiskState(emptyShared);
+    const [existingWrite, lateBoot] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        emptyShared,
+        existingState,
+        (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "EXISTING_TAB_WIN" },
+          message: "saved",
+        }),
+        { lockProvider },
+      ),
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+    ]);
+    assert.equal(existingWrite.ok, true);
+    assert.equal(lateBoot.didWrite, false);
+    assert.equal(
+      engineMod.readValidDiskState(emptyShared).companyName,
+      "EXISTING_TAB_WIN",
+    );
+
+    // 4. Corrupted storage: never auto-overwritten on boot, blocked on normal write,
+    //    and safely backed up to STORAGE_CORRUPT_BACKUP_KEY upon explicit recovery
+    const rawCorrupt = '{"version":1,"hires":[],"broken":true}';
+    const corruptStore = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: rawCorrupt,
+    });
+    const bootCorrupt = await engineMod.initializePersistedDemoStateLocked(
+      corruptStore,
+      { lockProvider },
+    );
+    assert.equal(bootCorrupt.kind, "corrupted_pending_recovery");
+    assert.equal(bootCorrupt.didWrite, false);
+    assert.equal(corruptStore.getItem(engineMod.STORAGE_KEY), rawCorrupt);
+
+    const blockedNormalWrite = await engineMod.commitDemoMutationLocked(
+      corruptStore,
+      bootCorrupt.state,
+      (prev) => engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+      { lockProvider },
+    );
+    assert.equal(blockedNormalWrite.ok, false);
+    assert.equal(corruptStore.getItem(engineMod.STORAGE_KEY), rawCorrupt);
+
+    const recovered = await engineMod.recoverCorruptedStateLocked(
+      corruptStore,
+      bootCorrupt.state,
+      { lockProvider },
+    );
+    assert.equal(recovered.ok, true);
+    const backupEntry = JSON.parse(
+      corruptStore.getItem(engineMod.STORAGE_CORRUPT_BACKUP_KEY),
+    );
+    assert.equal(backupEntry.raw, rawCorrupt);
+    assert.equal(
+      validateMod.isValidDemoState(engineMod.readValidDiskState(corruptStore)),
+      true,
     );
   });
 });

@@ -41,15 +41,17 @@ import {
   buildUpdateDraftSummary,
   buildUpdatePreboardingConfig,
   commitDemoMutationLocked,
+  initializePersistedDemoStateLocked,
   loadPersistedDemoState,
   nowFull,
   readValidDiskState,
+  recoverCorruptedStateLocked,
   shouldSyncIncomingState,
   STORAGE_KEY,
 } from "./engine";
 import { generateMockAiDraft } from "./mockAi";
 import { createInitialDemoState } from "./seed";
-import { parseDemoState } from "./validate";
+import { migratePersistedDemoState } from "./validate";
 
 export interface ActionFeedback {
   ok: boolean;
@@ -67,7 +69,9 @@ export interface DemoContextValue {
   state: DemoState;
   activeHire: SyntheticHire;
   lastNotice: ActionFeedback | null;
+  corruptedPendingRecovery: boolean;
   clearNotice: () => void;
+  recoverCorruptedStorage: () => Promise<ActionFeedback>;
   resetDemo: () => Promise<ActionFeedback>;
   setActiveHire: (hireId: string) => Promise<ActionFeedback>;
   setReviewerAccessMode: (
@@ -195,12 +199,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const resetEpochRef = useRef<number>(state.resetEpoch);
   resetEpochRef.current = state.resetEpoch;
 
+  const [corruptedPendingRecovery, setCorruptedPendingRecovery] =
+    useState<boolean>(initialLoad.current.pendingAction === "corrupted_hold");
+
   const [lastNotice, setLastNotice] = useState<ActionFeedback | null>(
-    initialLoad.current.recoveredFromCorruption
+    initialLoad.current.pendingAction === "corrupted_hold"
       ? {
           ok: false,
           message:
-            "저장된 데이터가 이전 형식이거나 손상되어 최신 기본 상태로 안전하게 복구했습니다.",
+            "저장된 데이터가 손상되어 원본을 덮어쓰지 않고 읽기 전용 기본 화면으로 열었습니다. ‘원본 백업 후 기본 상태로 복구’를 눌러 안전하게 복구할 수 있습니다.",
         }
       : null,
   );
@@ -222,11 +229,54 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setLastNotice(null);
   }, []);
 
+  // Origin-locked bootstrap persistence: runs strictly inside Web Locks so initial
+  // seeding/v3-migration never races another tab and never writes when Web Locks is absent.
+  useEffect(() => {
+    let active = true;
+    void initializePersistedDemoStateLocked(window.localStorage).then((res) => {
+      if (!active) return;
+      if (res.kind === "corrupted_pending_recovery") {
+        setCorruptedPendingRecovery(true);
+        if (res.message) {
+          setLastNotice({ ok: false, message: res.message });
+        }
+        return;
+      }
+      if (res.kind === "lock_unavailable") {
+        setCorruptedPendingRecovery(res.corruptedRaw !== null);
+        if (res.corruptedRaw !== null || res.message) {
+          setLastNotice({
+            ok: false,
+            kind: "lock_unavailable",
+            message: res.message,
+          });
+        }
+        return;
+      }
+      setCorruptedPendingRecovery(false);
+      if (shouldSyncIncomingState(stateRef.current, res.state)) {
+        stateRef.current = res.state;
+        resetEpochRef.current = res.state.resetEpoch;
+        setState(res.state);
+      }
+      if (res.kind === "migrated" && res.message) {
+        setLastNotice({ ok: true, message: res.message });
+      } else if (!res.ok && res.message) {
+        setLastNotice({ ok: false, message: res.message });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     function handleStorage(event: StorageEvent) {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
-      const incoming = parseDemoState(event.newValue);
-      if (!incoming) return;
+      const migrated = migratePersistedDemoState(event.newValue);
+      if (!migrated) return;
+      const incoming = migrated.state;
+      setCorruptedPendingRecovery(false);
       if (shouldSyncIncomingState(stateRef.current, incoming, event.newValue)) {
         stateRef.current = incoming;
         resetEpochRef.current = incoming.resetEpoch;
@@ -285,9 +335,25 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     state.hires[0] ??
     createInitialDemoState().hires[0]!;
 
+  async function recoverCorruptedStorage(): Promise<ActionFeedback> {
+    const result = await recoverCorruptedStateLocked(
+      window.localStorage,
+      stateRef.current,
+    );
+    if (result.state !== stateRef.current) {
+      stateRef.current = result.state;
+      resetEpochRef.current = result.state.resetEpoch;
+      setState(result.state);
+    }
+    if (result.ok) {
+      setCorruptedPendingRecovery(false);
+    }
+    return notify(result.ok, result.message, result.kind);
+  }
+
   async function resetDemo(): Promise<ActionFeedback> {
     resetEpochRef.current += 1;
-    return runCommit(
+    const res = await runCommit(
       (prev) => {
         const disk = readValidDiskState(window.localStorage);
         const next = buildResetState(prev, disk);
@@ -300,6 +366,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       },
       { forceReset: true },
     );
+    if (res.ok) {
+      setCorruptedPendingRecovery(false);
+    }
+    return res;
   }
 
   async function setActiveHire(hireId: string): Promise<ActionFeedback> {
@@ -931,7 +1001,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         state,
         activeHire,
         lastNotice,
+        corruptedPendingRecovery,
         clearNotice,
+        recoverCorruptedStorage,
         resetDemo,
         setActiveHire,
         setReviewerAccessMode,

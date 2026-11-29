@@ -33,6 +33,8 @@ export function PortalView() {
     state,
     activeHire,
     lastNotice,
+    corruptedPendingRecovery,
+    recoverCorruptedStorage,
     clearNotice,
     resetDemo,
     setActiveHire,
@@ -64,6 +66,22 @@ export function PortalView() {
             로컬 체험 환경 · 예시 데이터 · 브라우저 저장
           </span>
         </header>
+
+        {corruptedPendingRecovery && (
+          <div className="toast-banner alert-warn" role="alert">
+            <span>
+              손상된 저장 데이터가 원본 그대로 보관되어 있습니다. 원본을
+              백업하고 기본 상태로 복구할까요?
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void recoverCorruptedStorage()}
+            >
+              원본 백업 후 기본 상태로 복구
+            </button>
+          </div>
+        )}
 
         {lastNotice && (
           <div

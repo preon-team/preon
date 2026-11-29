@@ -49,7 +49,13 @@ const ADMIN_NAV = [
 ];
 
 export function AdminLayout() {
-  const { state, lastNotice, clearNotice } = useDemo();
+  const {
+    state,
+    lastNotice,
+    corruptedPendingRecovery,
+    recoverCorruptedStorage,
+    clearNotice,
+  } = useDemo();
   const location = useLocation();
   const prevPathRef = useRef(location.pathname);
 
@@ -143,6 +149,21 @@ export function AdminLayout() {
         </header>
 
         <main className="biz-main">
+          {corruptedPendingRecovery && (
+            <div className="toast-banner alert-warn" role="alert">
+              <span>
+                손상된 저장 데이터가 원본 그대로 보관되어 있습니다. 원본을
+                백업하고 기본 상태로 복구할까요?
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => void recoverCorruptedStorage()}
+              >
+                원본 백업 후 기본 상태로 복구
+              </button>
+            </div>
+          )}
           {lastNotice && (
             <div
               className={`toast-banner ${lastNotice.ok ? "alert-success" : "alert-warn"}`}

@@ -14,10 +14,11 @@ import type {
 } from "./contracts";
 import { checkpointKey, isHireAssigned } from "./helpers";
 import { createInitialDemoState } from "./seed";
-import { parseDemoState } from "./validate";
+import { migratePersistedDemoState, parseDemoState } from "./validate";
 
 export const STORAGE_KEY = "preon.demo.mvp.v1";
 export const STORAGE_LOCK_NAME = "preon.demo.mvp.v1.write";
+export const STORAGE_CORRUPT_BACKUP_KEY = "preon.demo.mvp.v1.corrupt_backup";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -28,9 +29,30 @@ export interface ExclusiveLockProvider {
   runExclusive<T>(lockName: string, fn: () => Promise<T> | T): Promise<T>;
 }
 
+export type PendingBootstrapAction =
+  "none" | "seed" | "migrate" | "corrupted_hold";
+
 export interface LoadStateResult {
   state: DemoState;
   recoveredFromCorruption: boolean;
+  migratedFromPriorV3: boolean;
+  pendingAction: PendingBootstrapAction;
+  corruptedRaw: string | null;
+}
+
+export interface InitializeStorageResult {
+  ok: boolean;
+  kind:
+    | "valid"
+    | "seeded"
+    | "migrated"
+    | "corrupted_pending_recovery"
+    | "lock_unavailable"
+    | "storage_error";
+  state: DemoState;
+  didWrite: boolean;
+  corruptedRaw: string | null;
+  message: string;
 }
 
 export interface CommitResult {
@@ -175,6 +197,15 @@ export function appendAudit(
   ].slice(0, 40);
 }
 
+/**
+ * Pure read-only initial hydration. NEVER calls `storage.setItem`.
+ * - Valid current payload -> returns as-is (`pendingAction: "none"`).
+ * - Valid prior v3 payload (e.g. missing `editRevision`/`writeId`) -> returns
+ *   deterministically migrated state preserving all business data (`pendingAction: "migrate"`).
+ * - Empty storage -> returns initial seed in memory (`pendingAction: "seed"`).
+ * - Corrupted payload -> returns safe seed in memory WITHOUT overwriting disk
+ *   (`recoveredFromCorruption: true`, `pendingAction: "corrupted_hold"`).
+ */
 export function loadPersistedDemoState(storage: StorageLike): LoadStateResult {
   let raw: string | null;
   try {
@@ -183,31 +214,271 @@ export function loadPersistedDemoState(storage: StorageLike): LoadStateResult {
     return {
       state: createInitialDemoState(),
       recoveredFromCorruption: false,
+      migratedFromPriorV3: false,
+      pendingAction: "none",
+      corruptedRaw: null,
     };
   }
 
   if (raw === null) {
+    return {
+      state: createInitialDemoState(),
+      recoveredFromCorruption: false,
+      migratedFromPriorV3: false,
+      pendingAction: "seed",
+      corruptedRaw: null,
+    };
+  }
+
+  const migrated = migratePersistedDemoState(raw);
+  if (migrated) {
+    return {
+      state: migrated.state,
+      recoveredFromCorruption: false,
+      migratedFromPriorV3: migrated.migrated,
+      pendingAction: migrated.migrated ? "migrate" : "none",
+      corruptedRaw: null,
+    };
+  }
+
+  return {
+    state: createInitialDemoState(),
+    recoveredFromCorruption: true,
+    migratedFromPriorV3: false,
+    pendingAction: "corrupted_hold",
+    corruptedRaw: raw,
+  };
+}
+
+/**
+ * Origin-locked initialization for empty or prior-v3 storage.
+ * - Fails closed with `didWrite: false` and 0 `setItem` calls when Web Locks is absent.
+ * - Re-reads storage INSIDE the exclusive lock so concurrent tab boots or writes
+ *   never clobber each other.
+ * - Never silently overwrites corrupted data; returns `corrupted_pending_recovery`
+ *   so the user can trigger explicit backup + recovery.
+ */
+export async function initializePersistedDemoStateLocked(
+  storage: StorageLike,
+  options?: {
+    lockProvider?: ExclusiveLockProvider | undefined;
+    lockName?: string | undefined;
+  },
+): Promise<InitializeStorageResult> {
+  const preCheck = loadPersistedDemoState(storage);
+  if (preCheck.pendingAction === "none") {
+    return {
+      ok: true,
+      kind: "valid",
+      state: preCheck.state,
+      didWrite: false,
+      corruptedRaw: null,
+      message: "",
+    };
+  }
+
+  const provider = options?.lockProvider ?? createBrowserLockProvider();
+  if (!provider) {
+    return {
+      ok: false,
+      kind: "lock_unavailable",
+      state: preCheck.state,
+      didWrite: false,
+      corruptedRaw: preCheck.corruptedRaw,
+      message: LOCK_UNAVAILABLE_MESSAGE,
+    };
+  }
+
+  const lockName = options?.lockName ?? STORAGE_LOCK_NAME;
+  return provider.runExclusive(lockName, () => {
+    let raw: string | null;
+    try {
+      raw = storage.getItem(STORAGE_KEY);
+    } catch {
+      return {
+        ok: false,
+        kind: "storage_error" as const,
+        state: createInitialDemoState(),
+        didWrite: false,
+        corruptedRaw: null,
+        message:
+          "저장소 접근에 실패해 읽기 전용 기본 상태로 표시합니다. 브라우저 저장소 설정을 확인해 주세요.",
+      };
+    }
+
+    if (raw === null) {
+      const fresh = createInitialDemoState();
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      } catch {
+        return {
+          ok: false,
+          kind: "storage_error" as const,
+          state: fresh,
+          didWrite: false,
+          corruptedRaw: null,
+          message:
+            "초기 데이터 저장에 실패해 읽기 전용 기본 상태로 표시합니다.",
+        };
+      }
+      return {
+        ok: true,
+        kind: "seeded" as const,
+        state: fresh,
+        didWrite: true,
+        corruptedRaw: null,
+        message: "",
+      };
+    }
+
+    const migrated = migratePersistedDemoState(raw);
+    if (migrated) {
+      if (!migrated.migrated) {
+        return {
+          ok: true,
+          kind: "valid" as const,
+          state: migrated.state,
+          didWrite: false,
+          corruptedRaw: null,
+          message: "",
+        };
+      }
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
+      } catch {
+        return {
+          ok: false,
+          kind: "storage_error" as const,
+          state: migrated.state,
+          didWrite: false,
+          corruptedRaw: null,
+          message:
+            "이전 버전 데이터의 마이그레이션 저장에 실패했습니다. 기존 원본은 그대로 보존되었습니다.",
+        };
+      }
+      return {
+        ok: true,
+        kind: "migrated" as const,
+        state: migrated.state,
+        didWrite: true,
+        corruptedRaw: null,
+        message:
+          "이전 v3 시연 데이터를 기존 진행·제출 기록 그대로 최신 형식으로 안전하게 마이그레이션했습니다.",
+      };
+    }
+
+    // Corrupted payload: hold original raw string untouched until explicit user backup+recovery
+    return {
+      ok: true,
+      kind: "corrupted_pending_recovery" as const,
+      state: createInitialDemoState(),
+      didWrite: false,
+      corruptedRaw: raw,
+      message:
+        "저장된 데이터가 손상되어 원본을 덮어쓰지 않고 읽기 전용 기본 화면으로 열었습니다. ‘원본 백업 후 기본 상태로 복구’를 눌러 안전하게 복구할 수 있습니다.",
+    };
+  });
+}
+
+/**
+ * Explicit user-approved recovery for corrupted storage, executed strictly inside
+ * the origin Web Lock. Preserves the raw corrupted string in
+ * `STORAGE_CORRUPT_BACKUP_KEY` before writing a fresh valid seed.
+ */
+export async function recoverCorruptedStateLocked(
+  storage: StorageLike,
+  currentState: DemoState,
+  options?: {
+    lockProvider?: ExclusiveLockProvider | undefined;
+    lockName?: string | undefined;
+  },
+): Promise<CommitResult> {
+  const provider = options?.lockProvider ?? createBrowserLockProvider();
+  if (!provider) {
+    return {
+      ok: false,
+      kind: "lock_unavailable",
+      state: currentState,
+      message: LOCK_UNAVAILABLE_MESSAGE,
+    };
+  }
+
+  const lockName = options?.lockName ?? STORAGE_LOCK_NAME;
+  return provider.runExclusive(lockName, () => {
+    let raw: string | null;
+    try {
+      raw = storage.getItem(STORAGE_KEY);
+    } catch {
+      return {
+        ok: false,
+        kind: "storage_error" as const,
+        state: currentState,
+        message: "저장소 접근에 실패해 복구를 진행하지 못했습니다.",
+      };
+    }
+
+    if (raw !== null) {
+      const migrated = migratePersistedDemoState(raw);
+      if (migrated) {
+        if (migrated.migrated) {
+          try {
+            storage.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
+          } catch {
+            return {
+              ok: false,
+              kind: "storage_error" as const,
+              state: migrated.state,
+              message: "마이그레이션 저장에 실패했습니다.",
+            };
+          }
+        }
+        return {
+          ok: true,
+          kind: "committed" as const,
+          state: migrated.state,
+          message: "유효한 최신 저장 데이터를 확인해 복원했습니다.",
+        };
+      }
+
+      try {
+        storage.setItem(
+          STORAGE_CORRUPT_BACKUP_KEY,
+          JSON.stringify({
+            backedUpAt: nowFull(),
+            raw,
+          }),
+        );
+      } catch {
+        return {
+          ok: false,
+          kind: "storage_error" as const,
+          state: currentState,
+          message:
+            "원본 백업 저장에 실패해 기존 손상 데이터를 덮어쓰지 않았습니다.",
+        };
+      }
+    }
+
     const fresh = createInitialDemoState();
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     } catch {
-      // Allow read-only preview startup without crashing.
+      return {
+        ok: false,
+        kind: "storage_error" as const,
+        state: currentState,
+        message: "기본 상태 저장에 실패했습니다. 저장 공간을 확인해 주세요.",
+      };
     }
-    return { state: fresh, recoveredFromCorruption: false };
-  }
 
-  const parsed = parseDemoState(raw);
-  if (parsed) {
-    return { state: parsed, recoveredFromCorruption: false };
-  }
-
-  const fresh = createInitialDemoState();
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-  } catch {
-    // Best-effort overwrite of corrupted or outdated schema entry.
-  }
-  return { state: fresh, recoveredFromCorruption: true };
+    return {
+      ok: true,
+      kind: "committed" as const,
+      state: fresh,
+      message:
+        "손상된 원본을 별도 백업 키에 보관하고 기본 시연 상태로 안전하게 복구했습니다.",
+    };
+  });
 }
 
 export function readValidDiskState(storage: StorageLike): DemoState | null {
@@ -243,11 +514,12 @@ export function commitDemoMutation(
   options?: { forceReset?: boolean | undefined },
 ): CommitResult {
   const entryCommitSeq = completedSyncCommitSeq;
+  let rawDisk: string | null;
   let diskState: DemoState | null = null;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
-    if (raw !== null) {
-      diskState = parseDemoState(raw);
+    rawDisk = storage.getItem(STORAGE_KEY);
+    if (rawDisk !== null) {
+      diskState = parseDemoState(rawDisk);
     }
   } catch {
     return {
@@ -256,6 +528,27 @@ export function commitDemoMutation(
       state: currentState,
       message:
         "저장소 접근에 실패해 변경을 적용하지 않았습니다. 브라우저 저장소 설정을 확인한 뒤 다시 시도해 주세요.",
+    };
+  }
+
+  // Guard against silently overwriting unmigrated prior-v3 or unrecovered corrupted disk data
+  if (!options?.forceReset && rawDisk !== null && diskState === null) {
+    const migrated = migratePersistedDemoState(rawDisk);
+    if (migrated) {
+      return {
+        ok: false,
+        kind: "conflict",
+        state: migrated.state,
+        message:
+          "이전 v3 저장 데이터를 감지해 기존 기록을 유지한 상태로 동기화했습니다. 확인 후 다시 실행해 주세요.",
+      };
+    }
+    return {
+      ok: false,
+      kind: "rejected",
+      state: currentState,
+      message:
+        "손상된 원본 데이터가 보관 대기 중이어서 변경을 저장하지 않았습니다. 상단의 ‘원본 백업 후 기본 상태로 복구’를 먼저 실행해 주세요.",
     };
   }
 
@@ -290,6 +583,24 @@ export function commitDemoMutation(
       message: draft.message,
       idempotent: true,
     };
+  }
+
+  // If forceReset is overwriting an unparseable disk entry, back it up first
+  if (options?.forceReset && rawDisk !== null && diskState === null) {
+    try {
+      storage.setItem(
+        STORAGE_CORRUPT_BACKUP_KEY,
+        JSON.stringify({ backedUpAt: nowFull(), raw: rawDisk }),
+      );
+    } catch {
+      return {
+        ok: false,
+        kind: "storage_error",
+        state: currentState,
+        message:
+          "기존 원본 백업에 실패해 초기화를 중단했습니다. 저장 공간을 확인해 주세요.",
+      };
+    }
   }
 
   // Pre-write re-read guard: detects concurrent writer interleaving between initial read and setItem
