@@ -83,8 +83,10 @@ npm run dev:web
 
 ## 5. 루트 제품 Linux CI (`.github/workflows/product-ci.yml`)
 
-- **실행 환경**: GitHub Actions `ubuntu-24.04`, Node.js `24.22.3`, `permissions: contents: read`, `persist-credentials: false`, Actions SHA 고정.
+- **실행 환경 및 트리거**: GitHub Actions `ubuntu-24.04`, `permissions: contents: read`, `persist-credentials: false`, Actions SHA 고정. `pull_request` 및 `push(main)`에 경로 필터를 두지 않고 항상 실행하여 `.env` 계열 단독 PR 우회와 향후 `required_status_checks` 지정 시 path-filter로 인한 `skipped`/`pending` 문제를 방지합니다.
+- **고정 도구체인 검증**: `root-workspace-linux`와 `dependency-audit` 두 잡 모두 `.nvmrc`(`24.22.3`)와 루트 `package.json` `packageManager`(`npm@11.6.1`)를 읽어 `npm@11.6.1`을 명시 설치하고, `node -v`와 `npm -v`가 일치하지 않으면 즉시 실패 처리합니다.
 - **검증 잡**:
-  - `root-workspace-linux`: 추적된 비밀 `.env` 파일 차단 가드(`git ls-files`) → `npm ci --engine-strict` → `npm run typecheck` → `npm run lint` → `npm run format:check` → `npm test` → `npm run build`
-  - `dependency-audit`: `npm audit --audit-level=moderate`
+  - `env-filename-guard`: `git ls-files` 기준 추적된 `.env` 계열 파일명 차단 가드(`.env.example`만 예외 허용). 이 가드는 **파일명 검사**이며 `.env.example`이나 다른 소스·문서 내부의 비밀값 문자열을 스캔하지 않습니다.
+  - `root-workspace-linux`: 도구체인 고정 검증(`v24.22.3` / `11.6.1`) → `npm ci --engine-strict` → `npm run typecheck` → `npm run lint` → `npm run format:check` → `npm test` → `npm run build`
+  - `dependency-audit`: 도구체인 고정 검증(`v24.22.3` / `11.6.1`) → `npm audit --audit-level=moderate`
 - **격리 및 순차 확장**: 기존 실험용 [`.github/workflows/core-stack-validation.yml`](../../.github/workflows/core-stack-validation.yml)과 분리해 운영하며, `W0` 2단계(`db/migrations/**`) 병합 후 `W0-3B`에서 합성 시드 및 DB/RLS/로컬 Supabase CI 잡을 순차 연결합니다.

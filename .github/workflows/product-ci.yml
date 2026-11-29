@@ -2,35 +2,9 @@ name: Product workspace CI
 
 on:
   pull_request:
-    paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.base.json'
-      - 'eslint.config.mjs'
-      - '.prettierrc.json'
-      - '.prettierignore'
-      - '.nvmrc'
-      - '.gitattributes'
-      - '.env.example'
-      - 'packages/**'
-      - 'apps/**'
-      - '.github/workflows/product-ci.yml'
   push:
     branches:
       - main
-    paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.base.json'
-      - 'eslint.config.mjs'
-      - '.prettierrc.json'
-      - '.prettierignore'
-      - '.nvmrc'
-      - '.gitattributes'
-      - '.env.example'
-      - 'packages/**'
-      - 'apps/**'
-      - '.github/workflows/product-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -41,6 +15,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  env-filename-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Guard against tracked secret env filenames
+        run: |
+          tracked_env="$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '(^|/)\.env\.example$' || true)"
+          if [ -n "$tracked_env" ]; then
+            echo "Tracked secret env files detected (only .env.example is allowed):"
+            echo "$tracked_env"
+            exit 1
+          fi
+          echo "Tracked secret env filename check passed (0 disallowed .env files)."
+
   root-workspace-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -51,21 +45,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
           persist-credentials: false
-      - name: Guard against tracked secret env files
-        run: |
-          tracked_env="$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '(^|/)\.env\.example$' || true)"
-          if [ -n "$tracked_env" ]; then
-            echo "Tracked secret env files detected:"
-            echo "$tracked_env"
-            exit 1
-          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '24.22.3'
-      - name: Verify Node.js and npm versions
+      - name: Pin and verify Node.js and npm toolchain
         run: |
-          node -v
-          npm -v
+          expected_node="v$(tr -d '[:space:]' < .nvmrc)"
+          expected_npm="$(node --input-type=module -e "import fs from 'node:fs'; const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); const m = String(pkg.packageManager ?? '').match(/^npm@(.+)$/); if (!m) process.exit(1); console.log(m[1]);")"
+          npm install --global --no-audit --no-fund "npm@${expected_npm}"
+          hash -r
+          actual_node="$(node -v)"
+          actual_npm="$(npm -v)"
+          echo "Node: ${actual_node} (expected ${expected_node})"
+          echo "npm:  ${actual_npm} (expected ${expected_npm})"
+          if [ "${actual_node}" != "${expected_node}" ]; then
+            echo "Node.js version mismatch: got ${actual_node}, expected ${expected_node}"
+            exit 1
+          fi
+          if [ "${actual_npm}" != "${expected_npm}" ]; then
+            echo "npm version mismatch: got ${actual_npm}, expected ${expected_npm}"
+            exit 1
+          fi
       - name: Install locked workspace dependencies
         run: npm ci --engine-strict
       - name: Typecheck workspaces
@@ -92,5 +92,23 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '24.22.3'
+      - name: Pin and verify Node.js and npm toolchain
+        run: |
+          expected_node="v$(tr -d '[:space:]' < .nvmrc)"
+          expected_npm="$(node --input-type=module -e "import fs from 'node:fs'; const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); const m = String(pkg.packageManager ?? '').match(/^npm@(.+)$/); if (!m) process.exit(1); console.log(m[1]);")"
+          npm install --global --no-audit --no-fund "npm@${expected_npm}"
+          hash -r
+          actual_node="$(node -v)"
+          actual_npm="$(npm -v)"
+          echo "Node: ${actual_node} (expected ${expected_node})"
+          echo "npm:  ${actual_npm} (expected ${expected_npm})"
+          if [ "${actual_node}" != "${expected_node}" ]; then
+            echo "Node.js version mismatch: got ${actual_node}, expected ${expected_node}"
+            exit 1
+          fi
+          if [ "${actual_npm}" != "${expected_npm}" ]; then
+            echo "npm version mismatch: got ${actual_npm}, expected ${expected_npm}"
+            exit 1
+          fi
       - name: Audit locked dependencies (moderate+)
         run: npm audit --audit-level=moderate
