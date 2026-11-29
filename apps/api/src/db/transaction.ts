@@ -10,13 +10,16 @@ export async function withTenantSession<T>(
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   if (sessionDigest.length !== 32) throw new Error("session_required");
-  const session = await authPool.query<{tenant_id: string | null; scope: string}>(
-    "select tenant_id, scope from preon_private.resolve_session($1)",
-    [sessionDigest],
-  );
+  const session = await authPool.query<{
+    tenant_id: string | null;
+    scope: string;
+  }>("select tenant_id, scope from preon_private.resolve_session($1)", [
+    sessionDigest,
+  ]);
   const actor = session.rows[0];
   if (!actor) throw new Error("session_required");
-  if (actor.scope === "platform" || actor.tenant_id !== requestedTenant) throw new Error("access_denied");
+  if (actor.scope === "platform" || actor.tenant_id !== requestedTenant)
+    throw new Error("access_denied");
   const client = await portalPool.connect();
   let discard = false;
   try {
@@ -26,12 +29,17 @@ export async function withTenantSession<T>(
       [actor.tenant_id, sessionDigest.toString("hex")],
     );
     // Recheck on the business connection; each protected statement also evaluates live RLS.
-    if (!(await client.query("select 1 from preon_private.actor()")).rowCount) throw new Error("session_required");
+    if (!(await client.query("select 1 from preon_private.actor()")).rowCount)
+      throw new Error("session_required");
     const result = await operation(client);
     await client.query("commit");
     return result;
   } catch (error) {
-    try { await client.query("rollback"); } catch { discard = true; }
+    try {
+      await client.query("rollback");
+    } catch {
+      discard = true;
+    }
     throw error;
   } finally {
     client.release(discard);

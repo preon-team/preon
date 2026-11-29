@@ -319,6 +319,10 @@ grant select on retraining_task to preon_portal;
 create policy portal_select on retraining_task for select to preon_portal
   using (exists (select from assignment a where (a.tenant_id,a.id)=(retraining_task.tenant_id,retraining_task.assignment_id)));
 
+grant select on retraining_completion to preon_portal;
+create policy portal_select on retraining_completion for select to preon_portal
+  using (exists (select from retraining_task r where (r.tenant_id,r.id)=(retraining_completion.tenant_id,retraining_completion.retraining_task_id)));
+
 grant select on completion to preon_portal;
 create policy portal_select on completion for select to preon_portal
   using (exists (select from assignment a where (a.tenant_id,a.id)=(completion.tenant_id,completion.assignment_id)));

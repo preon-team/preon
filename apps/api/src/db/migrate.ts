@@ -19,33 +19,51 @@ export async function migrate(pool: Pool) {
   try {
     await client.query("begin");
     await client.query("select pg_advisory_xact_lock(17321, 34)");
-    const { rows } = await client.query("select to_regclass('preon_private.migration') as ledger");
+    const { rows } = await client.query(
+      "select to_regclass('preon_private.migration') as ledger",
+    );
     const history = rows[0].ledger
-      ? (await client.query<{name: string; checksum: string}>(
-          "select name, checksum from preon_private.migration order by name",
-        )).rows
+      ? (
+          await client.query<{ name: string; checksum: string }>(
+            "select name, checksum from preon_private.migration order by name",
+          )
+        ).rows
       : [];
     if (history.some((entry, i) => files[i] !== entry.name)) {
       throw new Error("Unexpected migration history");
     }
     const applied: string[] = [];
     for (const [i, name] of files.entries()) {
-      const sql = (await readFile(new URL(name, directory), "utf8")).replaceAll("\r\n", "\n");
+      const sql = (await readFile(new URL(name, directory), "utf8")).replaceAll(
+        "\r\n",
+        "\n",
+      );
       const checksum = createHash("sha256").update(sql).digest("hex");
       if (history[i]) {
-        if (history[i]?.checksum !== checksum) throw new Error("Applied migration checksum mismatch: " + name);
+        if (history[i]?.checksum !== checksum)
+          throw new Error("Applied migration checksum mismatch: " + name);
         continue;
       }
       await client.query(sql);
       await client.query("set local role preon_migrator");
-      if (i === 0) await client.query("create table preon_private.migration (name text primary key, checksum text not null)");
-      await client.query("insert into preon_private.migration values ($1,$2)", [name, checksum]);
+      if (i === 0)
+        await client.query(
+          "create table preon_private.migration (name text primary key, checksum text not null)",
+        );
+      await client.query("insert into preon_private.migration values ($1,$2)", [
+        name,
+        checksum,
+      ]);
       applied.push(name);
     }
     await client.query("commit");
     return applied;
   } catch (error) {
-    try { await client.query("rollback"); } catch { discard = true; }
+    try {
+      await client.query("rollback");
+    } catch {
+      discard = true;
+    }
     throw error;
   } finally {
     client.release(discard);
