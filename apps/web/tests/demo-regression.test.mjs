@@ -1,0 +1,1413 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const demoSrcDir = path.resolve(__dirname, "../src/demo");
+
+let tempDir = "";
+let engineMod;
+let seedMod;
+let validateMod;
+let helpersMod;
+let spaceMapMod;
+
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    dump() {
+      return Object.fromEntries(map.entries());
+    },
+  };
+}
+
+before(async () => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "preon-web-demo-test-"));
+  fs.writeFileSync(
+    path.join(tempDir, "package.json"),
+    JSON.stringify({ type: "module" }),
+  );
+
+  const files = [
+    "contracts.ts",
+    "helpers.ts",
+    "seed.ts",
+    "validate.ts",
+    "engine.ts",
+    "mockAi.ts",
+    "spaceMap.ts",
+  ];
+  for (const file of files) {
+    const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
+    const stripped = stripTypeScriptTypes(src, { mode: "strip" });
+    const rewritten = stripped.replace(
+      /(from\s+["'])(\.\/[^"']+)(["'])/g,
+      (_m, p1, spec, p3) =>
+        spec.endsWith(".js") ? `${p1}${spec}${p3}` : `${p1}${spec}.js${p3}`,
+    );
+    fs.writeFileSync(
+      path.join(tempDir, file.replace(/\.ts$/, ".js")),
+      rewritten,
+    );
+  }
+
+  engineMod = await import(pathToFileURL(path.join(tempDir, "engine.js")).href);
+  seedMod = await import(pathToFileURL(path.join(tempDir, "seed.js")).href);
+  validateMod = await import(
+    pathToFileURL(path.join(tempDir, "validate.js")).href
+  );
+  helpersMod = await import(
+    pathToFileURL(path.join(tempDir, "helpers.js")).href
+  );
+  spaceMapMod = await import(
+    pathToFileURL(path.join(tempDir, "spaceMap.js")).href
+  );
+});
+
+after(() => {
+  if (tempDir && fs.existsSync(tempDir)) {
+    for (const entry of fs.readdirSync(tempDir)) {
+      fs.unlinkSync(path.join(tempDir, entry));
+    }
+    fs.rmdirSync(tempDir);
+  }
+});
+
+describe("PR #72 DEMO72-01~07 regression tests", () => {
+  it("DEMO72-01: blocks replacing an existing assigned hire snapshot while allowing initial assignment for unassigned hires", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Publish v2 with extra required OJT-16
+    const addRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAddActivityToDraftJourney(
+        prev,
+        "cnt-ojt-16",
+        "week1",
+        "team-library",
+        true,
+      ),
+    );
+    assert.equal(addRes.ok, true);
+
+    const v2Published = {
+      ...addRes.state,
+      publishedJourneys: [
+        {
+          version: 2,
+          title: "신규 입사자 표준 온보딩 v2",
+          published: true,
+          publishedAt: "2026-11-29 12:00",
+          activities: addRes.state.draftJourney.activities.map((a) => ({
+            ...a,
+          })),
+        },
+        ...addRes.state.publishedJourneys,
+      ],
+    };
+    storage.setItem(engineMod.STORAGE_KEY, JSON.stringify(v2Published));
+
+    // Attempt to overwrite existing assigned hire (김서연 v1, 3 required) -> MUST BE BLOCKED
+    const blocked = engineMod.commitDemoMutation(storage, v2Published, (prev) =>
+      engineMod.buildAssignJourneyToHire(prev, "hire-seoyeon", 2, true),
+    );
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.kind, "rejected");
+    const seoyeonAfter = blocked.state.hires.find(
+      (h) => h.id === "hire-seoyeon",
+    );
+    assert.equal(seoyeonAfter.assignedJourneyVersion, 1);
+    assert.equal(helpersMod.summarizeProgress(seoyeonAfter).requiredCount, 3);
+
+    // Initial assignment for unassigned hire (최민수) -> MUST SUCCEED with v2 (4 required)
+    const assigned = engineMod.commitDemoMutation(
+      storage,
+      v2Published,
+      (prev) => engineMod.buildAssignJourneyToHire(prev, "hire-minsu", 2, true),
+    );
+    assert.equal(assigned.ok, true);
+    const minsuAfter = assigned.state.hires.find((h) => h.id === "hire-minsu");
+    assert.equal(minsuAfter.assignedJourneyVersion, 2);
+    assert.equal(helpersMod.summarizeProgress(minsuAfter).requiredCount, 4);
+  });
+
+  it("DEMO72-02: rejects stale tab snapshot overwrite and syncs latest revision instead of losing v2 submission", () => {
+    const sharedStorage = createMemoryStorage();
+    const { state: tabA } = engineMod.loadPersistedDemoState(sharedStorage);
+    const tabB = JSON.parse(JSON.stringify(tabA));
+
+    // Tab A submits normal file (v2)
+    const resA = engineMod.commitDemoMutation(sharedStorage, tabA, (prev) =>
+      engineMod.buildSubmitSyntheticDocument(
+        prev,
+        "doc-seoyeon-security",
+        "tabA_v2.pdf",
+        false,
+        "김서연 (합성)",
+      ),
+    );
+    assert.equal(resA.ok, true);
+    const docAfterA = resA.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(docAfterA.latestReceivedVersion, 2);
+    assert.equal(docAfterA.submissions.length, 2);
+
+    // Tab B still holds stale revision 1 and attempts to submit -> MUST BE REJECTED & SYNCED to Tab A's v2
+    const resBStale = engineMod.commitDemoMutation(
+      sharedStorage,
+      tabB,
+      (prev) =>
+        engineMod.buildSubmitSyntheticDocument(
+          prev,
+          "doc-seoyeon-security",
+          "tabB_stale.pdf",
+          false,
+          "김서연 (합성)",
+        ),
+    );
+    assert.equal(resBStale.ok, false);
+    assert.equal(resBStale.kind, "conflict");
+    const docAfterConflict = resBStale.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(docAfterConflict.latestReceivedVersion, 2);
+    assert.equal(docAfterConflict.submissions.length, 2);
+
+    // Retrying from synced state in Tab B now appends v3 cleanly
+    const resBRetry = engineMod.commitDemoMutation(
+      sharedStorage,
+      resBStale.state,
+      (prev) =>
+        engineMod.buildSubmitSyntheticDocument(
+          prev,
+          "doc-seoyeon-security",
+          "tabB_v3.pdf",
+          false,
+          "김서연 (합성)",
+        ),
+    );
+    assert.equal(resBRetry.ok, true);
+    const docAfterRetry = resBRetry.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(docAfterRetry.latestReceivedVersion, 3);
+    assert.equal(docAfterRetry.submissions.length, 3);
+  });
+
+  it("DEMO72-03: returns explicit failure and preserves incomplete state on QuotaExceededError", () => {
+    const seed = seedMod.createInitialDemoState();
+    const rawSeed = JSON.stringify(seed);
+    const failingStorage = {
+      getItem(key) {
+        return key === engineMod.STORAGE_KEY ? rawSeed : null;
+      },
+      setItem() {
+        const err = new Error("QuotaExceededError");
+        err.name = "QuotaExceededError";
+        throw err;
+      },
+    };
+
+    const res = engineMod.commitDemoMutation(failingStorage, seed, (prev) =>
+      engineMod.buildCompleteActivity(
+        prev,
+        "hire-seoyeon",
+        "act-2",
+        "journey",
+        1,
+      ),
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.kind, "storage_error");
+    const seoyeon = res.state.hires.find((h) => h.id === "hire-seoyeon");
+    assert.equal(seoyeon.completions["act-2"], undefined);
+  });
+
+  it("DEMO72-04: rejects partially corrupted localStorage payload and recovers safely to valid seed", () => {
+    const partialCorrupt = JSON.stringify({
+      version: 1,
+      hires: [],
+      contents: [],
+      documents: [],
+      publishedJourneys: [],
+      draftJourney: {},
+    });
+    assert.equal(validateMod.parseDemoState(partialCorrupt), null);
+
+    const storage = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: partialCorrupt,
+    });
+    const loaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(loaded.recoveredFromCorruption, true);
+    assert.equal(loaded.state.sources.length > 0, true);
+    assert.equal(loaded.state.hires.length > 0, true);
+    assert.equal(validateMod.isValidDemoState(loaded.state), true);
+  });
+
+  it("DEMO72-05: deduplicates resubmit notices per failed submission version and allows a new notice on a newer failed version", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Fail submission v2
+    const failV2 = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildSubmitSyntheticDocument(
+        prev,
+        "doc-seoyeon-security",
+        "eicar_v2.bin",
+        true,
+        "김서연 (합성)",
+      ),
+    );
+    assert.equal(failV2.ok, true);
+
+    // First notice for v2 -> count 1, audit appended
+    const auditBefore = failV2.state.auditLogs.length;
+    const notice1 = engineMod.commitDemoMutation(
+      storage,
+      failV2.state,
+      (prev) => engineMod.buildSendResubmitNotice(prev, "doc-seoyeon-security"),
+    );
+    assert.equal(notice1.ok, true);
+    assert.equal(notice1.idempotent, undefined);
+    const doc1 = notice1.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(doc1.resubmitNoticeCount, 1);
+    assert.equal(notice1.state.auditLogs.length, auditBefore + 1);
+
+    // Second notice for same failed v2 -> idempotent, count stays 1, audit unchanged
+    const notice2 = engineMod.commitDemoMutation(
+      storage,
+      notice1.state,
+      (prev) => engineMod.buildSendResubmitNotice(prev, "doc-seoyeon-security"),
+    );
+    assert.equal(notice2.ok, true);
+    assert.equal(notice2.idempotent, true);
+    const doc2 = notice2.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(doc2.resubmitNoticeCount, 1);
+    assert.equal(notice2.state.auditLogs.length, auditBefore + 1);
+
+    // New failed submission v3 -> independent notice allowed, count becomes 2
+    const failV3 = engineMod.commitDemoMutation(
+      storage,
+      notice2.state,
+      (prev) =>
+        engineMod.buildSubmitSyntheticDocument(
+          prev,
+          "doc-seoyeon-security",
+          "eicar_v3.bin",
+          true,
+          "김서연 (합성)",
+        ),
+    );
+    const notice3 = engineMod.commitDemoMutation(
+      storage,
+      failV3.state,
+      (prev) => engineMod.buildSendResubmitNotice(prev, "doc-seoyeon-security"),
+    );
+    assert.equal(notice3.ok, true);
+    assert.equal(notice3.idempotent, undefined);
+    const doc3 = notice3.state.documents.find(
+      (d) => d.id === "doc-seoyeon-security",
+    );
+    assert.equal(doc3.resubmitNoticeCount, 2);
+  });
+
+  it("DEMO72-06: persists intermediate OJT learning checkpoint across reload and clears it on completion", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const cpRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildSaveLearningCheckpoint(prev, {
+        hireId: "hire-seoyeon",
+        activityId: "act-3",
+        assignedJourneyVersion: 1,
+        contentId: "cnt-ojt-01",
+        contentVersion: 1,
+        stepIndex: 1,
+        attempts: 1,
+        replyBox: "요청자 회신(시뮬레이션): 목요일 15시 초안",
+      }),
+    );
+    assert.equal(cpRes.ok, true);
+
+    // Reload from storage -> checkpoint must persist
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    const key = helpersMod.checkpointKey("hire-seoyeon", "act-3");
+    assert.equal(reloaded.state.learningCheckpoints[key].stepIndex, 1);
+    assert.equal(reloaded.state.learningCheckpoints[key].attempts, 1);
+
+    // Complete act-3 -> checkpoint cleared, completion persisted
+    const doneRes = engineMod.commitDemoMutation(
+      storage,
+      reloaded.state,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-seoyeon",
+          "act-3",
+          "space",
+          2,
+        ),
+    );
+    assert.equal(doneRes.ok, true);
+    assert.equal(doneRes.state.learningCheckpoints[key], undefined);
+    assert.ok(
+      doneRes.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-3"
+      ],
+    );
+  });
+
+  it("DEMO72-07: discards stale mock AI draft result when demo reset occurred while in flight", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const startedEpoch = s0.resetEpoch;
+
+    // Reset happens while mock AI is in flight
+    const resetRes = engineMod.commitDemoMutation(
+      storage,
+      s0,
+      (prev) => ({
+        ok: true,
+        next: engineMod.buildResetState(
+          prev,
+          engineMod.readValidDiskState(storage),
+        ),
+        message: "reset",
+      }),
+      { forceReset: true },
+    );
+    assert.equal(resetRes.ok, true);
+    assert.equal(resetRes.state.resetEpoch, startedEpoch + 1);
+
+    // Late mock AI response arrives with old startedEpoch -> MUST BE DISCARDED
+    const staleAiContent = {
+      ...s0.contents[0],
+      id: "cnt-ai-stale",
+      title: "지연된 AI 초안",
+      generatedByMockAi: true,
+      status: "draft",
+    };
+    const appendRes = engineMod.commitDemoMutation(
+      storage,
+      resetRes.state,
+      (prev) =>
+        engineMod.buildAiDraftAppend(
+          prev,
+          staleAiContent,
+          "B",
+          startedEpoch,
+          "mock",
+        ),
+    );
+    assert.equal(appendRes.ok, false);
+    assert.equal(appendRes.state.contents.length, 5);
+    assert.equal(
+      appendRes.state.contents.some((c) => c.id === "cnt-ai-stale"),
+      false,
+    );
+  });
+
+  it("v2 onboarding: persists offer acceptance and discovered virtual office spaces cleanly", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const acceptRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAcceptOffer(prev, "hire-minsu"),
+    );
+    assert.equal(acceptRes.ok, true);
+    const minsu = acceptRes.state.hires.find((h) => h.id === "hire-minsu");
+    assert.equal(minsu.offerAccepted, true);
+    assert.ok(minsu.offerAcceptedAt);
+
+    const discRes = engineMod.commitDemoMutation(
+      storage,
+      acceptRes.state,
+      (prev) => engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+    );
+    assert.equal(discRes.ok, true);
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    assert.equal(
+      reloaded.state.hires
+        .find((h) => h.id === "hire-seoyeon")
+        .discoveredSpaces.includes("hr-office"),
+      true,
+    );
+  });
+
+  it("v3 preboarding: completes 6-step flow, persists welcome kit choice, transitions cleanly to onboarding without faking doc approvals", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const jimin0 = s0.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jimin0.onboardingPhase, "preboarding");
+    assert.equal(jimin0.preboardingStep, 0);
+    assert.equal(jimin0.offerAccepted, false);
+
+    // Block finishing before offer acceptance
+    const blockedFinish = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildFinishPreboarding(prev, "hire-jimin"),
+    );
+    assert.equal(blockedFinish.ok, false);
+
+    // Accept offer with confirmation name (no biometric signature image)
+    const offerRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAcceptOffer(prev, "hire-jimin", "강지우"),
+    );
+    assert.equal(offerRes.ok, true);
+    const jiminOffer = offerRes.state.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jiminOffer.offerAccepted, true);
+    assert.equal(jiminOffer.offerSignatureName, "강지우");
+    assert.equal(jiminOffer.preboardingStep, 2);
+
+    // Select welcome kit & finish preboarding
+    const kitRes = engineMod.commitDemoMutation(
+      storage,
+      offerRes.state,
+      (prev) =>
+        engineMod.buildSelectWelcomeKit(prev, "hire-jimin", "office_pickup"),
+    );
+    assert.equal(kitRes.ok, true);
+
+    const finishRes = engineMod.commitDemoMutation(
+      storage,
+      kitRes.state,
+      (prev) => engineMod.buildFinishPreboarding(prev, "hire-jimin"),
+    );
+    assert.equal(finishRes.ok, true);
+
+    // Core docs remain unapproved until HR reviews them
+    const jiminDocs = helpersMod.summarizePreboardingDocs(
+      finishRes.state,
+      "hire-jimin",
+    );
+    assert.equal(jiminDocs.coreApproved, 0);
+
+    // Transition to onboarding phase & verify reload persistence
+    const enterRes = engineMod.commitDemoMutation(
+      storage,
+      finishRes.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(enterRes.ok, true);
+
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    const jiminAfter = reloaded.state.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jiminAfter.onboardingPhase, "onboarding");
+    assert.equal(jiminAfter.preboardingFinished, true);
+    assert.equal(jiminAfter.welcomeKitChoice, "office_pickup");
+  });
+
+  it("v3 admin preboarding config: updates welcome copy, first-day info, and welcome kit toggle cleanly across tabs", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const updateRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildUpdatePreboardingConfig(prev, {
+        welcomeHeadline: "새로운 여정을 함께 열어요.",
+        firstDayLocation: "한빛테크 본사 1층 라운지 A",
+        firstDayTime: "오전 09:30",
+        welcomeKitEnabled: false,
+      }),
+    );
+    assert.equal(updateRes.ok, true);
+
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    assert.equal(
+      reloaded.state.preboardingConfig.welcomeHeadline,
+      "새로운 여정을 함께 열어요.",
+    );
+    assert.equal(
+      reloaded.state.preboardingConfig.firstDayLocation,
+      "한빛테크 본사 1층 라운지 A",
+    );
+    assert.equal(reloaded.state.preboardingConfig.welcomeKitEnabled, false);
+  });
+
+  it("v3 2.5D virtual office: corridor navigation graph finds valid multi-step paths between all 6 rooms", () => {
+    const rooms = spaceMapMod.SPACE_ROOMS;
+    assert.equal(rooms.length, 6);
+    for (const from of rooms) {
+      for (const to of rooms) {
+        if (from.id === to.id) continue;
+        const route = spaceMapMod.findWaypointPath(
+          from.waypointId,
+          to.waypointId,
+        );
+        assert.ok(
+          route.length >= 2,
+          `Expected corridor route from ${from.id} to ${to.id}`,
+        );
+        assert.equal(route[route.length - 1], to.waypointId);
+      }
+    }
+  });
+
+  it("DEMO72-V3-01: prevents A-read/B-read/B-write/A-write lost update, detects same-revision payload divergence, and serializes concurrent doc/completion & reset races", async () => {
+    // 1. Exact Codex deterministic race: A reads rev 1 -> B reads & writes SYNTH_B -> A attempts SYNTH_A
+    const backing = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(backing);
+    const tabA = JSON.parse(JSON.stringify(s0));
+    const tabB = JSON.parse(JSON.stringify(s0));
+
+    let injectedB = false;
+    let resB = null;
+    const racingAdapterForA = {
+      getItem(key) {
+        const val = backing.getItem(key);
+        if (!injectedB && key === engineMod.STORAGE_KEY) {
+          injectedB = true;
+          resB = engineMod.commitDemoMutation(backing, tabB, (prev) => ({
+            ok: true,
+            next: { ...prev, companyName: "SYNTH_B" },
+            message: "B updated companyName",
+          }));
+        }
+        return val;
+      },
+      setItem(key, value) {
+        backing.setItem(key, value);
+      },
+    };
+
+    const resA = engineMod.commitDemoMutation(
+      racingAdapterForA,
+      tabA,
+      (prev) => ({
+        ok: true,
+        next: {
+          ...prev,
+          preboardingConfig: {
+            ...prev.preboardingConfig,
+            welcomeHeadline: "SYNTH_A",
+          },
+        },
+        message: "A updated headline",
+      }),
+    );
+
+    assert.equal(resB.ok, true);
+    assert.equal(resA.ok, false);
+    assert.equal(resA.kind, "conflict");
+    assert.equal(resA.state.companyName, "SYNTH_B");
+    const persisted = engineMod.readValidDiskState(backing);
+    assert.equal(persisted.companyName, "SYNTH_B");
+    assert.notEqual(persisted.preboardingConfig.welcomeHeadline, "SYNTH_A");
+
+    // 2. Same-revision different-payload storage sync detection
+    const sameRevA = {
+      ...persisted,
+      revision: 2,
+      writeId: "w-r2-branchA",
+      companyName: "BRANCH_A",
+    };
+    const sameRevB = {
+      ...persisted,
+      revision: 2,
+      writeId: "w-r2-branchB",
+      companyName: "BRANCH_B",
+    };
+    assert.equal(
+      engineMod.shouldSyncIncomingState(
+        sameRevA,
+        sameRevB,
+        JSON.stringify(sameRevB),
+      ),
+      true,
+    );
+
+    // 3. Concurrent two-tab doc submission + activity completion via commitDemoMutationLocked
+    const shared2 = createMemoryStorage();
+    const lockProvider = engineMod.createInMemoryLockProvider();
+    const { state: base2 } = engineMod.loadPersistedDemoState(shared2);
+    const snapDocTab = JSON.parse(JSON.stringify(base2));
+    const snapLearnTab = JSON.parse(JSON.stringify(base2));
+
+    const [docCommit, learnCommit] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapDocTab,
+        (prev) =>
+          engineMod.buildSubmitSyntheticDocument(
+            prev,
+            "doc-seoyeon-security",
+            "race_v2.pdf",
+            false,
+            "김서연",
+          ),
+        { lockProvider },
+      ),
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapLearnTab,
+        (prev) =>
+          engineMod.buildCompleteActivity(
+            prev,
+            "hire-seoyeon",
+            "act-2",
+            "journey",
+            1,
+          ),
+        { lockProvider },
+      ),
+    ]);
+
+    assert.equal(docCommit.ok, true);
+    assert.equal(learnCommit.ok, false);
+    assert.equal(learnCommit.kind, "conflict");
+    assert.equal(
+      learnCommit.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+
+    // Retrying conflicted tab on synced state preserves BOTH doc submission and completion
+    const retryLearn = await engineMod.commitDemoMutationLocked(
+      shared2,
+      learnCommit.state,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-seoyeon",
+          "act-2",
+          "journey",
+          1,
+        ),
+      { lockProvider },
+    );
+    assert.equal(retryLearn.ok, true);
+    assert.equal(
+      retryLearn.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+    assert.ok(
+      retryLearn.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-2"
+      ],
+    );
+
+    // 4. Reset vs normal write race under exclusive lock
+    const snapBeforeReset = JSON.parse(JSON.stringify(retryLearn.state));
+    const [resetRes, staleWriteAfterReset] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapBeforeReset,
+        (prev) => ({
+          ok: true,
+          next: engineMod.buildResetState(
+            prev,
+            engineMod.readValidDiskState(shared2),
+          ),
+          message: "reset",
+        }),
+        { forceReset: true, lockProvider },
+      ),
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapBeforeReset,
+        (prev) =>
+          engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+        { lockProvider },
+      ),
+    ]);
+    assert.equal(resetRes.ok, true);
+    assert.equal(staleWriteAfterReset.ok, false);
+    assert.equal(staleWriteAfterReset.kind, "conflict");
+    assert.equal(
+      engineMod.readValidDiskState(shared2).resetEpoch,
+      resetRes.state.resetEpoch,
+    );
+  });
+
+  it("DEMO72-V3-02: blocks in-place edits once a draft is approved/published, permits valid draft edits, and forks new draft versions without mutating assigned completions", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const draftContent = {
+      ...s0.contents[0],
+      id: "cnt-audit-draft",
+      title: "SYNTH_PUBLISHED_AUDIT",
+      status: "draft",
+      version: 1,
+      editRevision: 1,
+      summaryCards: ["원본 검토 문장"],
+      updatedAt: "2026-11-30 01:00",
+    };
+    const addDraft = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAiDraftAppend(
+        prev,
+        draftContent,
+        "B",
+        prev.resetEpoch,
+        "local",
+      ),
+    );
+    assert.equal(addDraft.ok, true);
+
+    // Normal draft edit succeeds and increments per-content editRevision
+    const validEdit = engineMod.commitDemoMutation(
+      storage,
+      addDraft.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-audit-draft",
+          "SYNTH_PUBLISHED_AUDIT",
+          "검토 완료된 초안 문장",
+          1,
+          1,
+        ),
+    );
+    assert.equal(validEdit.ok, true);
+    assert.equal(
+      validEdit.state.contents.find((c) => c.id === "cnt-audit-draft")
+        .editRevision,
+      2,
+    );
+    assert.deepEqual(
+      validEdit.state.contents.find((c) => c.id === "cnt-audit-draft")
+        .summaryCards,
+      ["검토 완료된 초안 문장"],
+    );
+
+    // Tab B approves & publishes cnt-audit-draft
+    const publishedState = {
+      ...validEdit.state,
+      contents: validEdit.state.contents.map((c) =>
+        c.id === "cnt-audit-draft" ? { ...c, status: "published" } : c,
+      ),
+    };
+    storage.setItem(engineMod.STORAGE_KEY, JSON.stringify(publishedState));
+
+    // Tab A attempts to save unreviewed edit against now-published content -> MUST BE REJECTED
+    const blockedEdit = engineMod.commitDemoMutation(
+      storage,
+      publishedState,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-audit-draft",
+          "SYNTH_PUBLISHED_AUDIT",
+          "SYNTH_UNREVIEWED_AFTER_PUBLICATION",
+          1,
+        ),
+    );
+    assert.equal(blockedEdit.ok, false);
+    assert.equal(blockedEdit.kind, "rejected");
+    const publishedAfter = blockedEdit.state.contents.find(
+      (c) => c.id === "cnt-audit-draft",
+    );
+    assert.equal(publishedAfter.status, "published");
+    assert.equal(publishedAfter.version, 1);
+    assert.deepEqual(publishedAfter.summaryCards, ["검토 완료된 초안 문장"]);
+
+    // Forking published content creates a separate v2 draft without touching existing published v1 or hire completions
+    const seoyeonBefore = JSON.stringify(
+      blockedEdit.state.hires.find((h) => h.id === "hire-seoyeon").completions,
+    );
+    const forkRes = engineMod.commitDemoMutation(
+      storage,
+      blockedEdit.state,
+      (prev) => engineMod.buildForkContentAsNewDraft(prev, "cnt-welcome"),
+    );
+    assert.equal(forkRes.ok, true);
+    const originalWelcome = forkRes.state.contents.find(
+      (c) => c.id === "cnt-welcome",
+    );
+    assert.equal(originalWelcome.status, "published");
+    assert.equal(originalWelcome.version, 1);
+    const forkedDraft = forkRes.state.contents[0];
+    assert.equal(forkedDraft.status, "draft");
+    assert.equal(forkedDraft.version, 2);
+    assert.equal(
+      JSON.stringify(
+        forkRes.state.hires.find((h) => h.id === "hire-seoyeon").completions,
+      ),
+      seoyeonBefore,
+    );
+  });
+
+  it("DEMO72-V3-03: blocks onboarding phase transition before offer acceptance, allows transition after acceptance, and keeps preboarding phase on storage failure", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Unaccepted hire (강지우) attempting to enter onboarding -> MUST BE REJECTED
+    const blockedStart = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(blockedStart.ok, false);
+    assert.equal(blockedStart.kind, "rejected");
+    const jiminBlocked = blockedStart.state.hires.find(
+      (h) => h.id === "hire-jimin",
+    );
+    assert.equal(jiminBlocked.offerAccepted, false);
+    assert.equal(jiminBlocked.onboardingPhase, "preboarding");
+
+    // Accept offer first
+    const accepted = engineMod.commitDemoMutation(
+      storage,
+      blockedStart.state,
+      (prev) => engineMod.buildAcceptOffer(prev, "hire-jimin", "강지우"),
+    );
+    assert.equal(accepted.ok, true);
+
+    // Storage failure during onboarding transition MUST keep onboardingPhase="preboarding"
+    const rawAccepted = JSON.stringify(accepted.state);
+    const quotaFailStorage = {
+      getItem(key) {
+        return key === engineMod.STORAGE_KEY ? rawAccepted : null;
+      },
+      setItem() {
+        const err = new Error("QuotaExceededError");
+        err.name = "QuotaExceededError";
+        throw err;
+      },
+    };
+    const failedStart = engineMod.commitDemoMutation(
+      quotaFailStorage,
+      accepted.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(failedStart.ok, false);
+    assert.equal(failedStart.kind, "storage_error");
+    assert.equal(
+      failedStart.state.hires.find((h) => h.id === "hire-jimin")
+        .onboardingPhase,
+      "preboarding",
+    );
+
+    // Normal storage commit after acceptance transitions cleanly
+    const okStart = engineMod.commitDemoMutation(
+      storage,
+      accepted.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(okStart.ok, true);
+    assert.equal(
+      okStart.state.hires.find((h) => h.id === "hire-jimin").onboardingPhase,
+      "onboarding",
+    );
+  });
+
+  it("DEMO72-V3-04: keeps preboardingConfig fingerprint unchanged on unrelated employee changes and detects config conflicts cleanly", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const initialFp = engineMod.preboardingConfigFingerprint(
+      s0.preboardingConfig,
+    );
+
+    // Unrelated employee preboarding step & doc submission MUST NOT alter config fingerprint
+    const empStep = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildSetPreboardingStep(prev, "hire-jimin", 2),
+    );
+    assert.equal(empStep.ok, true);
+    assert.equal(
+      engineMod.preboardingConfigFingerprint(empStep.state.preboardingConfig),
+      initialFp,
+    );
+
+    // Another admin updates preboardingConfig -> fingerprint changes
+    const adminB = engineMod.commitDemoMutation(
+      storage,
+      empStep.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(prev, {
+          welcomeHeadline: "관리자 B 저장 문구",
+        }),
+    );
+    assert.equal(adminB.ok, true);
+    assert.notEqual(
+      engineMod.preboardingConfigFingerprint(adminB.state.preboardingConfig),
+      initialFp,
+    );
+
+    // Admin A attempting save with stale expectedFingerprint is explicitly rejected unless forceOverwrite is true
+    const staleConfigSave = engineMod.commitDemoMutation(
+      storage,
+      adminB.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(
+          prev,
+          { welcomeHeadline: "관리자 A 덮어쓰기" },
+          { expectedFingerprint: initialFp },
+        ),
+    );
+    assert.equal(staleConfigSave.ok, false);
+    assert.equal(
+      staleConfigSave.state.preboardingConfig.welcomeHeadline,
+      "관리자 B 저장 문구",
+    );
+
+    const explicitOverwrite = engineMod.commitDemoMutation(
+      storage,
+      adminB.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(
+          prev,
+          { welcomeHeadline: "관리자 A 명시적 덮어쓰기" },
+          { expectedFingerprint: initialFp, forceOverwrite: true },
+        ),
+    );
+    assert.equal(explicitOverwrite.ok, true);
+    assert.equal(
+      explicitOverwrite.state.preboardingConfig.welcomeHeadline,
+      "관리자 A 명시적 덮어쓰기",
+    );
+  });
+
+  it("DEMO72-R2-01: rejects stale same-minute concurrent draft edits via monotonic editRevision and succeeds after reloading latest revision", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const draft = {
+      ...s0.contents[0],
+      id: "cnt-same-minute",
+      title: "SYNTH_SAME_MINUTE",
+      status: "draft",
+      version: 1,
+      editRevision: 1,
+      summaryCards: ["초기 초안"],
+      updatedAt: engineMod.nowFull(),
+    };
+    const added = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAiDraftAppend(prev, draft, "B", prev.resetEpoch, "local"),
+    );
+    assert.equal(added.ok, true);
+
+    // Both Tab A and Tab B open editor at version=1, editRevision=1 within the SAME clock minute
+    const openedEditRev = 1;
+
+    // Tab A saves FIRST_EDIT -> editRevision advances 1 -> 2 (updatedAt string identical minute!)
+    const saveA = engineMod.commitDemoMutation(storage, added.state, (prev) =>
+      engineMod.buildUpdateDraftSummary(
+        prev,
+        "cnt-same-minute",
+        "SYNTH_SAME_MINUTE",
+        "FIRST_EDIT",
+        1,
+        openedEditRev,
+      ),
+    );
+    assert.equal(saveA.ok, true);
+    const afterA = saveA.state.contents.find((c) => c.id === "cnt-same-minute");
+    assert.equal(afterA.editRevision, 2);
+    assert.deepEqual(afterA.summaryCards, ["FIRST_EDIT"]);
+
+    // Tab B received global state sync via storage event, still submits stale form with openedEditRev=1 -> MUST BE REJECTED!
+    const staleSaveB = engineMod.commitDemoMutation(
+      storage,
+      saveA.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-same-minute",
+          "SYNTH_SAME_MINUTE",
+          "STALE_SECOND_EDIT",
+          1,
+          openedEditRev,
+        ),
+    );
+    assert.equal(staleSaveB.ok, false);
+    assert.equal(staleSaveB.kind, "rejected");
+    assert.deepEqual(
+      staleSaveB.state.contents.find((c) => c.id === "cnt-same-minute")
+        .summaryCards,
+      ["FIRST_EDIT"],
+    );
+
+    // Unrelated content edit does NOT invalidate cnt-same-minute's editRevision=2
+    const unrelatedFork = engineMod.commitDemoMutation(
+      storage,
+      staleSaveB.state,
+      (prev) => engineMod.buildForkContentAsNewDraft(prev, "cnt-welcome"),
+    );
+    assert.equal(unrelatedFork.ok, true);
+
+    // After reloading latest editRevision=2, Tab B saves cleanly -> editRevision=3
+    const freshSaveB = engineMod.commitDemoMutation(
+      storage,
+      unrelatedFork.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-same-minute",
+          "SYNTH_SAME_MINUTE",
+          "FIRST_EDIT\nRELOADED_SECOND_EDIT",
+          1,
+          2,
+        ),
+    );
+    assert.equal(freshSaveB.ok, true);
+    const afterB = freshSaveB.state.contents.find(
+      (c) => c.id === "cnt-same-minute",
+    );
+    assert.equal(afterB.editRevision, 3);
+    assert.deepEqual(afterB.summaryCards, [
+      "FIRST_EDIT",
+      "RELOADED_SECOND_EDIT",
+    ]);
+  });
+
+  it("DEMO72-R2-02: fails closed with lock_unavailable when Web Locks is absent and catches re-entrant interleaving after final pre-write getItem", async () => {
+    // 1. Without navigator.locks and without injected test lockProvider -> MUST FAIL CLOSED (no silent write!)
+    const seedState = seedMod.createInitialDemoState();
+    const storage = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: JSON.stringify(seedState),
+    });
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const navObj = globalThis.navigator;
+    const prevLocksDesc = navObj
+      ? Object.getOwnPropertyDescriptor(navObj, "locks")
+      : undefined;
+
+    try {
+      if (navObj) {
+        Object.defineProperty(navObj, "locks", {
+          value: undefined,
+          configurable: true,
+        });
+      }
+      assert.equal(engineMod.isWebLocksSupported(), false);
+
+      const [writer1, writer2] = await Promise.all([
+        engineMod.commitDemoMutationLocked(storage, s0, (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "UNSAFE_WRITER_1" },
+          message: "w1",
+        })),
+        engineMod.commitDemoMutationLocked(storage, s0, (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "UNSAFE_WRITER_2" },
+          message: "w2",
+        })),
+      ]);
+      assert.equal(writer1.ok, false);
+      assert.equal(writer1.kind, "lock_unavailable");
+      assert.equal(writer2.ok, false);
+      assert.equal(writer2.kind, "lock_unavailable");
+      assert.equal(
+        engineMod.readValidDiskState(storage).companyName,
+        "한빛테크",
+      );
+      assert.equal(engineMod.readValidDiskState(storage).revision, 1);
+    } finally {
+      if (navObj && prevLocksDesc) {
+        Object.defineProperty(navObj, "locks", prevLocksDesc);
+      }
+    }
+
+    // 2. Exact Codex second-getItem (final pre-write check) interleaving reproduction:
+    //    B completes full read+write+verify right after A's SECOND getItem -> A MUST conflict & preserve B!
+    const backing = createMemoryStorage();
+    const { state: base } = engineMod.loadPersistedDemoState(backing);
+    const tabA = JSON.parse(JSON.stringify(base));
+    const tabB = JSON.parse(JSON.stringify(base));
+
+    let aGetCalls = 0;
+    let resB = null;
+    const secondGetInterleaveAdapter = {
+      getItem(key) {
+        const val = backing.getItem(key);
+        if (key === engineMod.STORAGE_KEY) {
+          aGetCalls += 1;
+          if (aGetCalls === 2) {
+            resB = engineMod.commitDemoMutation(backing, tabB, (prev) => ({
+              ok: true,
+              next: { ...prev, companyName: "SYNTH_B_SECOND_GET" },
+              message: "B wrote after A final pre-write getItem",
+            }));
+          }
+        }
+        return val;
+      },
+      setItem(key, value) {
+        backing.setItem(key, value);
+      },
+    };
+
+    const resA = engineMod.commitDemoMutation(
+      secondGetInterleaveAdapter,
+      tabA,
+      (prev) => ({
+        ok: true,
+        next: {
+          ...prev,
+          preboardingConfig: {
+            ...prev.preboardingConfig,
+            welcomeHeadline: "SYNTH_A_OVERWRITE_ATTEMPT",
+          },
+        },
+        message: "A attempted write",
+      }),
+    );
+
+    assert.equal(resB.ok, true);
+    assert.equal(resA.ok, false);
+    assert.equal(resA.kind, "conflict");
+    const finalDisk = engineMod.readValidDiskState(backing);
+    assert.equal(finalDisk.companyName, "SYNTH_B_SECOND_GET");
+    assert.notEqual(
+      finalDisk.preboardingConfig.welcomeHeadline,
+      "SYNTH_A_OVERWRITE_ATTEMPT",
+    );
+  });
+
+  it("DEMO72-R3-01: deterministically migrates prior v3 (c48b08a) state preserving data, enforces 0 setItem without Web Locks, serializes boot vs write, and backs up corrupted storage before explicit recovery", async () => {
+    const lockProvider = engineMod.createInMemoryLockProvider();
+
+    // 1. Build a rich c48b08a-style v3 state (with submissions, completions, draft, assignment, custom companyName)
+    //    and strip `editRevision` from every content item.
+    const buildStorage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(buildStorage);
+    const step1 = engineMod.commitDemoMutation(buildStorage, s0, (prev) =>
+      engineMod.buildSubmitSyntheticDocument(
+        prev,
+        "doc-seoyeon-security",
+        "preserved_v2.pdf",
+        false,
+        "김서연",
+      ),
+    );
+    const step2 = engineMod.commitDemoMutation(
+      buildStorage,
+      step1.state,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-seoyeon",
+          "act-2",
+          "journey",
+          1,
+        ),
+    );
+    const step3 = engineMod.commitDemoMutation(
+      buildStorage,
+      step2.state,
+      (prev) => engineMod.buildAssignJourneyToHire(prev, "hire-minsu", 1, true),
+    );
+    const step4 = engineMod.commitDemoMutation(
+      buildStorage,
+      step3.state,
+      (prev) =>
+        engineMod.buildAiDraftAppend(
+          prev,
+          {
+            ...prev.contents[0],
+            id: "cnt-preserved-draft",
+            title: "PRESERVED_DRAFT",
+            status: "draft",
+            version: 1,
+            editRevision: 1,
+          },
+          "B",
+          prev.resetEpoch,
+          "local",
+        ),
+    );
+    const legacyC48 = JSON.parse(JSON.stringify(step4.state));
+    legacyC48.companyName = "SYNTH_PRESERVE";
+    for (const c of legacyC48.contents) {
+      delete c.editRevision;
+    }
+
+    let spySetCalls = 0;
+    const legacyBacking = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: JSON.stringify(legacyC48),
+    });
+    const spyStorage = {
+      getItem: (k) => legacyBacking.getItem(k),
+      setItem: (k, v) => {
+        spySetCalls += 1;
+        legacyBacking.setItem(k, v);
+      },
+    };
+
+    // Read-only initial load MUST NOT write and MUST preserve all business data + add editRevision=1
+    const hydrated = engineMod.loadPersistedDemoState(spyStorage);
+    assert.equal(spySetCalls, 0);
+    assert.equal(hydrated.recoveredFromCorruption, false);
+    assert.equal(hydrated.migratedFromPriorV3, true);
+    assert.equal(hydrated.state.companyName, "SYNTH_PRESERVE");
+    assert.equal(
+      hydrated.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+    assert.ok(
+      hydrated.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-2"
+      ],
+    );
+    assert.equal(
+      hydrated.state.hires.find((h) => h.id === "hire-minsu")
+        .assignedJourneyVersion,
+      1,
+    );
+    assert.ok(
+      hydrated.state.contents.some((c) => c.id === "cnt-preserved-draft"),
+    );
+    assert.equal(
+      hydrated.state.contents.every((c) => c.editRevision === 1),
+      true,
+    );
+
+    // Locked bootstrap writes migrated payload atomically inside lock
+    const initMigrated = await engineMod.initializePersistedDemoStateLocked(
+      spyStorage,
+      { lockProvider },
+    );
+    assert.equal(initMigrated.ok, true);
+    assert.equal(initMigrated.kind, "migrated");
+    assert.equal(initMigrated.didWrite, true);
+    assert.equal(spySetCalls, 1);
+    assert.equal(
+      engineMod.readValidDiskState(spyStorage).companyName,
+      "SYNTH_PRESERVE",
+    );
+
+    // 2. Without navigator.locks -> 0 setItem calls across empty, prior-v3, and corrupted storage
+    const navObj = globalThis.navigator;
+    const prevLocksDesc = navObj
+      ? Object.getOwnPropertyDescriptor(navObj, "locks")
+      : undefined;
+    try {
+      if (navObj) {
+        Object.defineProperty(navObj, "locks", {
+          value: undefined,
+          configurable: true,
+        });
+      }
+      for (const [label, initialRaw] of [
+        ["empty", null],
+        ["legacy-v3", JSON.stringify(legacyC48)],
+        ["corrupted", '{"version":1,"hires":[]}'],
+      ]) {
+        let writes = 0;
+        const backing = createMemoryStorage(
+          initialRaw === null ? {} : { [engineMod.STORAGE_KEY]: initialRaw },
+        );
+        const tracked = {
+          getItem: (k) => backing.getItem(k),
+          setItem: (k, v) => {
+            writes += 1;
+            backing.setItem(k, v);
+          },
+        };
+        const rLoad = engineMod.loadPersistedDemoState(tracked);
+        const rInit =
+          await engineMod.initializePersistedDemoStateLocked(tracked);
+        const rRecover = await engineMod.recoverCorruptedStateLocked(
+          tracked,
+          rLoad.state,
+        );
+        assert.equal(
+          writes,
+          0,
+          `Expected 0 setItem writes without Web Locks for case=${label}`,
+        );
+        assert.equal(rInit.kind, "lock_unavailable");
+        assert.equal(rRecover.kind, "lock_unavailable");
+        assert.equal(backing.getItem(engineMod.STORAGE_KEY), initialRaw);
+      }
+    } finally {
+      if (navObj && prevLocksDesc) {
+        Object.defineProperty(navObj, "locks", prevLocksDesc);
+      }
+    }
+
+    // 3. Concurrent two-tab boot on empty storage & boot racing existing tab write
+    const emptyShared = createMemoryStorage();
+    const [bootA, bootB] = await Promise.all([
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+    ]);
+    assert.equal(bootA.ok, true);
+    assert.equal(bootB.ok, true);
+    assert.equal(bootA.didWrite !== bootB.didWrite, true);
+    assert.equal(bootA.state.writeId, bootB.state.writeId);
+
+    const existingState = engineMod.readValidDiskState(emptyShared);
+    const [existingWrite, lateBoot] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        emptyShared,
+        existingState,
+        (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "EXISTING_TAB_WIN" },
+          message: "saved",
+        }),
+        { lockProvider },
+      ),
+      engineMod.initializePersistedDemoStateLocked(emptyShared, {
+        lockProvider,
+      }),
+    ]);
+    assert.equal(existingWrite.ok, true);
+    assert.equal(lateBoot.didWrite, false);
+    assert.equal(
+      engineMod.readValidDiskState(emptyShared).companyName,
+      "EXISTING_TAB_WIN",
+    );
+
+    // 4. Corrupted storage: never auto-overwritten on boot, blocked on normal write,
+    //    and safely backed up to STORAGE_CORRUPT_BACKUP_KEY upon explicit recovery
+    const rawCorrupt = '{"version":1,"hires":[],"broken":true}';
+    const corruptStore = createMemoryStorage({
+      [engineMod.STORAGE_KEY]: rawCorrupt,
+    });
+    const bootCorrupt = await engineMod.initializePersistedDemoStateLocked(
+      corruptStore,
+      { lockProvider },
+    );
+    assert.equal(bootCorrupt.kind, "corrupted_pending_recovery");
+    assert.equal(bootCorrupt.didWrite, false);
+    assert.equal(corruptStore.getItem(engineMod.STORAGE_KEY), rawCorrupt);
+
+    const blockedNormalWrite = await engineMod.commitDemoMutationLocked(
+      corruptStore,
+      bootCorrupt.state,
+      (prev) => engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+      { lockProvider },
+    );
+    assert.equal(blockedNormalWrite.ok, false);
+    assert.equal(corruptStore.getItem(engineMod.STORAGE_KEY), rawCorrupt);
+
+    const recovered = await engineMod.recoverCorruptedStateLocked(
+      corruptStore,
+      bootCorrupt.state,
+      { lockProvider },
+    );
+    assert.equal(recovered.ok, true);
+    const backupEntry = JSON.parse(
+      corruptStore.getItem(engineMod.STORAGE_CORRUPT_BACKUP_KEY),
+    );
+    assert.equal(backupEntry.raw, rawCorrupt);
+    assert.equal(
+      validateMod.isValidDemoState(engineMod.readValidDiskState(corruptStore)),
+      true,
+    );
+  });
+});

@@ -1,42 +1,68 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { HealthResponseSchema } from "@preon/shared";
+import { DemoErrorBoundary } from "./components/DemoErrorBoundary";
+import { DemoProvider } from "./demo/store";
+import { AdminLayout } from "./layouts/AdminLayout";
+import { EmployeeLayout } from "./layouts/EmployeeLayout";
+import { AdminDashboardView } from "./views/AdminDashboardView";
+import { AdminDocumentsView } from "./views/AdminDocumentsView";
+import { AdminHiresView } from "./views/AdminHiresView";
+import { AdminJourneyView } from "./views/AdminJourneyView";
+import { AdminOjtView } from "./views/AdminOjtView";
+import { AdminPreboardingView } from "./views/AdminPreboardingView";
+import { AdminSettingsView } from "./views/AdminSettingsView";
+import { AdminStudioView } from "./views/AdminStudioView";
+import { EmployeeHomeView } from "./views/EmployeeHomeView";
+import { EmployeeJourneyView } from "./views/EmployeeJourneyView";
+import { EmployeeLearningView } from "./views/EmployeeLearningView";
+import { EmployeePreboardingView } from "./views/EmployeePreboardingView";
+import { EmployeeProfileView } from "./views/EmployeeProfileView";
+import { EmployeeSpaceView } from "./views/EmployeeSpaceView";
+import { PortalView } from "./views/PortalView";
 
-const bootstrapContractSample = HealthResponseSchema.parse({
+// Validate shared workspace contract binding at boot.
+HealthResponseSchema.parse({
   status: "ok",
   service: "preon-api",
   env: "local",
   timestamp: "2026-11-29T00:00:00.000Z",
 });
 
-function BootstrapShell() {
-  return (
-    <main className="preon-shell">
-      <p className="preon-badge">W0 1단계 · 로컬 워크스페이스 부트스트랩</p>
-      <h1>PreOn Core</h1>
-      <p className="preon-lead">
-        React 19 · Vite 8 · Router · TanStack Query · <code>@preon/shared</code>{" "}
-        계약 패키지 초기화가 완료되었습니다.
-      </p>
-      <dl className="preon-meta">
-        <div>
-          <dt>공유 계약 검증</dt>
-          <dd>
-            {bootstrapContractSample.service} ({bootstrapContractSample.status})
-          </dd>
-        </div>
-        <div>
-          <dt>데이터 경계</dt>
-          <dd>로컬 · CI 합성 데이터 전용 (실기업 데이터·외부 연동 비활성)</dd>
-        </div>
-      </dl>
-    </main>
-  );
-}
-
 export function App() {
   return (
-    <Routes>
-      <Route path="*" element={<BootstrapShell />} />
-    </Routes>
+    <DemoErrorBoundary>
+      <DemoProvider>
+        <Routes>
+          <Route path="/" element={<PortalView />} />
+
+          {/* PreOn for Employee — independent layout, Editorial + Immersive Learning, persistent Guide */}
+          <Route path="/employee" element={<EmployeeLayout />}>
+            <Route index element={<EmployeeHomeView />} />
+            <Route path="preboarding" element={<EmployeePreboardingView />} />
+            <Route path="journey" element={<EmployeeJourneyView />} />
+            <Route path="space" element={<EmployeeSpaceView />} />
+            <Route
+              path="learn/:activityId"
+              element={<EmployeeLearningView />}
+            />
+            <Route path="profile" element={<EmployeeProfileView />} />
+          </Route>
+
+          {/* PreOn for Business — independent layout, Professional SaaS, zero Guide/role-switch */}
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboardView />} />
+            <Route path="preboarding" element={<AdminPreboardingView />} />
+            <Route path="hires" element={<AdminHiresView />} />
+            <Route path="documents" element={<AdminDocumentsView />} />
+            <Route path="journey" element={<AdminJourneyView />} />
+            <Route path="studio" element={<AdminStudioView />} />
+            <Route path="ojt" element={<AdminOjtView />} />
+            <Route path="settings" element={<AdminSettingsView />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </DemoProvider>
+    </DemoErrorBoundary>
   );
 }
