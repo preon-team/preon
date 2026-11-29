@@ -1,0 +1,66 @@
+:root {
+  --preon-brand: #3584fb;
+  --preon-ink: #111827;
+  --preon-muted: #4b5563;
+  --preon-bg: #f8fafc;
+  --preon-surface: #ffffff;
+  --preon-border: #e5e7eb;
+  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--preon-ink);
+  background: var(--preon-bg);
+}
+
+.preon-shell {
+  max-width: 680px;
+  margin: 48px auto;
+  padding: 28px;
+  background: var(--preon-surface);
+  border: 1px solid var(--preon-border);
+  border-radius: 14px;
+}
+
+.preon-badge {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--preon-brand);
+  background: #eff6ff;
+  border-radius: 999px;
+}
+
+.preon-shell h1 {
+  margin: 0 0 10px;
+  font-size: 1.75rem;
+}
+
+.preon-lead {
+  margin: 0 0 20px;
+  color: var(--preon-muted);
+  line-height: 1.5;
+}
+
+.preon-meta {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.preon-meta dt {
+  font-size: 0.85rem;
+  color: var(--preon-muted);
+}
+
+.preon-meta dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
