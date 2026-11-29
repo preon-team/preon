@@ -7,7 +7,7 @@
 - ChatGPT: **Product & Business Advisor** — 제품/사업/고객 가설 및 중요한 의사결정을 지원한다. 일상 개발은 두 에이전트가 GitHub에서 처리한다.
 - GitHub: 단일 기준. [역할 전환 요청 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7250552701) · [작업·전환 절차](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜) · [W0~W7 기본 주도](ROADMAP.md#ai-에이전트의-단계별-주도).
 - 최신 확인 main `5d5067cb2c7116f07bce5d5c83d50c2ec7f5a092`: #66은 독립 재검토 후 병합 완료. 같은 변경을 다시 검토하지 않는다. 이 문서 아래의 과거 상태보다 최신 Issue/PR 기록이 우선한다.
-- 현재 담당: 역할 전환 문서 작성 Codex / 독립 검토 Antigravity. #34 감사는 Antigravity의 기존 인계를 유지한다. 현재 개발 착수는 [#34 최신 감사](https://github.com/preon-team/preon/issues/34#issuecomment-7250540693)의 NO-GO이며, 계정·권한·main 보호/공개 범위 확인과 단일 공유 파일 PR 등록이 남아 있다. 이 역할 변경은 해당 제한을 해제하지 않는다.
+- 현재 담당: 역할 전환 문서 작성 Codex / 독립 검토 Antigravity. #34 감사는 Antigravity의 기존 인계를 유지한다. [#34 로컬/CI GO](https://github.com/preon-team/preon/issues/34#issuecomment-7250591124) 이후 W0 공유 파일 작업은 Antigravity 작성·Codex 독립 검토 [PR #68](https://github.com/preon-team/preon/pull/68)로 진행 중이다. 미수락 초대와 계정 매핑은 #3에서 추적하며 호스팅·파일럿은 별도 관문이다.
 - 다음 개발: 착수 조건 해소·GO 기록 후 Codex 주도 W0 공통 기반 → W1 계정·인증. Antigravity는 허용 범위의 독립 작업을 병렬 배정할 수 있다. 제품 범위·코어 기술·UX·사람의 역할·WBS 및 운영/보안 관문은 유지한다.
 
 ## 2026-11-29 회의 확정 및 현재 작업 기준
@@ -99,7 +99,7 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 
 ```text
 PreOn 저장소 https://github.com/preon-team/preon 에서 프로젝트를 인수해줘.
-내 이름을 모르면 확인하고 GitHub 계정만으로 팀원을 추정하지 마. 최신 main, 관련 Issue·PR·Review·인계와 Git 접근 권한을 확인해. AGENTS.md, CONTRIBUTING.md, PROJECT_OVERVIEW.md, TEAM_RULES.md, GITHUB_WORKFLOW.md, ROADMAP.md와 업무 관련 기준 문서를 읽어. Issue #36 회의 확정과 PR #66의 최신 상태를 확인하고 GitHub 최신 기록을 우선해.
+내 이름을 모르면 확인하고 GitHub 계정만으로 팀원을 추정하지 마. 최신 main, 관련 Issue·PR·Review·인계와 Git 접근 권한을 확인해. AGENTS.md, CONTRIBUTING.md, PROJECT_OVERVIEW.md, TEAM_RULES.md, GITHUB_WORKFLOW.md, ROADMAP.md와 업무 관련 기준 문서를 읽어. Issue #36 회의 확정과 최신 인계 PR 상태를 확인하고 GitHub 최신 기록을 우선해.
 Antigravity는 Main Developer로 다음 Issue 선정·구현·브라우저 검증을 주도하고, Codex는 Technical Engineer & Reviewer로 독립 검토와 DB/API/인증/보안 등 핵심 개발을 맡아. Codex 작성 작업은 Antigravity가 검토해. W0/W1/W6은 Codex, W2~W5는 Antigravity, W7은 팀원이 기본 주도하며 최신 Issue 배정이 우선이야. ChatGPT는 제품·사업 주요 판단을 지원하고 일상 개발 보고 관문은 아니야.
 남성수는 PO·Frontend·Experience·총괄, 배정호는 Backend·기술 검토, 손용국과 김찬영은 QA·Business를 담당한다. 세부 업무는 기존 Issue 배정과 충돌하지 않게 확인해.
 작업 전 Issue에 담당 에이전트·독립 검토자·수용 기준·허용 경로·선행 조건·기준 SHA를 기록하고 중복 착수를 방지해. 별도 브랜치와 worktree를 사용하며 공유 파일은 지정 담당과 조율해. #34의 실제 개발 착수 조건을 따르고, 이미 처리된 작업이나 동일 head 검토는 반복하지 마.

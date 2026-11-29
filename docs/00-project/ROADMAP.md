@@ -17,7 +17,7 @@
 
 실제 Issue 담당·진행 상태·의존성을 우선한다. Codex의 직접 개발은 Antigravity가 검토하며, 독립적인 Antigravity 작업은 W0/W1에서도 경로 분리 후 병렬 진행할 수 있다. 에이전트의 사용량 제한/장애 때 담당 전환을 기록하고 기존 작업을 이어간다. 단계명에 배포/파일럿이 있어도 해당 승인은 별도로 받아야 한다.
 
-현재 기준 main `5d5067cb2c7116f07bce5d5c83d50c2ec7f5a092`: #66 병합 완료. #34 최신 감사는 로컬/CI NO-GO(계정·최소 권한·main 보호/공개 범위 확인 및 W0 공유 파일 단일 PR 등록 대기). 다음 개발은 조건 충족 후 Codex 주도 W0 공통 기반이며, 그 전에는 Antigravity가 진행 관리·기존 감사 후속을 이어가고 Codex가 기술 지원한다. 아래 이전 현황은 시점별 이력이다.
+현재 기준 main `5d5067cb2c7116f07bce5d5c83d50c2ec7f5a092`: #66 병합 완료. #34는 [로컬/CI GO](https://github.com/preon-team/preon/issues/34#issuecomment-7250591124)이며 W0 단일 공유 파일 작업은 현재 Antigravity 작성·Codex 독립 검토 [PR #68](https://github.com/preon-team/preon/pull/68)로 진행 중이다. #3의 미수락 초대·계정 매핑과 별도 호스팅/파일럿 관문을 유지한다. 아래 이전 현황은 시점별 이력이다.
 
 ## 2026-11-29 회의 확정 및 현재 작업 기준
 
