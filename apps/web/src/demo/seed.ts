@@ -457,6 +457,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     generatedByMockAi: false,
     status: "published",
     version: 1,
+    editRevision: 1,
     summaryCards: [
       "원칙 1 · 모든 일정 변경과 결정 근거는 개인 메신저가 아닌 팀 공유 보드에 1차 기록합니다.",
       "원칙 2 · HR 개인정보·서류는 전용 보안 경로로만 제출하며 외부 도구에 입력하지 않습니다.",
@@ -490,6 +491,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     generatedByMockAi: false,
     status: "published",
     version: 1,
+    editRevision: 1,
     summaryCards: [
       "변경 사항은 관련 팀 모두가 즉시 추적할 수 있는 단일 공유 위치에 남깁니다.",
     ],
@@ -529,6 +531,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     generatedByMockAi: false,
     status: "published",
     version: 1,
+    editRevision: 1,
     summaryCards: [
       "박도현 사수의 메신저 요청: “이번 주 금요일까지 신규 캠페인 관련 자료를 정리해 주세요.” (목적·결과물 형태·상세 범위 누락)",
     ],
@@ -597,6 +600,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     generatedByMockAi: false,
     status: "published",
     version: 1,
+    editRevision: 1,
     summaryCards: [
       "사내 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 박도현 사수 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
     ],
@@ -661,6 +665,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     generatedByMockAi: false,
     status: "published",
     version: 1,
+    editRevision: 1,
     summaryCards: [
       "신규 입사 준비 문서 v3 완성, 단 ‘장소 확인’은 윤하늘 매니저가 익일 오전까지 후속 진행 필요",
     ],

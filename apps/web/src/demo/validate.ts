@@ -231,6 +231,7 @@ function isValidContent(value: unknown): value is LearningContent {
     typeof value.generatedByMockAi === "boolean" &&
     CONTENT_STATUSES.has(value.status as ContentStatus) &&
     isPosInt(value.version) &&
+    isPosInt(value.editRevision) &&
     Array.isArray(value.summaryCards) &&
     value.summaryCards.length > 0 &&
     value.summaryCards.every(isNonEmptyString) &&

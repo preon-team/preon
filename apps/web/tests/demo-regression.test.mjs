@@ -748,6 +748,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       title: "SYNTH_PUBLISHED_AUDIT",
       status: "draft",
       version: 1,
+      editRevision: 1,
       summaryCards: ["원본 검토 문장"],
       updatedAt: "2026-11-30 01:00",
     };
@@ -762,7 +763,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     );
     assert.equal(addDraft.ok, true);
 
-    // Normal draft edit succeeds
+    // Normal draft edit succeeds and increments per-content editRevision
     const validEdit = engineMod.commitDemoMutation(
       storage,
       addDraft.state,
@@ -773,10 +774,15 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
           "SYNTH_PUBLISHED_AUDIT",
           "검토 완료된 초안 문장",
           1,
-          "2026-11-30 01:00",
+          1,
         ),
     );
     assert.equal(validEdit.ok, true);
+    assert.equal(
+      validEdit.state.contents.find((c) => c.id === "cnt-audit-draft")
+        .editRevision,
+      2,
+    );
     assert.deepEqual(
       validEdit.state.contents.find((c) => c.id === "cnt-audit-draft")
         .summaryCards,
@@ -965,6 +971,200 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.equal(
       explicitOverwrite.state.preboardingConfig.welcomeHeadline,
       "관리자 A 명시적 덮어쓰기",
+    );
+  });
+
+  it("DEMO72-R2-01: rejects stale same-minute concurrent draft edits via monotonic editRevision and succeeds after reloading latest revision", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const draft = {
+      ...s0.contents[0],
+      id: "cnt-same-minute",
+      title: "SYNTH_SAME_MINUTE",
+      status: "draft",
+      version: 1,
+      editRevision: 1,
+      summaryCards: ["초기 초안"],
+      updatedAt: engineMod.nowFull(),
+    };
+    const added = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAiDraftAppend(prev, draft, "B", prev.resetEpoch, "local"),
+    );
+    assert.equal(added.ok, true);
+
+    // Both Tab A and Tab B open editor at version=1, editRevision=1 within the SAME clock minute
+    const openedEditRev = 1;
+
+    // Tab A saves FIRST_EDIT -> editRevision advances 1 -> 2 (updatedAt string identical minute!)
+    const saveA = engineMod.commitDemoMutation(storage, added.state, (prev) =>
+      engineMod.buildUpdateDraftSummary(
+        prev,
+        "cnt-same-minute",
+        "SYNTH_SAME_MINUTE",
+        "FIRST_EDIT",
+        1,
+        openedEditRev,
+      ),
+    );
+    assert.equal(saveA.ok, true);
+    const afterA = saveA.state.contents.find((c) => c.id === "cnt-same-minute");
+    assert.equal(afterA.editRevision, 2);
+    assert.deepEqual(afterA.summaryCards, ["FIRST_EDIT"]);
+
+    // Tab B received global state sync via storage event, still submits stale form with openedEditRev=1 -> MUST BE REJECTED!
+    const staleSaveB = engineMod.commitDemoMutation(
+      storage,
+      saveA.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-same-minute",
+          "SYNTH_SAME_MINUTE",
+          "STALE_SECOND_EDIT",
+          1,
+          openedEditRev,
+        ),
+    );
+    assert.equal(staleSaveB.ok, false);
+    assert.equal(staleSaveB.kind, "rejected");
+    assert.deepEqual(
+      staleSaveB.state.contents.find((c) => c.id === "cnt-same-minute")
+        .summaryCards,
+      ["FIRST_EDIT"],
+    );
+
+    // Unrelated content edit does NOT invalidate cnt-same-minute's editRevision=2
+    const unrelatedFork = engineMod.commitDemoMutation(
+      storage,
+      staleSaveB.state,
+      (prev) => engineMod.buildForkContentAsNewDraft(prev, "cnt-welcome"),
+    );
+    assert.equal(unrelatedFork.ok, true);
+
+    // After reloading latest editRevision=2, Tab B saves cleanly -> editRevision=3
+    const freshSaveB = engineMod.commitDemoMutation(
+      storage,
+      unrelatedFork.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-same-minute",
+          "SYNTH_SAME_MINUTE",
+          "FIRST_EDIT\nRELOADED_SECOND_EDIT",
+          1,
+          2,
+        ),
+    );
+    assert.equal(freshSaveB.ok, true);
+    const afterB = freshSaveB.state.contents.find(
+      (c) => c.id === "cnt-same-minute",
+    );
+    assert.equal(afterB.editRevision, 3);
+    assert.deepEqual(afterB.summaryCards, [
+      "FIRST_EDIT",
+      "RELOADED_SECOND_EDIT",
+    ]);
+  });
+
+  it("DEMO72-R2-02: fails closed with lock_unavailable when Web Locks is absent and catches re-entrant interleaving after final pre-write getItem", async () => {
+    // 1. Without navigator.locks and without injected test lockProvider -> MUST FAIL CLOSED (no silent write!)
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const navObj = globalThis.navigator;
+    const prevLocksDesc = navObj
+      ? Object.getOwnPropertyDescriptor(navObj, "locks")
+      : undefined;
+
+    try {
+      if (navObj) {
+        Object.defineProperty(navObj, "locks", {
+          value: undefined,
+          configurable: true,
+        });
+      }
+      assert.equal(engineMod.isWebLocksSupported(), false);
+
+      const [writer1, writer2] = await Promise.all([
+        engineMod.commitDemoMutationLocked(storage, s0, (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "UNSAFE_WRITER_1" },
+          message: "w1",
+        })),
+        engineMod.commitDemoMutationLocked(storage, s0, (prev) => ({
+          ok: true,
+          next: { ...prev, companyName: "UNSAFE_WRITER_2" },
+          message: "w2",
+        })),
+      ]);
+      assert.equal(writer1.ok, false);
+      assert.equal(writer1.kind, "lock_unavailable");
+      assert.equal(writer2.ok, false);
+      assert.equal(writer2.kind, "lock_unavailable");
+      assert.equal(
+        engineMod.readValidDiskState(storage).companyName,
+        "한빛테크",
+      );
+      assert.equal(engineMod.readValidDiskState(storage).revision, 1);
+    } finally {
+      if (navObj && prevLocksDesc) {
+        Object.defineProperty(navObj, "locks", prevLocksDesc);
+      }
+    }
+
+    // 2. Exact Codex second-getItem (final pre-write check) interleaving reproduction:
+    //    B completes full read+write+verify right after A's SECOND getItem -> A MUST conflict & preserve B!
+    const backing = createMemoryStorage();
+    const { state: base } = engineMod.loadPersistedDemoState(backing);
+    const tabA = JSON.parse(JSON.stringify(base));
+    const tabB = JSON.parse(JSON.stringify(base));
+
+    let aGetCalls = 0;
+    let resB = null;
+    const secondGetInterleaveAdapter = {
+      getItem(key) {
+        const val = backing.getItem(key);
+        if (key === engineMod.STORAGE_KEY) {
+          aGetCalls += 1;
+          if (aGetCalls === 2) {
+            resB = engineMod.commitDemoMutation(backing, tabB, (prev) => ({
+              ok: true,
+              next: { ...prev, companyName: "SYNTH_B_SECOND_GET" },
+              message: "B wrote after A final pre-write getItem",
+            }));
+          }
+        }
+        return val;
+      },
+      setItem(key, value) {
+        backing.setItem(key, value);
+      },
+    };
+
+    const resA = engineMod.commitDemoMutation(
+      secondGetInterleaveAdapter,
+      tabA,
+      (prev) => ({
+        ok: true,
+        next: {
+          ...prev,
+          preboardingConfig: {
+            ...prev.preboardingConfig,
+            welcomeHeadline: "SYNTH_A_OVERWRITE_ATTEMPT",
+          },
+        },
+        message: "A attempted write",
+      }),
+    );
+
+    assert.equal(resB.ok, true);
+    assert.equal(resA.ok, false);
+    assert.equal(resA.kind, "conflict");
+    const finalDisk = engineMod.readValidDiskState(backing);
+    assert.equal(finalDisk.companyName, "SYNTH_B_SECOND_GET");
+    assert.notEqual(
+      finalDisk.preboardingConfig.welcomeHeadline,
+      "SYNTH_A_OVERWRITE_ATTEMPT",
     );
   });
 });

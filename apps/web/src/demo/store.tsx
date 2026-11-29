@@ -41,7 +41,6 @@ import {
   buildUpdateDraftSummary,
   buildUpdatePreboardingConfig,
   commitDemoMutationLocked,
-  createBrowserLockProvider,
   loadPersistedDemoState,
   nowFull,
   readValidDiskState,
@@ -55,7 +54,13 @@ import { parseDemoState } from "./validate";
 export interface ActionFeedback {
   ok: boolean;
   message: string;
-  kind?: "committed" | "conflict" | "storage_error" | "rejected" | undefined;
+  kind?:
+    | "committed"
+    | "conflict"
+    | "storage_error"
+    | "rejected"
+    | "lock_unavailable"
+    | undefined;
 }
 
 export interface DemoContextValue {
@@ -105,7 +110,7 @@ export interface DemoContextValue {
     title: string,
     summaryText: string,
     expectedVersion?: number,
-    expectedUpdatedAt?: string,
+    expectedEditRevision?: number,
   ) => Promise<ActionFeedback>;
   forkContentAsNewDraft: (contentId: string) => Promise<ActionFeedback>;
   approveContent: (contentId: string) => Promise<ActionFeedback>;
@@ -174,7 +179,6 @@ export interface DemoContextValue {
 }
 
 const DemoContext = createContext<DemoContextValue | null>(null);
-const browserLockProvider = createBrowserLockProvider();
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const initialLoad = useRef<ReturnType<typeof loadPersistedDemoState> | null>(
@@ -254,7 +258,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         buildNext,
         {
           forceReset: options?.forceReset,
-          lockProvider: browserLockProvider,
         },
       );
 
@@ -439,7 +442,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     title: string,
     summaryText: string,
     expectedVersion?: number,
-    expectedUpdatedAt?: string,
+    expectedEditRevision?: number,
   ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildUpdateDraftSummary(
@@ -448,7 +451,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         title,
         summaryText,
         expectedVersion,
-        expectedUpdatedAt,
+        expectedEditRevision,
       ),
     );
   }
@@ -472,7 +475,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           ...prev,
           contents: prev.contents.map((c) =>
             c.id === contentId
-              ? { ...c, status: "approved", updatedAt: nowFull() }
+              ? {
+                  ...c,
+                  status: "approved",
+                  editRevision: c.editRevision + 1,
+                  updatedAt: nowFull(),
+                }
               : c,
           ),
           auditLogs: appendAudit(
@@ -504,7 +512,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           ...prev,
           contents: prev.contents.map((c) =>
             c.id === contentId
-              ? { ...c, status: "published", updatedAt: nowFull() }
+              ? {
+                  ...c,
+                  status: "published",
+                  editRevision: c.editRevision + 1,
+                  updatedAt: nowFull(),
+                }
               : c,
           ),
           auditLogs: appendAudit(

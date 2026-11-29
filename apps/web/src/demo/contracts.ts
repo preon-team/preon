@@ -30,6 +30,7 @@ export interface LearningContent {
   generatedByMockAi: boolean;
   status: ContentStatus;
   version: number;
+  editRevision: number;
   summaryCards: string[];
   steps: LearningStep[];
   updatedAt: string;

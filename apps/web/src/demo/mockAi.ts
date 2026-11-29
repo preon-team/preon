@@ -140,6 +140,7 @@ export async function generateMockAiDraft(
       generatedByMockAi: true,
       status: "draft",
       version: 1,
+      editRevision: 1,
       summaryCards,
       steps,
       updatedAt: formatNow(),

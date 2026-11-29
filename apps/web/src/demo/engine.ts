@@ -35,19 +35,29 @@ export interface LoadStateResult {
 
 export interface CommitResult {
   ok: boolean;
-  kind: "committed" | "conflict" | "storage_error" | "rejected";
+  kind:
+    | "committed"
+    | "conflict"
+    | "storage_error"
+    | "rejected"
+    | "lock_unavailable";
   state: DemoState;
   message: string;
   idempotent?: boolean | undefined;
 }
 
 let writeSeq = 0;
+let completedSyncCommitSeq = 0;
 
 export function createWriteId(revision: number): string {
   writeSeq += 1;
   return `w-r${revision}-${Date.now().toString(36)}-${writeSeq.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * In-process FIFO lock provider intended ONLY for single-process deterministic
+ * unit tests. Not used as a browser fallback for cross-tab Web Locks.
+ */
 export function createInMemoryLockProvider(): ExclusiveLockProvider {
   const queues = new Map<string, Promise<unknown>>();
   return {
@@ -76,8 +86,6 @@ export function createInMemoryLockProvider(): ExclusiveLockProvider {
   };
 }
 
-const fallbackLockProvider = createInMemoryLockProvider();
-
 interface WebLocksApi {
   request<T>(
     name: string,
@@ -95,17 +103,27 @@ function getNavigatorLocks(): WebLocksApi | null {
   return null;
 }
 
-export function createBrowserLockProvider(): ExclusiveLockProvider {
+export function isWebLocksSupported(): boolean {
+  return getNavigatorLocks() !== null;
+}
+
+const LOCK_UNAVAILABLE_MESSAGE =
+  "저장 차단: 현재 브라우저 환경은 탭 간 동시 쓰기 잠금(Web Locks API)을 지원하지 않아 데이터 손실 방지를 위해 저장을 거부했습니다. 최신 Chrome 또는 localhost 환경에서 실행해 주세요.";
+
+/**
+ * Origin-wide browser exclusive lock backed strictly by Web Locks API.
+ * Throws if Web Locks is unavailable rather than falling back to an unsafe
+ * tab-local queue.
+ */
+export function createBrowserLockProvider(): ExclusiveLockProvider | null {
+  const locks = getNavigatorLocks();
+  if (!locks) return null;
   return {
     async runExclusive<T>(
       lockName: string,
       fn: () => Promise<T> | T,
     ): Promise<T> {
-      const locks = getNavigatorLocks();
-      if (locks) {
-        return locks.request(lockName, { mode: "exclusive" }, () => fn());
-      }
-      return fallbackLockProvider.runExclusive(lockName, fn);
+      return locks.request(lockName, { mode: "exclusive" }, () => fn());
     },
   };
 }
@@ -224,6 +242,7 @@ export function commitDemoMutation(
   },
   options?: { forceReset?: boolean | undefined },
 ): CommitResult {
+  const entryCommitSeq = completedSyncCommitSeq;
   let diskState: DemoState | null = null;
   try {
     const raw = storage.getItem(STORAGE_KEY);
@@ -298,6 +317,17 @@ export function commitDemoMutation(
         message: CONFLICT_MESSAGE,
       };
     }
+    // Re-entrant synchronous interleaving guard: detects a commit that ran
+    // inside the final pre-write getItem hook right before setItem.
+    if (completedSyncCommitSeq !== entryCommitSeq) {
+      const latestAfterRace = readValidDiskState(storage);
+      return {
+        ok: false,
+        kind: "conflict",
+        state: latestAfterRace ?? preWriteDisk ?? currentState,
+        message: CONFLICT_MESSAGE,
+      };
+    }
   }
 
   const baseRevision = Math.max(
@@ -322,6 +352,8 @@ export function commitDemoMutation(
         "저장 실패: 브라우저 저장소에 기록하지 못해 변경을 적용하지 않았습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.",
     };
   }
+
+  completedSyncCommitSeq += 1;
 
   // Post-write read-back check: verifies our writeId actually won if another writer raced setItem
   const verifiedDisk = readValidDiskState(storage);
@@ -358,6 +390,14 @@ export async function commitDemoMutationLocked(
   },
 ): Promise<CommitResult> {
   const provider = options?.lockProvider ?? createBrowserLockProvider();
+  if (!provider) {
+    return {
+      ok: false,
+      kind: "lock_unavailable",
+      state: currentState,
+      message: LOCK_UNAVAILABLE_MESSAGE,
+    };
+  }
   const lockName = options?.lockName ?? STORAGE_LOCK_NAME;
   return provider.runExclusive(lockName, () =>
     commitDemoMutation(storage, currentState, buildNext, {
@@ -419,7 +459,7 @@ export function buildUpdateDraftSummary(
   title: string,
   summaryText: string,
   expectedVersion?: number,
-  expectedUpdatedAt?: string,
+  expectedEditRevision?: number,
 ) {
   const trimmedTitle = title.trim();
   const cards = summaryText
@@ -451,16 +491,17 @@ export function buildUpdateDraftSummary(
     };
   }
   if (
-    expectedUpdatedAt !== undefined &&
-    target.updatedAt !== expectedUpdatedAt
+    expectedEditRevision !== undefined &&
+    target.editRevision !== expectedEditRevision
   ) {
     return {
       ok: false,
       message:
-        "편집 충돌: 다른 탭에서 해당 초안이 먼저 수정되었습니다. 최신 내용을 확인한 뒤 다시 저장해 주세요.",
+        "편집 충돌: 다른 탭에서 해당 초안이 먼저 수정되었습니다. ‘최신 초안 불러오기’로 최신 내용을 확인한 뒤 다시 저장해 주세요.",
     };
   }
   const updatedAt = nowFull();
+  const nextEditRevision = target.editRevision + 1;
   return {
     ok: true,
     next: {
@@ -471,6 +512,7 @@ export function buildUpdateDraftSummary(
               ...c,
               title: trimmedTitle,
               summaryCards: cards,
+              editRevision: nextEditRevision,
               updatedAt,
             }
           : c,
@@ -480,7 +522,7 @@ export function buildUpdateDraftSummary(
         "CA",
         "정민호 (HR)",
         "초안 수정",
-        `${trimmedTitle} (v${target.version} 초안 요약 수정)`,
+        `${trimmedTitle} (v${target.version} · 개정 r${nextEditRevision})`,
       ),
     },
     message: "초안 내용을 저장했습니다.",
@@ -500,6 +542,7 @@ export function buildForkContentAsNewDraft(prev: DemoState, contentId: string) {
     title: `${target.title} (v${nextVersion} 개정 초안)`,
     status: "draft",
     version: nextVersion,
+    editRevision: 1,
     summaryCards: [...target.summaryCards],
     steps: target.steps.map((st) => ({
       ...st,

@@ -23,14 +23,15 @@ export function AdminStudioView() {
   const [editingVersion, setEditingVersion] = useState<number | undefined>(
     undefined,
   );
-  const [editingUpdatedAt, setEditingUpdatedAt] = useState<string | undefined>(
-    undefined,
-  );
+  const [editingEditRevision, setEditingEditRevision] = useState<
+    number | undefined
+  >(undefined);
   const [editTitle, setEditTitle] = useState("");
   const [editSummary, setEditSummary] = useState("");
   const [editConflictNotice, setEditConflictNotice] = useState<string | null>(
     null,
   );
+  const [draftStaleConflict, setDraftStaleConflict] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
@@ -47,26 +48,40 @@ export function AdminStudioView() {
     }
   }, [state.sources, sourceId]);
 
-  // DEMO72-V3-02: If a draft being edited becomes approved/published in another tab,
-  // immediately exit edit mode and notify the user instead of allowing in-place mutation.
+  // DEMO72-V3-02 & DEMO72-R2-01:
+  // - If the edited draft becomes approved/published in another tab, exit edit mode immediately.
+  // - If another tab saves a newer editRevision of the same draft (even within the same clock minute),
+  //   flag an explicit conflict and require reloading the latest draft before saving.
   useEffect(() => {
     if (!editingId) return;
     const current = state.contents.find((c) => c.id === editingId);
     if (!current) {
       setEditingId(null);
       setEditingVersion(undefined);
-      setEditingUpdatedAt(undefined);
+      setEditingEditRevision(undefined);
+      setDraftStaleConflict(false);
       return;
     }
     if (current.status !== "draft") {
       setEditingId(null);
       setEditingVersion(undefined);
-      setEditingUpdatedAt(undefined);
+      setEditingEditRevision(undefined);
+      setDraftStaleConflict(false);
       setEditConflictNotice(
         `‘${current.title}’이(가) 다른 탭에서 ${contentStatusLabel(current.status)} 상태로 전환되어 초안 편집을 종료했습니다. 게시본을 개정하려면 ‘새 초안 버전 생성’을 사용해 주세요.`,
       );
+      return;
     }
-  }, [editingId, state.contents]);
+    if (
+      editingEditRevision !== undefined &&
+      current.editRevision !== editingEditRevision
+    ) {
+      setDraftStaleConflict(true);
+      setEditConflictNotice(
+        `‘${current.title}’ 초안이 다른 탭에서 먼저 수정되었습니다 (개정 r${editingEditRevision} → r${current.editRevision}). 덮어쓰기를 방지하려면 ‘최신 초안 불러오기’ 후 다시 저장해 주세요.`,
+      );
+    }
+  }, [editingId, editingEditRevision, state.contents]);
 
   return (
     <div className="biz-stack">
@@ -228,6 +243,13 @@ export function AdminStudioView() {
 
                   {isEditingThisDraft ? (
                     <div className="form-stack" style={{ marginTop: 8 }}>
+                      {draftStaleConflict && (
+                        <div className="alert-banner alert-warn" role="alert">
+                          다른 탭에서 이 초안이 먼저 수정되었습니다(최신 개정 r
+                          {c.editRevision}). 최신 내용을 불러온 뒤 다시 편집해
+                          주세요.
+                        </div>
+                      )}
                       <input
                         type="text"
                         value={editTitle}
@@ -248,26 +270,45 @@ export function AdminStudioView() {
                               editTitle,
                               editSummary,
                               editingVersion,
-                              editingUpdatedAt,
+                              editingEditRevision,
                             );
                             if (res.ok) {
                               setEditingId(null);
                               setEditingVersion(undefined);
-                              setEditingUpdatedAt(undefined);
-                            } else if (res.kind === "conflict") {
+                              setEditingEditRevision(undefined);
+                              setDraftStaleConflict(false);
+                              setEditConflictNotice(null);
+                            } else {
                               setEditConflictNotice(res.message);
                             }
                           }}
                         >
                           수정 저장
                         </button>
+                        {draftStaleConflict && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              setEditTitle(c.title);
+                              setEditSummary(c.summaryCards.join("\n"));
+                              setEditingVersion(c.version);
+                              setEditingEditRevision(c.editRevision);
+                              setDraftStaleConflict(false);
+                              setEditConflictNotice(null);
+                            }}
+                          >
+                            최신 초안 불러오기
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => {
                             setEditingId(null);
                             setEditingVersion(undefined);
-                            setEditingUpdatedAt(undefined);
+                            setEditingEditRevision(undefined);
+                            setDraftStaleConflict(false);
                           }}
                         >
                           취소
@@ -292,9 +333,10 @@ export function AdminStudioView() {
                             className="btn btn-secondary btn-sm"
                             onClick={() => {
                               setEditConflictNotice(null);
+                              setDraftStaleConflict(false);
                               setEditingId(c.id);
                               setEditingVersion(c.version);
-                              setEditingUpdatedAt(c.updatedAt);
+                              setEditingEditRevision(c.editRevision);
                               setEditTitle(c.title);
                               setEditSummary(c.summaryCards.join("\n"));
                             }}
