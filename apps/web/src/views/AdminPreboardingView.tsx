@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import type { FirstDayEvent } from "../demo/contracts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FirstDayEvent, PreboardingConfig } from "../demo/contracts";
+import { preboardingConfigFingerprint } from "../demo/engine";
 import { useDemo } from "../demo/store";
 
 export function AdminPreboardingView() {
@@ -26,26 +27,83 @@ export function AdminPreboardingView() {
     cfg.firstDaySchedule,
   );
 
+  // Track the exact config snapshot this form was hydrated from (DEMO72-V3-04)
+  const [loadedConfig, setLoadedConfig] = useState<PreboardingConfig>(cfg);
+  const loadedFingerprintRef = useRef<string>(
+    preboardingConfigFingerprint(cfg),
+  );
+  const [hasExternalConflict, setHasExternalConflict] = useState(false);
+
   // New schedule item inputs
   const [newTime, setNewTime] = useState("15:30");
   const [newTitle, setNewTitle] = useState("");
   const [newPlace, setNewPlace] = useState("2층 소속팀 업무 공간");
   const [newPerson, setNewPerson] = useState("윤하늘 · 버디");
 
-  useEffect(() => {
-    setWelcomeHeadline(cfg.welcomeHeadline);
-    setWelcomeSubcopy(cfg.welcomeSubcopy);
-    setFirstDayTime(cfg.firstDayTime);
-    setFirstDayLocation(cfg.firstDayLocation);
-    setFirstDayPrepItems(cfg.firstDayPrepItems);
-    setWelcomeKitEnabled(cfg.welcomeKitEnabled);
-    setWelcomeKitTitle(cfg.welcomeKitTitle);
-    setWelcomeKitDescription(cfg.welcomeKitDescription);
-    setSchedule(cfg.firstDaySchedule);
-  }, [cfg]);
+  const isDirty = useMemo(() => {
+    return (
+      welcomeHeadline !== loadedConfig.welcomeHeadline ||
+      welcomeSubcopy !== loadedConfig.welcomeSubcopy ||
+      firstDayTime !== loadedConfig.firstDayTime ||
+      firstDayLocation !== loadedConfig.firstDayLocation ||
+      firstDayPrepItems !== loadedConfig.firstDayPrepItems ||
+      welcomeKitEnabled !== loadedConfig.welcomeKitEnabled ||
+      welcomeKitTitle !== loadedConfig.welcomeKitTitle ||
+      welcomeKitDescription !== loadedConfig.welcomeKitDescription ||
+      JSON.stringify(schedule) !== JSON.stringify(loadedConfig.firstDaySchedule)
+    );
+  }, [
+    welcomeHeadline,
+    welcomeSubcopy,
+    firstDayTime,
+    firstDayLocation,
+    firstDayPrepItems,
+    welcomeKitEnabled,
+    welcomeKitTitle,
+    welcomeKitDescription,
+    schedule,
+    loadedConfig,
+  ]);
 
-  function handleSaveAll() {
-    updatePreboardingConfig({
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  function hydrateFromConfig(nextCfg: PreboardingConfig) {
+    setWelcomeHeadline(nextCfg.welcomeHeadline);
+    setWelcomeSubcopy(nextCfg.welcomeSubcopy);
+    setFirstDayTime(nextCfg.firstDayTime);
+    setFirstDayLocation(nextCfg.firstDayLocation);
+    setFirstDayPrepItems(nextCfg.firstDayPrepItems);
+    setWelcomeKitEnabled(nextCfg.welcomeKitEnabled);
+    setWelcomeKitTitle(nextCfg.welcomeKitTitle);
+    setWelcomeKitDescription(nextCfg.welcomeKitDescription);
+    setSchedule(nextCfg.firstDaySchedule);
+    setLoadedConfig(nextCfg);
+    loadedFingerprintRef.current = preboardingConfigFingerprint(nextCfg);
+    setHasExternalConflict(false);
+  }
+
+  // DEMO72-V3-04: Only react when preboardingConfig content genuinely changes.
+  // Unrelated Employee tab actions (steps/docs/learning) keep the same config fingerprint
+  // and NEVER reset an unsaved admin form.
+  const incomingFingerprint = useMemo(
+    () => preboardingConfigFingerprint(cfg),
+    [cfg],
+  );
+
+  useEffect(() => {
+    if (incomingFingerprint === loadedFingerprintRef.current) {
+      return;
+    }
+    if (!isDirtyRef.current) {
+      hydrateFromConfig(cfg);
+    } else {
+      setHasExternalConflict(true);
+    }
+  }, [incomingFingerprint, cfg]);
+
+  async function handleSaveAll(forceOverwrite = false) {
+    const patch: Partial<PreboardingConfig> = {
       welcomeHeadline,
       welcomeSubcopy,
       firstDayTime,
@@ -55,7 +113,26 @@ export function AdminPreboardingView() {
       welcomeKitTitle,
       welcomeKitDescription,
       firstDaySchedule: schedule,
+    };
+    const res = await updatePreboardingConfig(patch, {
+      expectedFingerprint: loadedFingerprintRef.current,
+      forceOverwrite,
     });
+    if (res.ok) {
+      const merged: PreboardingConfig = {
+        ...cfg,
+        ...patch,
+        welcomeHeadline: welcomeHeadline.trim(),
+        welcomeSubcopy: welcomeSubcopy.trim(),
+        firstDayLocation: firstDayLocation.trim(),
+        firstDayTime: firstDayTime.trim(),
+      };
+      setLoadedConfig(merged);
+      loadedFingerprintRef.current = preboardingConfigFingerprint(merged);
+      setHasExternalConflict(false);
+    } else if (res.kind === "conflict" || res.message.includes("설정 충돌")) {
+      setHasExternalConflict(true);
+    }
   }
 
   function handleAddSchedule() {
@@ -94,14 +171,43 @@ export function AdminPreboardingView() {
             <code>/employee</code>)에 즉시 반영됩니다.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={handleSaveAll}
-        >
-          변경 사항 저장 및 반영
-        </button>
+        <div className="hero-actions">
+          {isDirty && <span className="pill pill-warn">미저장 편집 중</span>}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void handleSaveAll(false)}
+          >
+            변경 사항 저장 및 반영
+          </button>
+        </div>
       </div>
+
+      {hasExternalConflict && (
+        <div className="toast-banner alert-warn" role="alert">
+          <span>
+            다른 관리자 탭에서 프리보딩 설정이 먼저 저장되었습니다. 작성 중인
+            편집 내용은 보호되고 있습니다. 최신 설정을 불러오거나 내 편집
+            내용으로 덮어써 저장해 주세요.
+          </span>
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => hydrateFromConfig(cfg)}
+            >
+              최신 저장본 불러오기
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void handleSaveAll(true)}
+            >
+              내 편집 내용으로 덮어써 저장
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Summary KPIs */}
       <div className="kpi-grid">
@@ -338,7 +444,7 @@ export function AdminPreboardingView() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={handleSaveAll}
+                  onClick={() => void handleSaveAll(false)}
                 >
                   변경 사항 저장 및 반영
                 </button>

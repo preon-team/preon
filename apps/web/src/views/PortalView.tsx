@@ -40,9 +40,11 @@ export function PortalView() {
   } = useDemo();
   const navigate = useNavigate();
 
-  function launchScenario(hireId: string, path: string) {
-    setActiveHire(hireId);
-    navigate(path);
+  async function launchScenario(hireId: string, path: string) {
+    const res = await setActiveHire(hireId);
+    if (res.ok) {
+      navigate(path);
+    }
   }
 
   return (

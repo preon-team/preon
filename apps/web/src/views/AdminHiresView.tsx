@@ -387,11 +387,11 @@ export function AdminHiresView() {
         <form
           className="form-stack"
           style={{ marginTop: 14 }}
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const parsedVer =
               newJourneyMode === "unassigned" ? null : Number(newJourneyMode);
-            const res = registerSyntheticHire(
+            const res = await registerSyntheticHire(
               newName,
               newRole,
               newDept,

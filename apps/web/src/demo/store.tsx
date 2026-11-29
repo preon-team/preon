@@ -28,6 +28,7 @@ import {
   buildCompletePreboardingStep,
   buildDiscoverSpace,
   buildFinishPreboarding,
+  buildForkContentAsNewDraft,
   buildRegisterSyntheticHire,
   buildResetState,
   buildSaveLearningCheckpoint,
@@ -37,11 +38,14 @@ import {
   buildSetPreboardingStep,
   buildStartOnboardingPhase,
   buildSubmitSyntheticDocument,
+  buildUpdateDraftSummary,
   buildUpdatePreboardingConfig,
-  commitDemoMutation,
+  commitDemoMutationLocked,
+  createBrowserLockProvider,
   loadPersistedDemoState,
   nowFull,
   readValidDiskState,
+  shouldSyncIncomingState,
   STORAGE_KEY,
 } from "./engine";
 import { generateMockAiDraft } from "./mockAi";
@@ -51,6 +55,7 @@ import { parseDemoState } from "./validate";
 export interface ActionFeedback {
   ok: boolean;
   message: string;
+  kind?: "committed" | "conflict" | "storage_error" | "rejected" | undefined;
 }
 
 export interface DemoContextValue {
@@ -58,26 +63,38 @@ export interface DemoContextValue {
   activeHire: SyntheticHire;
   lastNotice: ActionFeedback | null;
   clearNotice: () => void;
-  resetDemo: () => ActionFeedback;
-  setActiveHire: (hireId: string) => void;
-  setReviewerAccessMode: (mode: "assigned" | "unassigned") => ActionFeedback;
-  setPreboardingStep: (hireId: string, step: number) => ActionFeedback;
+  resetDemo: () => Promise<ActionFeedback>;
+  setActiveHire: (hireId: string) => Promise<ActionFeedback>;
+  setReviewerAccessMode: (
+    mode: "assigned" | "unassigned",
+  ) => Promise<ActionFeedback>;
+  setPreboardingStep: (hireId: string, step: number) => Promise<ActionFeedback>;
   completePreboardingStep: (
     hireId: string,
     step: number,
     advanceToNext?: boolean,
-  ) => ActionFeedback;
-  acceptOffer: (hireId: string, signatureName?: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  acceptOffer: (
+    hireId: string,
+    signatureName?: string,
+  ) => Promise<ActionFeedback>;
   selectWelcomeKit: (
     hireId: string,
     choice: WelcomeKitChoice,
-  ) => ActionFeedback;
-  finishPreboarding: (hireId: string) => ActionFeedback;
-  startOnboardingPhase: (hireId: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  finishPreboarding: (hireId: string) => Promise<ActionFeedback>;
+  startOnboardingPhase: (hireId: string) => Promise<ActionFeedback>;
   updatePreboardingConfig: (
     patch: Partial<PreboardingConfig>,
-  ) => ActionFeedback;
-  recordDiscoveredSpace: (hireId: string, spaceId: string) => ActionFeedback;
+    options?: {
+      expectedFingerprint?: string | undefined;
+      forceOverwrite?: boolean | undefined;
+    },
+  ) => Promise<ActionFeedback>;
+  recordDiscoveredSpace: (
+    hireId: string,
+    spaceId: string,
+  ) => Promise<ActionFeedback>;
   createAiDraft: (
     sourceId: string,
     kind: ContentKind,
@@ -87,67 +104,77 @@ export interface DemoContextValue {
     contentId: string,
     title: string,
     summaryText: string,
-  ) => ActionFeedback;
-  approveContent: (contentId: string) => ActionFeedback;
-  publishContent: (contentId: string) => ActionFeedback;
+    expectedVersion?: number,
+    expectedUpdatedAt?: string,
+  ) => Promise<ActionFeedback>;
+  forkContentAsNewDraft: (contentId: string) => Promise<ActionFeedback>;
+  approveContent: (contentId: string) => Promise<ActionFeedback>;
+  publishContent: (contentId: string) => Promise<ActionFeedback>;
   addActivityToDraftJourney: (
     contentId: string,
     stageId: StageId,
     zoneId: ZoneId,
     required: boolean,
-  ) => ActionFeedback;
-  toggleDraftActivityRequired: (activityId: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  toggleDraftActivityRequired: (activityId: string) => Promise<ActionFeedback>;
   updateDraftActivityZone: (
     activityId: string,
     zoneId: ZoneId,
-  ) => ActionFeedback;
-  removeDraftActivity: (activityId: string) => ActionFeedback;
-  publishDraftJourney: (titleOverride?: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  removeDraftActivity: (activityId: string) => Promise<ActionFeedback>;
+  publishDraftJourney: (titleOverride?: string) => Promise<ActionFeedback>;
   registerSyntheticHire: (
     name: string,
     roleTitle: string,
     department: string,
     journeyVersion: number | null,
     spaceEnabled: boolean,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
   assignJourneyToHire: (
     hireId: string,
     journeyVersion: number,
     spaceEnabled: boolean,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
   setHireSpaceEnabled: (
     hireId: string,
     spaceEnabled: boolean,
-  ) => ActionFeedback;
-  toggleChecklistItem: (hireId: string, itemId: string) => ActionFeedback;
-  visitExternalContract: (hireId: string, itemId: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  toggleChecklistItem: (
+    hireId: string,
+    itemId: string,
+  ) => Promise<ActionFeedback>;
+  visitExternalContract: (
+    hireId: string,
+    itemId: string,
+  ) => Promise<ActionFeedback>;
   confirmExternalContractByHr: (
     hireId: string,
     itemId: string,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
   submitSyntheticDocument: (
     docId: string,
     fileName: string,
     simulateScanFail: boolean,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
   reviewDocument: (
     docId: string,
     decision: "approved" | "changes_requested",
     reason: string,
-  ) => ActionFeedback;
-  sendResubmitNotice: (docId: string) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
+  sendResubmitNotice: (docId: string) => Promise<ActionFeedback>;
   saveLearningCheckpoint: (
     checkpoint: Omit<LearningCheckpoint, "updatedAt">,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
   completeActivity: (
     hireId: string,
     activityId: string,
     channel: "journey" | "space",
     attempts: number,
-  ) => ActionFeedback;
+  ) => Promise<ActionFeedback>;
 }
 
 const DemoContext = createContext<DemoContextValue | null>(null);
+const browserLockProvider = createBrowserLockProvider();
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const initialLoad = useRef<ReturnType<typeof loadPersistedDemoState> | null>(
@@ -174,11 +201,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       : null,
   );
 
-  const notify = useCallback((ok: boolean, message: string): ActionFeedback => {
-    const fb = { ok, message };
-    setLastNotice(fb);
-    return fb;
-  }, []);
+  const notify = useCallback(
+    (
+      ok: boolean,
+      message: string,
+      kind?: ActionFeedback["kind"],
+    ): ActionFeedback => {
+      const fb: ActionFeedback = { ok, message, kind };
+      setLastNotice(fb);
+      return fb;
+    },
+    [],
+  );
 
   const clearNotice = useCallback(() => {
     setLastNotice(null);
@@ -189,7 +223,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       const incoming = parseDemoState(event.newValue);
       if (!incoming) return;
-      if (incoming.revision !== stateRef.current.revision) {
+      if (shouldSyncIncomingState(stateRef.current, incoming, event.newValue)) {
         stateRef.current = incoming;
         resetEpochRef.current = incoming.resetEpoch;
         setState(incoming);
@@ -200,7 +234,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const runCommit = useCallback(
-    (
+    async (
       buildNext: (current: DemoState) => {
         ok: boolean;
         next?: DemoState | undefined;
@@ -212,12 +246,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         silentSuccess?: boolean | undefined;
         noticeOkOverride?: boolean | undefined;
       },
-    ): ActionFeedback => {
-      const result = commitDemoMutation(
+    ): Promise<ActionFeedback> => {
+      const expectedState = stateRef.current;
+      const result = await commitDemoMutationLocked(
         window.localStorage,
-        stateRef.current,
+        expectedState,
         buildNext,
-        { forceReset: options?.forceReset },
+        {
+          forceReset: options?.forceReset,
+          lockProvider: browserLockProvider,
+        },
       );
 
       if (result.state !== stateRef.current) {
@@ -227,14 +265,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       }
 
       if (!result.ok) {
-        return notify(false, result.message);
+        return notify(false, result.message, result.kind);
       }
 
       const feedbackOk = options?.noticeOkOverride ?? true;
       if (!options?.silentSuccess && result.message) {
-        return notify(feedbackOk, result.message);
+        return notify(feedbackOk, result.message, result.kind);
       }
-      return { ok: feedbackOk, message: result.message };
+      return { ok: feedbackOk, message: result.message, kind: result.kind };
     },
     [notify],
   );
@@ -244,27 +282,25 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     state.hires[0] ??
     createInitialDemoState().hires[0]!;
 
-  function resetDemo(): ActionFeedback {
-    const disk = readValidDiskState(window.localStorage);
-    const nextEpoch =
-      Math.max(stateRef.current.resetEpoch, disk?.resetEpoch ?? 0) + 1;
-    resetEpochRef.current = nextEpoch;
-
+  async function resetDemo(): Promise<ActionFeedback> {
+    resetEpochRef.current += 1;
     return runCommit(
-      (prev) => ({
-        ok: true,
-        next: {
-          ...buildResetState(prev, disk),
-          resetEpoch: nextEpoch,
-        },
-        message: "모든 체험 데이터를 초기 상태로 복원했습니다.",
-      }),
+      (prev) => {
+        const disk = readValidDiskState(window.localStorage);
+        const next = buildResetState(prev, disk);
+        resetEpochRef.current = next.resetEpoch;
+        return {
+          ok: true,
+          next,
+          message: "모든 체험 데이터를 초기 상태로 복원했습니다.",
+        };
+      },
       { forceReset: true },
     );
   }
 
-  function setActiveHire(hireId: string) {
-    runCommit(
+  async function setActiveHire(hireId: string): Promise<ActionFeedback> {
+    return runCommit(
       (prev) => {
         if (!prev.hires.some((h) => h.id === hireId)) {
           return { ok: false, message: "입사자를 찾을 수 없습니다." };
@@ -282,9 +318,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function setReviewerAccessMode(
+  async function setReviewerAccessMode(
     mode: "assigned" | "unassigned",
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => ({
       ok: true,
       next: {
@@ -307,52 +343,64 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }
 
-  function setPreboardingStep(hireId: string, step: number): ActionFeedback {
+  async function setPreboardingStep(
+    hireId: string,
+    step: number,
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => buildSetPreboardingStep(prev, hireId, step), {
       silentSuccess: true,
     });
   }
 
-  function completePreboardingStep(
+  async function completePreboardingStep(
     hireId: string,
     step: number,
     advanceToNext = true,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => buildCompletePreboardingStep(prev, hireId, step, advanceToNext),
       { silentSuccess: true },
     );
   }
 
-  function acceptOffer(hireId: string, signatureName?: string): ActionFeedback {
+  async function acceptOffer(
+    hireId: string,
+    signatureName?: string,
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => buildAcceptOffer(prev, hireId, signatureName));
   }
 
-  function selectWelcomeKit(
+  async function selectWelcomeKit(
     hireId: string,
     choice: WelcomeKitChoice,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => buildSelectWelcomeKit(prev, hireId, choice));
   }
 
-  function finishPreboarding(hireId: string): ActionFeedback {
+  async function finishPreboarding(hireId: string): Promise<ActionFeedback> {
     return runCommit((prev) => buildFinishPreboarding(prev, hireId));
   }
 
-  function startOnboardingPhase(hireId: string): ActionFeedback {
+  async function startOnboardingPhase(hireId: string): Promise<ActionFeedback> {
     return runCommit((prev) => buildStartOnboardingPhase(prev, hireId));
   }
 
-  function updatePreboardingConfig(
+  async function updatePreboardingConfig(
     patch: Partial<PreboardingConfig>,
-  ): ActionFeedback {
-    return runCommit((prev) => buildUpdatePreboardingConfig(prev, patch));
+    options?: {
+      expectedFingerprint?: string | undefined;
+      forceOverwrite?: boolean | undefined;
+    },
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildUpdatePreboardingConfig(prev, patch, options),
+    );
   }
 
-  function recordDiscoveredSpace(
+  async function recordDiscoveredSpace(
     hireId: string,
     spaceId: string,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => buildDiscoverSpace(prev, hireId, spaceId), {
       silentSuccess: true,
     });
@@ -380,52 +428,38 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       return null;
     }
 
-    const res = runCommit((prev) =>
+    const res = await runCommit((prev) =>
       buildAiDraftAppend(prev, content, kind, startedEpoch, disclaimer),
     );
     return res.ok ? content : null;
   }
 
-  function updateDraftSummary(
+  async function updateDraftSummary(
     contentId: string,
     title: string,
     summaryText: string,
-  ): ActionFeedback {
-    const trimmedTitle = title.trim();
-    const cards = summaryText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (!trimmedTitle || cards.length === 0) {
-      return notify(
-        false,
-        "콘텐츠 제목과 최소 1개 이상의 요약 문장을 입력해 주세요.",
-      );
-    }
-    return runCommit((prev) => {
-      const exists = prev.contents.some((c) => c.id === contentId);
-      if (!exists) return { ok: false, message: "콘텐츠를 찾을 수 없습니다." };
-      return {
-        ok: true,
-        next: {
-          ...prev,
-          contents: prev.contents.map((c) =>
-            c.id === contentId
-              ? {
-                  ...c,
-                  title: trimmedTitle,
-                  summaryCards: cards,
-                  updatedAt: nowFull(),
-                }
-              : c,
-          ),
-        },
-        message: "초안 내용을 저장했습니다.",
-      };
-    });
+    expectedVersion?: number,
+    expectedUpdatedAt?: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildUpdateDraftSummary(
+        prev,
+        contentId,
+        title,
+        summaryText,
+        expectedVersion,
+        expectedUpdatedAt,
+      ),
+    );
   }
 
-  function approveContent(contentId: string): ActionFeedback {
+  async function forkContentAsNewDraft(
+    contentId: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildForkContentAsNewDraft(prev, contentId));
+  }
+
+  async function approveContent(contentId: string): Promise<ActionFeedback> {
     return runCommit((prev) => {
       const target = prev.contents.find((c) => c.id === contentId);
       if (!target) return { ok: false, message: "콘텐츠를 찾을 수 없습니다." };
@@ -454,7 +488,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function publishContent(contentId: string): ActionFeedback {
+  async function publishContent(contentId: string): Promise<ActionFeedback> {
     return runCommit((prev) => {
       const target = prev.contents.find((c) => c.id === contentId);
       if (!target) return { ok: false, message: "콘텐츠를 찾을 수 없습니다." };
@@ -486,12 +520,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function addActivityToDraftJourney(
+  async function addActivityToDraftJourney(
     contentId: string,
     stageId: StageId,
     zoneId: ZoneId,
     required: boolean,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildAddActivityToDraftJourney(
         prev,
@@ -503,7 +537,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function toggleDraftActivityRequired(activityId: string): ActionFeedback {
+  async function toggleDraftActivityRequired(
+    activityId: string,
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => ({
         ok: true,
@@ -522,10 +558,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function updateDraftActivityZone(
+  async function updateDraftActivityZone(
     activityId: string,
     zoneId: ZoneId,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => ({
         ok: true,
@@ -544,7 +580,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function removeDraftActivity(activityId: string): ActionFeedback {
+  async function removeDraftActivity(
+    activityId: string,
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => ({
         ok: true,
@@ -563,7 +601,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function publishDraftJourney(titleOverride?: string): ActionFeedback {
+  async function publishDraftJourney(
+    titleOverride?: string,
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => {
       const requiredCount = prev.draftJourney.activities.filter(
         (a) => a.required,
@@ -615,13 +655,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function registerSyntheticHire(
+  async function registerSyntheticHire(
     name: string,
     roleTitle: string,
     department: string,
     journeyVersion: number | null,
     spaceEnabled: boolean,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildRegisterSyntheticHire(
         prev,
@@ -634,26 +674,29 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function assignJourneyToHire(
+  async function assignJourneyToHire(
     hireId: string,
     journeyVersion: number,
     spaceEnabled: boolean,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildAssignJourneyToHire(prev, hireId, journeyVersion, spaceEnabled),
     );
   }
 
-  function setHireSpaceEnabled(
+  async function setHireSpaceEnabled(
     hireId: string,
     spaceEnabled: boolean,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildSetHireSpaceEnabled(prev, hireId, spaceEnabled),
     );
   }
 
-  function toggleChecklistItem(hireId: string, itemId: string): ActionFeedback {
+  async function toggleChecklistItem(
+    hireId: string,
+    itemId: string,
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => ({
         ok: true,
@@ -678,10 +721,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function visitExternalContract(
+  async function visitExternalContract(
     hireId: string,
     itemId: string,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => {
       const hire = prev.hires.find((h) => h.id === hireId);
       if (!hire) return { ok: false, message: "입사자를 찾을 수 없습니다." };
@@ -715,10 +758,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function confirmExternalContractByHr(
+  async function confirmExternalContractByHr(
     hireId: string,
     itemId: string,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => {
       const hire = prev.hires.find((h) => h.id === hireId);
       if (!hire) return { ok: false, message: "입사자를 찾을 수 없습니다." };
@@ -751,11 +794,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function submitSyntheticDocument(
+  async function submitSyntheticDocument(
     docId: string,
     fileName: string,
     simulateScanFail: boolean,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit(
       (prev) => {
         const actor =
@@ -772,11 +815,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function reviewDocument(
+  async function reviewDocument(
     docId: string,
     decision: "approved" | "changes_requested",
     reason: string,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => {
       if (prev.reviewerAccessMode === "unassigned") {
         return {
@@ -846,24 +889,24 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function sendResubmitNotice(docId: string): ActionFeedback {
+  async function sendResubmitNotice(docId: string): Promise<ActionFeedback> {
     return runCommit((prev) => buildSendResubmitNotice(prev, docId));
   }
 
-  function saveLearningCheckpoint(
+  async function saveLearningCheckpoint(
     checkpoint: Omit<LearningCheckpoint, "updatedAt">,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) => buildSaveLearningCheckpoint(prev, checkpoint), {
       silentSuccess: true,
     });
   }
 
-  function completeActivity(
+  async function completeActivity(
     hireId: string,
     activityId: string,
     channel: "journey" | "space",
     attempts: number,
-  ): ActionFeedback {
+  ): Promise<ActionFeedback> {
     return runCommit((prev) =>
       buildCompleteActivity(prev, hireId, activityId, channel, attempts),
     );
@@ -889,6 +932,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         recordDiscoveredSpace,
         createAiDraft,
         updateDraftSummary,
+        forkContentAsNewDraft,
         approveContent,
         publishContent,
         addActivityToDraftJourney,

@@ -783,6 +783,7 @@ export function createInitialDemoState(): DemoState {
   return {
     version: 3,
     revision: 1,
+    writeId: "init-v3-r1",
     resetEpoch: 0,
     companyName: "한빛테크",
     activeHireId: "hire-jimin",

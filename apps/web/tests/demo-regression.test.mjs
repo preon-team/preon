@@ -560,4 +560,411 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       }
     }
   });
+
+  it("DEMO72-V3-01: prevents A-read/B-read/B-write/A-write lost update, detects same-revision payload divergence, and serializes concurrent doc/completion & reset races", async () => {
+    // 1. Exact Codex deterministic race: A reads rev 1 -> B reads & writes SYNTH_B -> A attempts SYNTH_A
+    const backing = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(backing);
+    const tabA = JSON.parse(JSON.stringify(s0));
+    const tabB = JSON.parse(JSON.stringify(s0));
+
+    let injectedB = false;
+    let resB = null;
+    const racingAdapterForA = {
+      getItem(key) {
+        const val = backing.getItem(key);
+        if (!injectedB && key === engineMod.STORAGE_KEY) {
+          injectedB = true;
+          resB = engineMod.commitDemoMutation(backing, tabB, (prev) => ({
+            ok: true,
+            next: { ...prev, companyName: "SYNTH_B" },
+            message: "B updated companyName",
+          }));
+        }
+        return val;
+      },
+      setItem(key, value) {
+        backing.setItem(key, value);
+      },
+    };
+
+    const resA = engineMod.commitDemoMutation(
+      racingAdapterForA,
+      tabA,
+      (prev) => ({
+        ok: true,
+        next: {
+          ...prev,
+          preboardingConfig: {
+            ...prev.preboardingConfig,
+            welcomeHeadline: "SYNTH_A",
+          },
+        },
+        message: "A updated headline",
+      }),
+    );
+
+    assert.equal(resB.ok, true);
+    assert.equal(resA.ok, false);
+    assert.equal(resA.kind, "conflict");
+    assert.equal(resA.state.companyName, "SYNTH_B");
+    const persisted = engineMod.readValidDiskState(backing);
+    assert.equal(persisted.companyName, "SYNTH_B");
+    assert.notEqual(persisted.preboardingConfig.welcomeHeadline, "SYNTH_A");
+
+    // 2. Same-revision different-payload storage sync detection
+    const sameRevA = {
+      ...persisted,
+      revision: 2,
+      writeId: "w-r2-branchA",
+      companyName: "BRANCH_A",
+    };
+    const sameRevB = {
+      ...persisted,
+      revision: 2,
+      writeId: "w-r2-branchB",
+      companyName: "BRANCH_B",
+    };
+    assert.equal(
+      engineMod.shouldSyncIncomingState(
+        sameRevA,
+        sameRevB,
+        JSON.stringify(sameRevB),
+      ),
+      true,
+    );
+
+    // 3. Concurrent two-tab doc submission + activity completion via commitDemoMutationLocked
+    const shared2 = createMemoryStorage();
+    const lockProvider = engineMod.createInMemoryLockProvider();
+    const { state: base2 } = engineMod.loadPersistedDemoState(shared2);
+    const snapDocTab = JSON.parse(JSON.stringify(base2));
+    const snapLearnTab = JSON.parse(JSON.stringify(base2));
+
+    const [docCommit, learnCommit] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapDocTab,
+        (prev) =>
+          engineMod.buildSubmitSyntheticDocument(
+            prev,
+            "doc-seoyeon-security",
+            "race_v2.pdf",
+            false,
+            "김서연",
+          ),
+        { lockProvider },
+      ),
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapLearnTab,
+        (prev) =>
+          engineMod.buildCompleteActivity(
+            prev,
+            "hire-seoyeon",
+            "act-2",
+            "journey",
+            1,
+          ),
+        { lockProvider },
+      ),
+    ]);
+
+    assert.equal(docCommit.ok, true);
+    assert.equal(learnCommit.ok, false);
+    assert.equal(learnCommit.kind, "conflict");
+    assert.equal(
+      learnCommit.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+
+    // Retrying conflicted tab on synced state preserves BOTH doc submission and completion
+    const retryLearn = await engineMod.commitDemoMutationLocked(
+      shared2,
+      learnCommit.state,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-seoyeon",
+          "act-2",
+          "journey",
+          1,
+        ),
+      { lockProvider },
+    );
+    assert.equal(retryLearn.ok, true);
+    assert.equal(
+      retryLearn.state.documents.find((d) => d.id === "doc-seoyeon-security")
+        .latestReceivedVersion,
+      2,
+    );
+    assert.ok(
+      retryLearn.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-2"
+      ],
+    );
+
+    // 4. Reset vs normal write race under exclusive lock
+    const snapBeforeReset = JSON.parse(JSON.stringify(retryLearn.state));
+    const [resetRes, staleWriteAfterReset] = await Promise.all([
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapBeforeReset,
+        (prev) => ({
+          ok: true,
+          next: engineMod.buildResetState(
+            prev,
+            engineMod.readValidDiskState(shared2),
+          ),
+          message: "reset",
+        }),
+        { forceReset: true, lockProvider },
+      ),
+      engineMod.commitDemoMutationLocked(
+        shared2,
+        snapBeforeReset,
+        (prev) =>
+          engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+        { lockProvider },
+      ),
+    ]);
+    assert.equal(resetRes.ok, true);
+    assert.equal(staleWriteAfterReset.ok, false);
+    assert.equal(staleWriteAfterReset.kind, "conflict");
+    assert.equal(
+      engineMod.readValidDiskState(shared2).resetEpoch,
+      resetRes.state.resetEpoch,
+    );
+  });
+
+  it("DEMO72-V3-02: blocks in-place edits once a draft is approved/published, permits valid draft edits, and forks new draft versions without mutating assigned completions", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const draftContent = {
+      ...s0.contents[0],
+      id: "cnt-audit-draft",
+      title: "SYNTH_PUBLISHED_AUDIT",
+      status: "draft",
+      version: 1,
+      summaryCards: ["원본 검토 문장"],
+      updatedAt: "2026-11-30 01:00",
+    };
+    const addDraft = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAiDraftAppend(
+        prev,
+        draftContent,
+        "B",
+        prev.resetEpoch,
+        "local",
+      ),
+    );
+    assert.equal(addDraft.ok, true);
+
+    // Normal draft edit succeeds
+    const validEdit = engineMod.commitDemoMutation(
+      storage,
+      addDraft.state,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-audit-draft",
+          "SYNTH_PUBLISHED_AUDIT",
+          "검토 완료된 초안 문장",
+          1,
+          "2026-11-30 01:00",
+        ),
+    );
+    assert.equal(validEdit.ok, true);
+    assert.deepEqual(
+      validEdit.state.contents.find((c) => c.id === "cnt-audit-draft")
+        .summaryCards,
+      ["검토 완료된 초안 문장"],
+    );
+
+    // Tab B approves & publishes cnt-audit-draft
+    const publishedState = {
+      ...validEdit.state,
+      contents: validEdit.state.contents.map((c) =>
+        c.id === "cnt-audit-draft" ? { ...c, status: "published" } : c,
+      ),
+    };
+    storage.setItem(engineMod.STORAGE_KEY, JSON.stringify(publishedState));
+
+    // Tab A attempts to save unreviewed edit against now-published content -> MUST BE REJECTED
+    const blockedEdit = engineMod.commitDemoMutation(
+      storage,
+      publishedState,
+      (prev) =>
+        engineMod.buildUpdateDraftSummary(
+          prev,
+          "cnt-audit-draft",
+          "SYNTH_PUBLISHED_AUDIT",
+          "SYNTH_UNREVIEWED_AFTER_PUBLICATION",
+          1,
+        ),
+    );
+    assert.equal(blockedEdit.ok, false);
+    assert.equal(blockedEdit.kind, "rejected");
+    const publishedAfter = blockedEdit.state.contents.find(
+      (c) => c.id === "cnt-audit-draft",
+    );
+    assert.equal(publishedAfter.status, "published");
+    assert.equal(publishedAfter.version, 1);
+    assert.deepEqual(publishedAfter.summaryCards, ["검토 완료된 초안 문장"]);
+
+    // Forking published content creates a separate v2 draft without touching existing published v1 or hire completions
+    const seoyeonBefore = JSON.stringify(
+      blockedEdit.state.hires.find((h) => h.id === "hire-seoyeon").completions,
+    );
+    const forkRes = engineMod.commitDemoMutation(
+      storage,
+      blockedEdit.state,
+      (prev) => engineMod.buildForkContentAsNewDraft(prev, "cnt-welcome"),
+    );
+    assert.equal(forkRes.ok, true);
+    const originalWelcome = forkRes.state.contents.find(
+      (c) => c.id === "cnt-welcome",
+    );
+    assert.equal(originalWelcome.status, "published");
+    assert.equal(originalWelcome.version, 1);
+    const forkedDraft = forkRes.state.contents[0];
+    assert.equal(forkedDraft.status, "draft");
+    assert.equal(forkedDraft.version, 2);
+    assert.equal(
+      JSON.stringify(
+        forkRes.state.hires.find((h) => h.id === "hire-seoyeon").completions,
+      ),
+      seoyeonBefore,
+    );
+  });
+
+  it("DEMO72-V3-03: blocks onboarding phase transition before offer acceptance, allows transition after acceptance, and keeps preboarding phase on storage failure", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Unaccepted hire (강지우) attempting to enter onboarding -> MUST BE REJECTED
+    const blockedStart = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(blockedStart.ok, false);
+    assert.equal(blockedStart.kind, "rejected");
+    const jiminBlocked = blockedStart.state.hires.find(
+      (h) => h.id === "hire-jimin",
+    );
+    assert.equal(jiminBlocked.offerAccepted, false);
+    assert.equal(jiminBlocked.onboardingPhase, "preboarding");
+
+    // Accept offer first
+    const accepted = engineMod.commitDemoMutation(
+      storage,
+      blockedStart.state,
+      (prev) => engineMod.buildAcceptOffer(prev, "hire-jimin", "강지우"),
+    );
+    assert.equal(accepted.ok, true);
+
+    // Storage failure during onboarding transition MUST keep onboardingPhase="preboarding"
+    const rawAccepted = JSON.stringify(accepted.state);
+    const quotaFailStorage = {
+      getItem(key) {
+        return key === engineMod.STORAGE_KEY ? rawAccepted : null;
+      },
+      setItem() {
+        const err = new Error("QuotaExceededError");
+        err.name = "QuotaExceededError";
+        throw err;
+      },
+    };
+    const failedStart = engineMod.commitDemoMutation(
+      quotaFailStorage,
+      accepted.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(failedStart.ok, false);
+    assert.equal(failedStart.kind, "storage_error");
+    assert.equal(
+      failedStart.state.hires.find((h) => h.id === "hire-jimin")
+        .onboardingPhase,
+      "preboarding",
+    );
+
+    // Normal storage commit after acceptance transitions cleanly
+    const okStart = engineMod.commitDemoMutation(
+      storage,
+      accepted.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(okStart.ok, true);
+    assert.equal(
+      okStart.state.hires.find((h) => h.id === "hire-jimin").onboardingPhase,
+      "onboarding",
+    );
+  });
+
+  it("DEMO72-V3-04: keeps preboardingConfig fingerprint unchanged on unrelated employee changes and detects config conflicts cleanly", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const initialFp = engineMod.preboardingConfigFingerprint(
+      s0.preboardingConfig,
+    );
+
+    // Unrelated employee preboarding step & doc submission MUST NOT alter config fingerprint
+    const empStep = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildSetPreboardingStep(prev, "hire-jimin", 2),
+    );
+    assert.equal(empStep.ok, true);
+    assert.equal(
+      engineMod.preboardingConfigFingerprint(empStep.state.preboardingConfig),
+      initialFp,
+    );
+
+    // Another admin updates preboardingConfig -> fingerprint changes
+    const adminB = engineMod.commitDemoMutation(
+      storage,
+      empStep.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(prev, {
+          welcomeHeadline: "관리자 B 저장 문구",
+        }),
+    );
+    assert.equal(adminB.ok, true);
+    assert.notEqual(
+      engineMod.preboardingConfigFingerprint(adminB.state.preboardingConfig),
+      initialFp,
+    );
+
+    // Admin A attempting save with stale expectedFingerprint is explicitly rejected unless forceOverwrite is true
+    const staleConfigSave = engineMod.commitDemoMutation(
+      storage,
+      adminB.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(
+          prev,
+          { welcomeHeadline: "관리자 A 덮어쓰기" },
+          { expectedFingerprint: initialFp },
+        ),
+    );
+    assert.equal(staleConfigSave.ok, false);
+    assert.equal(
+      staleConfigSave.state.preboardingConfig.welcomeHeadline,
+      "관리자 B 저장 문구",
+    );
+
+    const explicitOverwrite = engineMod.commitDemoMutation(
+      storage,
+      adminB.state,
+      (prev) =>
+        engineMod.buildUpdatePreboardingConfig(
+          prev,
+          { welcomeHeadline: "관리자 A 명시적 덮어쓰기" },
+          { expectedFingerprint: initialFp, forceOverwrite: true },
+        ),
+    );
+    assert.equal(explicitOverwrite.ok, true);
+    assert.equal(
+      explicitOverwrite.state.preboardingConfig.welcomeHeadline,
+      "관리자 A 명시적 덮어쓰기",
+    );
+  });
 });

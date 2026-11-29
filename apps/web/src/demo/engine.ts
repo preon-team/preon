@@ -17,10 +17,15 @@ import { createInitialDemoState } from "./seed";
 import { parseDemoState } from "./validate";
 
 export const STORAGE_KEY = "preon.demo.mvp.v1";
+export const STORAGE_LOCK_NAME = "preon.demo.mvp.v1.write";
 
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+}
+
+export interface ExclusiveLockProvider {
+  runExclusive<T>(lockName: string, fn: () => Promise<T> | T): Promise<T>;
 }
 
 export interface LoadStateResult {
@@ -34,6 +39,93 @@ export interface CommitResult {
   state: DemoState;
   message: string;
   idempotent?: boolean | undefined;
+}
+
+let writeSeq = 0;
+
+export function createWriteId(revision: number): string {
+  writeSeq += 1;
+  return `w-r${revision}-${Date.now().toString(36)}-${writeSeq.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function createInMemoryLockProvider(): ExclusiveLockProvider {
+  const queues = new Map<string, Promise<unknown>>();
+  return {
+    async runExclusive<T>(
+      lockName: string,
+      fn: () => Promise<T> | T,
+    ): Promise<T> {
+      const prev = queues.get(lockName) ?? Promise.resolve();
+      let releaseCurrent!: () => void;
+      const current = new Promise<void>((resolve) => {
+        releaseCurrent = resolve;
+      });
+      const tail = prev.then(() => current);
+      queues.set(lockName, tail);
+
+      await prev;
+      try {
+        return await fn();
+      } finally {
+        releaseCurrent();
+        if (queues.get(lockName) === tail) {
+          queues.delete(lockName);
+        }
+      }
+    },
+  };
+}
+
+const fallbackLockProvider = createInMemoryLockProvider();
+
+interface WebLocksApi {
+  request<T>(
+    name: string,
+    options: { mode: "exclusive" },
+    callback: () => Promise<T> | T,
+  ): Promise<T>;
+}
+
+function getNavigatorLocks(): WebLocksApi | null {
+  if (typeof navigator === "undefined") return null;
+  const nav = navigator as unknown as { locks?: WebLocksApi | undefined };
+  if (nav.locks && typeof nav.locks.request === "function") {
+    return nav.locks;
+  }
+  return null;
+}
+
+export function createBrowserLockProvider(): ExclusiveLockProvider {
+  return {
+    async runExclusive<T>(
+      lockName: string,
+      fn: () => Promise<T> | T,
+    ): Promise<T> {
+      const locks = getNavigatorLocks();
+      if (locks) {
+        return locks.request(lockName, { mode: "exclusive" }, () => fn());
+      }
+      return fallbackLockProvider.runExclusive(lockName, fn);
+    },
+  };
+}
+
+export function shouldSyncIncomingState(
+  current: DemoState,
+  incoming: DemoState,
+  rawIncoming?: string,
+): boolean {
+  if (incoming.revision !== current.revision) return true;
+  if (incoming.writeId !== current.writeId) return true;
+  if (incoming.resetEpoch !== current.resetEpoch) return true;
+  if (rawIncoming !== undefined) {
+    return rawIncoming !== JSON.stringify(current);
+  }
+  return JSON.stringify(incoming) !== JSON.stringify(current);
+}
+
+export function preboardingConfigFingerprint(cfg: PreboardingConfig): string {
+  return JSON.stringify(cfg);
 }
 
 export function nowHHMM(): string {
@@ -110,6 +202,17 @@ export function readValidDiskState(storage: StorageLike): DemoState | null {
   }
 }
 
+function statesDiverged(disk: DemoState, expected: DemoState): boolean {
+  return (
+    disk.revision !== expected.revision ||
+    disk.writeId !== expected.writeId ||
+    disk.resetEpoch !== expected.resetEpoch
+  );
+}
+
+const CONFLICT_MESSAGE =
+  "다른 탭에서 상태가 먼저 갱신되어 최신 데이터로 동기화했습니다. 최신 상태를 확인한 뒤 다시 실행해 주세요.";
+
 export function commitDemoMutation(
   storage: StorageLike,
   currentState: DemoState,
@@ -140,14 +243,13 @@ export function commitDemoMutation(
   if (
     !options?.forceReset &&
     diskState &&
-    diskState.revision !== currentState.revision
+    statesDiverged(diskState, currentState)
   ) {
     return {
       ok: false,
       kind: "conflict",
       state: diskState,
-      message:
-        "다른 탭에서 상태가 먼저 갱신되어 최신 데이터로 동기화했습니다. 최신 상태를 확인한 뒤 다시 실행해 주세요.",
+      message: CONFLICT_MESSAGE,
     };
   }
 
@@ -171,13 +273,42 @@ export function commitDemoMutation(
     };
   }
 
+  // Pre-write re-read guard: detects concurrent writer interleaving between initial read and setItem
+  if (!options?.forceReset) {
+    let preWriteDisk: DemoState | null = null;
+    try {
+      const preRaw = storage.getItem(STORAGE_KEY);
+      if (preRaw !== null) {
+        preWriteDisk = parseDemoState(preRaw);
+      }
+    } catch {
+      return {
+        ok: false,
+        kind: "storage_error",
+        state: currentState,
+        message:
+          "저장소 확인에 실패해 변경을 적용하지 않았습니다. 다시 시도해 주세요.",
+      };
+    }
+    if (preWriteDisk && statesDiverged(preWriteDisk, currentState)) {
+      return {
+        ok: false,
+        kind: "conflict",
+        state: preWriteDisk,
+        message: CONFLICT_MESSAGE,
+      };
+    }
+  }
+
   const baseRevision = Math.max(
     currentState.revision,
     diskState?.revision ?? 0,
   );
+  const nextRevision = baseRevision + 1;
   const nextState: DemoState = {
     ...draft.next,
-    revision: baseRevision + 1,
+    revision: nextRevision,
+    writeId: createWriteId(nextRevision),
   };
 
   try {
@@ -192,12 +323,47 @@ export function commitDemoMutation(
     };
   }
 
+  // Post-write read-back check: verifies our writeId actually won if another writer raced setItem
+  const verifiedDisk = readValidDiskState(storage);
+  if (verifiedDisk && verifiedDisk.writeId !== nextState.writeId) {
+    return {
+      ok: false,
+      kind: "conflict",
+      state: verifiedDisk,
+      message: CONFLICT_MESSAGE,
+    };
+  }
+
   return {
     ok: true,
     kind: "committed",
     state: nextState,
     message: draft.message,
   };
+}
+
+export async function commitDemoMutationLocked(
+  storage: StorageLike,
+  currentState: DemoState,
+  buildNext: (state: DemoState) => {
+    ok: boolean;
+    next?: DemoState | undefined;
+    message: string;
+    idempotent?: boolean | undefined;
+  },
+  options?: {
+    forceReset?: boolean | undefined;
+    lockProvider?: ExclusiveLockProvider | undefined;
+    lockName?: string | undefined;
+  },
+): Promise<CommitResult> {
+  const provider = options?.lockProvider ?? createBrowserLockProvider();
+  const lockName = options?.lockName ?? STORAGE_LOCK_NAME;
+  return provider.runExclusive(lockName, () =>
+    commitDemoMutation(storage, currentState, buildNext, {
+      forceReset: options?.forceReset,
+    }),
+  );
 }
 
 export function buildResetState(
@@ -213,6 +379,7 @@ export function buildResetState(
     ...fresh,
     resetEpoch: nextEpoch,
     revision: nextRevision,
+    writeId: createWriteId(nextRevision),
   };
 }
 
@@ -243,6 +410,117 @@ export function buildAiDraftAppend(
       ),
     },
     message: `${content.title} 초안을 생성했습니다. (${disclaimer})`,
+  };
+}
+
+export function buildUpdateDraftSummary(
+  prev: DemoState,
+  contentId: string,
+  title: string,
+  summaryText: string,
+  expectedVersion?: number,
+  expectedUpdatedAt?: string,
+) {
+  const trimmedTitle = title.trim();
+  const cards = summaryText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!trimmedTitle || cards.length === 0) {
+    return {
+      ok: false,
+      message: "콘텐츠 제목과 최소 1개 이상의 요약 문장을 입력해 주세요.",
+    };
+  }
+  const target = prev.contents.find((c) => c.id === contentId);
+  if (!target) {
+    return { ok: false, message: "콘텐츠를 찾을 수 없습니다." };
+  }
+  if (target.status !== "draft") {
+    return {
+      ok: false,
+      message:
+        "수정 거부: 이미 승인 또는 게시된 콘텐츠는 제자리에서 수정할 수 없습니다. 새 초안 버전을 생성해 검토·승인 후 게시해 주세요.",
+    };
+  }
+  if (expectedVersion !== undefined && target.version !== expectedVersion) {
+    return {
+      ok: false,
+      message:
+        "버전 충돌: 해당 초안의 버전이 변경되었습니다. 최신 내용을 확인한 뒤 다시 편집해 주세요.",
+    };
+  }
+  if (
+    expectedUpdatedAt !== undefined &&
+    target.updatedAt !== expectedUpdatedAt
+  ) {
+    return {
+      ok: false,
+      message:
+        "편집 충돌: 다른 탭에서 해당 초안이 먼저 수정되었습니다. 최신 내용을 확인한 뒤 다시 저장해 주세요.",
+    };
+  }
+  const updatedAt = nowFull();
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      contents: prev.contents.map((c) =>
+        c.id === contentId
+          ? {
+              ...c,
+              title: trimmedTitle,
+              summaryCards: cards,
+              updatedAt,
+            }
+          : c,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "CA",
+        "정민호 (HR)",
+        "초안 수정",
+        `${trimmedTitle} (v${target.version} 초안 요약 수정)`,
+      ),
+    },
+    message: "초안 내용을 저장했습니다.",
+  };
+}
+
+export function buildForkContentAsNewDraft(prev: DemoState, contentId: string) {
+  const target = prev.contents.find((c) => c.id === contentId);
+  if (!target) {
+    return { ok: false, message: "원본 콘텐츠를 찾을 수 없습니다." };
+  }
+  const nextVersion = target.version + 1;
+  const newId = `cnt-draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+  const forked: LearningContent = {
+    ...target,
+    id: newId,
+    title: `${target.title} (v${nextVersion} 개정 초안)`,
+    status: "draft",
+    version: nextVersion,
+    summaryCards: [...target.summaryCards],
+    steps: target.steps.map((st) => ({
+      ...st,
+      choices: st.choices.map((ch) => ({ ...ch })),
+    })),
+    updatedAt: nowFull(),
+  };
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      contents: [forked, ...prev.contents],
+      auditLogs: appendAudit(
+        prev,
+        "CA",
+        "정민호 (HR)",
+        "새 초안 버전 생성",
+        `${target.title} v${target.version} 기반 새 초안 v${nextVersion} 생성 (기존 게시본 불변)`,
+      ),
+    },
+    message: `‘${target.title}’의 새 초안 버전(v${nextVersion})을 생성했습니다. 기존 게시본과 배정 이수는 그대로 유지됩니다.`,
   };
 }
 
@@ -632,6 +910,13 @@ export function buildFinishPreboarding(prev: DemoState, hireId: string) {
 export function buildStartOnboardingPhase(prev: DemoState, hireId: string) {
   const hire = prev.hires.find((h) => h.id === hireId);
   if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (!hire.offerAccepted) {
+    return {
+      ok: false,
+      message:
+        "전환 불가: 입사 제안 수락을 먼저 완료해야 온보딩 여정으로 전환할 수 있습니다. 2단계 ‘입사 제안’에서 수락을 완료해 주세요.",
+    };
+  }
   if (hire.onboardingPhase === "onboarding") {
     return {
       ok: true,
@@ -648,12 +933,8 @@ export function buildStartOnboardingPhase(prev: DemoState, hireId: string) {
           ? {
               ...h,
               onboardingPhase: "onboarding" as const,
-              preboardingFinished: h.offerAccepted
-                ? true
-                : h.preboardingFinished,
-              preboardingCompletedSteps: h.offerAccepted
-                ? [0, 1, 2, 3, 4, 5]
-                : h.preboardingCompletedSteps,
+              preboardingFinished: true,
+              preboardingCompletedSteps: [0, 1, 2, 3, 4, 5],
             }
           : h,
       ),
@@ -662,7 +943,7 @@ export function buildStartOnboardingPhase(prev: DemoState, hireId: string) {
         "EM",
         hire.name,
         "온보딩 여정 진입",
-        `${hire.name} 님이 첫 출근 · 온보딩 여정 단계로 전환했습니다.`,
+        `${hire.name} 님이 유효 입사 제안 수락을 마친 뒤 첫 출근 · 온보딩 여정 단계로 전환했습니다.`,
       ),
     },
     message: `${hire.name} 님의 첫 출근 온보딩 여정을 시작합니다!`,
@@ -672,7 +953,24 @@ export function buildStartOnboardingPhase(prev: DemoState, hireId: string) {
 export function buildUpdatePreboardingConfig(
   prev: DemoState,
   patch: Partial<PreboardingConfig>,
+  options?: {
+    expectedFingerprint?: string | undefined;
+    forceOverwrite?: boolean | undefined;
+  },
 ) {
+  if (
+    !options?.forceOverwrite &&
+    options?.expectedFingerprint &&
+    preboardingConfigFingerprint(prev.preboardingConfig) !==
+      options.expectedFingerprint
+  ) {
+    return {
+      ok: false,
+      message:
+        "설정 충돌: 다른 관리자 탭에서 프리보딩 설정이 먼저 저장되었습니다. 최신 설정을 불러오거나 덮어쓰기 저장을 선택해 주세요.",
+    };
+  }
+
   const nextConfig: PreboardingConfig = {
     ...prev.preboardingConfig,
     ...patch,

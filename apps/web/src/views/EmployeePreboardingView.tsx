@@ -149,17 +149,22 @@ export function EmployeePreboardingView() {
     setVideoOpen(false);
   }
 
-  function handleConfirmOffer() {
-    const res = acceptOffer(activeHire.id, confirmName || activeHire.name);
+  async function handleConfirmOffer() {
+    const res = await acceptOffer(
+      activeHire.id,
+      confirmName || activeHire.name,
+    );
     if (res.ok) {
       setOfferModalOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 
-  function handleEnterOnboarding() {
-    startOnboardingPhase(activeHire.id);
-    navigate("/employee/journey");
+  async function handleEnterOnboarding() {
+    const res = await startOnboardingPhase(activeHire.id);
+    if (res.ok) {
+      navigate("/employee/journey");
+    }
   }
 
   function getDocExampleFile(docId: string, docTitle: string, nextVer: number) {
@@ -1187,17 +1192,27 @@ export function EmployeePreboardingView() {
             <div>
               <h2>첫 출근 온보딩으로 자연스럽게 이어가요</h2>
               <p>
-                입사 전 준비를 마치면 온보딩 여정 지도와 2.5D 가상 오피스에서
-                우리 팀의 일하는 방식과 실무 OJT를 바로 체험할 수 있습니다.
+                {activeHire.offerAccepted
+                  ? "입사 전 준비를 마치면 온보딩 여정 지도와 2.5D 가상 오피스에서 우리 팀의 일하는 방식과 실무 OJT를 바로 체험할 수 있습니다."
+                  : "온보딩 여정을 시작하려면 먼저 2단계 ‘입사 제안’에서 합류 수락을 완료해 주세요."}
               </p>
             </div>
             <div className="pb-complete-cta-actions">
+              {!activeHire.offerAccepted && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void goToStep(1)}
+                >
+                  2단계 입사 제안 수락하러 가기
+                </button>
+              )}
               {!activeHire.preboardingFinished && (
                 <button
                   type="button"
                   className="btn btn-secondary"
                   disabled={!activeHire.offerAccepted}
-                  onClick={() => finishPreboarding(activeHire.id)}
+                  onClick={() => void finishPreboarding(activeHire.id)}
                 >
                   프리보딩 완료 저장
                 </button>
@@ -1205,7 +1220,8 @@ export function EmployeePreboardingView() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handleEnterOnboarding}
+                disabled={!activeHire.offerAccepted}
+                onClick={() => void handleEnterOnboarding()}
               >
                 첫 출근 · 나의 온보딩 여정 시작하기 →
               </button>

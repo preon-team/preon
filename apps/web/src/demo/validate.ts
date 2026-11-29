@@ -459,6 +459,7 @@ export function isValidDemoState(value: unknown): value is DemoState {
   if (
     value.version !== 3 ||
     !isPosInt(value.revision) ||
+    !isNonEmptyString(value.writeId) ||
     !isNonNegInt(value.resetEpoch) ||
     !isNonEmptyString(value.companyName) ||
     !isNonEmptyString(value.activeHireId) ||

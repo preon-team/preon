@@ -243,6 +243,7 @@ export interface AuditEvent {
 export interface DemoState {
   version: number;
   revision: number;
+  writeId: string;
   resetEpoch: number;
   companyName: string;
   activeHireId: string;

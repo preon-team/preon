@@ -9,6 +9,7 @@ export function AdminStudioView() {
     state,
     createAiDraft,
     updateDraftSummary,
+    forkContentAsNewDraft,
     approveContent,
     publishContent,
   } = useDemo();
@@ -19,8 +20,17 @@ export function AdminStudioView() {
   const [generating, setGenerating] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingVersion, setEditingVersion] = useState<number | undefined>(
+    undefined,
+  );
+  const [editingUpdatedAt, setEditingUpdatedAt] = useState<string | undefined>(
+    undefined,
+  );
   const [editTitle, setEditTitle] = useState("");
   const [editSummary, setEditSummary] = useState("");
+  const [editConflictNotice, setEditConflictNotice] = useState<string | null>(
+    null,
+  );
   const [previewId, setPreviewId] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
@@ -36,6 +46,27 @@ export function AdminStudioView() {
       setSourceId(state.sources[0]?.id ?? "");
     }
   }, [state.sources, sourceId]);
+
+  // DEMO72-V3-02: If a draft being edited becomes approved/published in another tab,
+  // immediately exit edit mode and notify the user instead of allowing in-place mutation.
+  useEffect(() => {
+    if (!editingId) return;
+    const current = state.contents.find((c) => c.id === editingId);
+    if (!current) {
+      setEditingId(null);
+      setEditingVersion(undefined);
+      setEditingUpdatedAt(undefined);
+      return;
+    }
+    if (current.status !== "draft") {
+      setEditingId(null);
+      setEditingVersion(undefined);
+      setEditingUpdatedAt(undefined);
+      setEditConflictNotice(
+        `‘${current.title}’이(가) 다른 탭에서 ${contentStatusLabel(current.status)} 상태로 전환되어 초안 편집을 종료했습니다. 게시본을 개정하려면 ‘새 초안 버전 생성’을 사용해 주세요.`,
+      );
+    }
+  }, [editingId, state.contents]);
 
   return (
     <div className="biz-stack">
@@ -56,6 +87,19 @@ export function AdminStudioView() {
           </Link>
         </div>
       </section>
+
+      {editConflictNotice && (
+        <div className="toast-banner alert-warn" role="alert">
+          <span>{editConflictNotice}</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setEditConflictNotice(null)}
+          >
+            닫기
+          </button>
+        </div>
+      )}
 
       <div className="biz-step-strip" aria-label="콘텐츠 게시 절차">
         <span className="biz-step-item">1. 승인 자료 선택</span>
@@ -153,6 +197,8 @@ export function AdminStudioView() {
           <ul className="content-card-list">
             {state.contents.map((c) => {
               const isPreviewOpen = previewId === c.id;
+              const isEditingThisDraft =
+                editingId === c.id && c.status === "draft";
               return (
                 <li key={c.id} className="sub-panel">
                   <div className="mission-item-badges">
@@ -180,7 +226,7 @@ export function AdminStudioView() {
                     출처: {c.sourceTitle} · v{c.version} · {c.steps.length}단계
                   </p>
 
-                  {editingId === c.id ? (
+                  {isEditingThisDraft ? (
                     <div className="form-stack" style={{ marginTop: 8 }}>
                       <input
                         type="text"
@@ -196,13 +242,21 @@ export function AdminStudioView() {
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          onClick={() => {
-                            const res = updateDraftSummary(
+                          onClick={async () => {
+                            const res = await updateDraftSummary(
                               c.id,
                               editTitle,
                               editSummary,
+                              editingVersion,
+                              editingUpdatedAt,
                             );
-                            if (res.ok) setEditingId(null);
+                            if (res.ok) {
+                              setEditingId(null);
+                              setEditingVersion(undefined);
+                              setEditingUpdatedAt(undefined);
+                            } else if (res.kind === "conflict") {
+                              setEditConflictNotice(res.message);
+                            }
                           }}
                         >
                           수정 저장
@@ -210,7 +264,11 @@ export function AdminStudioView() {
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          onClick={() => setEditingId(null)}
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditingVersion(undefined);
+                            setEditingUpdatedAt(undefined);
+                          }}
                         >
                           취소
                         </button>
@@ -233,7 +291,10 @@ export function AdminStudioView() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={() => {
+                              setEditConflictNotice(null);
                               setEditingId(c.id);
+                              setEditingVersion(c.version);
+                              setEditingUpdatedAt(c.updatedAt);
                               setEditTitle(c.title);
                               setEditSummary(c.summaryCards.join("\n"));
                             }}
@@ -243,7 +304,7 @@ export function AdminStudioView() {
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            onClick={() => approveContent(c.id)}
+                            onClick={() => void approveContent(c.id)}
                           >
                             기업 승인
                           </button>
@@ -253,9 +314,18 @@ export function AdminStudioView() {
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          onClick={() => publishContent(c.id)}
+                          onClick={() => void publishContent(c.id)}
                         >
                           별도 게시 (여정 연결 허용)
+                        </button>
+                      )}
+                      {c.status === "published" && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => void forkContentAsNewDraft(c.id)}
+                        >
+                          새 초안 버전 생성
                         </button>
                       )}
                     </div>

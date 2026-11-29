@@ -154,7 +154,7 @@ export function EmployeeLearningView() {
           ? "추측으로 바로 착수하기 전에 목적·대상·산출물 형식·기한 4가지를 먼저 확인하는 질문이 정답이에요."
           : "요청자가 회신해 준 조건을 그대로 요약해 합의 메시지를 남기면 누락이나 재작업을 막을 수 있어요.";
 
-  function handleSaveChoice() {
+  async function handleSaveChoice() {
     if (!currentStep || !activity || !content) return;
     const chosen = currentStep.choices.find((c) => c.id === selectedChoiceId);
     if (!chosen) {
@@ -174,7 +174,7 @@ export function EmployeeLearningView() {
     if (stepIndex + 1 < totalSteps) {
       const nextStepIdx = stepIndex + 1;
       if (!existingCompletion && activeHire.assignedJourneyVersion !== null) {
-        const saved = saveLearningCheckpoint({
+        const saved = await saveLearningCheckpoint({
           hireId: activeHire.id,
           activityId: activity.id,
           assignedJourneyVersion: activeHire.assignedJourneyVersion,
@@ -199,7 +199,7 @@ export function EmployeeLearningView() {
       return;
     }
 
-    const res = completeActivity(
+    const res = await completeActivity(
       activeHire.id,
       activity.id,
       channel,
