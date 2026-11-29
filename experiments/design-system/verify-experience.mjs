@@ -68,7 +68,22 @@ try {
 
   await page.goto(origin + "/?preview=experience#EM-03");
   await page.getByText("필수 미션 0/1 완료").waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page
+      .locator("a.skip")
+      .evaluate((link) => link === document.activeElement),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.activeElement?.id === "experience-heading",
+  );
   await page.getByRole("link", { name: "가상 회사 열기" }).click();
+  await page.getByRole("heading", { level: 1, name: "가상 회사" }).waitFor();
+  await page.waitForFunction(
+    () => document.activeElement?.id === "experience-heading",
+  );
   await button(page, "Guide 동행 요청").click();
   await page.getByRole("dialog").waitFor();
   assert.equal(

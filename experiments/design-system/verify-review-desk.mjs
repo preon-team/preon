@@ -278,10 +278,18 @@ try {
   // CA-02 queue + search + keyboard open CA-10.
   await page.goto(origin + "/review-desk.html#CA-02");
   await page.getByRole("heading", { level: 1, name: "서류 검수 목록" }).waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.locator("a.skip").evaluate((link) => link === document.activeElement),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "rd-heading");
   await page.getByLabel("입사자 · 서류 검색").fill("A-1");
   await button(page, "합성 입사자 A-1 검수 상세 열기").focus();
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { level: 1, name: "서류 검수 상세" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === "rd-heading");
 
   // Verify Modal opens without ELI placeholder text and closes on Escape.
   await button(page, "최신본 승인").click();
