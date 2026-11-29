@@ -47,14 +47,43 @@ export class ApiProblemError extends Error {
   }
 }
 
-function stripQuery(url: string | undefined): string {
-  if (!url) return "/";
-  const idx = url.indexOf("?");
-  return idx === -1 ? url : url.slice(0, idx);
+type SafeErrorCategory =
+  | "ApiProblemError"
+  | "ZodError"
+  | "FastifyValidationError"
+  | "FastifyContentParserError"
+  | "SyntaxError"
+  | "UnhandledError";
+
+function resolveSafeRouteTemplate(request: FastifyRequest): string {
+  const template = request.routeOptions?.url;
+  if (typeof template === "string" && template.length > 0) {
+    return template;
+  }
+  return "<unmatched>";
 }
 
-function isValidCorrelationId(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9._-]{8,64}$/.test(value);
+function resolveSafeErrorCategory(error: unknown): SafeErrorCategory {
+  if (error instanceof ApiProblemError) {
+    return "ApiProblemError";
+  }
+  if (error instanceof ZodError) {
+    return "ZodError";
+  }
+  const fastifyErr = error as Partial<FastifyError> | null;
+  if (fastifyErr && Array.isArray(fastifyErr.validation)) {
+    return "FastifyValidationError";
+  }
+  if (
+    typeof fastifyErr?.code === "string" &&
+    fastifyErr.code.startsWith("FST_ERR_CTP_")
+  ) {
+    return "FastifyContentParserError";
+  }
+  if (error instanceof SyntaxError) {
+    return "SyntaxError";
+  }
+  return "UnhandledError";
 }
 
 function extractZodFieldErrors(error: ZodError): ProblemFieldError[] {
@@ -183,10 +212,6 @@ function mapErrorToProblem(
   });
 }
 
-function resolveRoutePath(request: FastifyRequest): string {
-  return request.routeOptions?.url || stripQuery(request.url);
-}
-
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const preonEnv: PreonEnv = options.preonEnv ?? "local";
   const loggerConfig: FastifyServerOptions["logger"] =
@@ -198,7 +223,6 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
             req(req) {
               return {
                 method: req.method,
-                url: stripQuery(req.url),
               };
             },
             res(res) {
@@ -224,17 +248,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   const app = Fastify({
     logger: loggerConfig,
-    genReqId: (req) => {
-      const corrHeader = req.headers["x-correlation-id"];
-      if (isValidCorrelationId(corrHeader)) {
-        return corrHeader;
-      }
-      const reqHeader = req.headers["x-request-id"];
-      if (isValidCorrelationId(reqHeader)) {
-        return reqHeader;
-      }
-      return randomUUID();
-    },
+    // Disable default request logging so raw request URLs / untrusted path segments
+    // are never emitted before route matching. Safe allowlist logs are emitted in onResponse.
+    disableRequestLogging: true,
+    // Always server-issue correlation IDs; never trust client-supplied headers in logs.
+    genReqId: () => randomUUID(),
   });
 
   app.addHook("onSend", async (request, reply, payload) => {
@@ -245,6 +263,19 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       reply.header("cache-control", "no-store");
     }
     return payload;
+  });
+
+  app.addHook("onResponse", async (request, reply) => {
+    request.log.info(
+      {
+        event: "api_response",
+        correlationId: String(request.id),
+        method: request.method,
+        route: resolveSafeRouteTemplate(request),
+        statusCode: reply.statusCode,
+      },
+      "Request completed",
+    );
   });
 
   app.get("/api/v1/health", async () => {
@@ -271,20 +302,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.setErrorHandler(async (error, request, reply) => {
     const correlationId = String(request.id);
     const problem = mapErrorToProblem(error, correlationId);
-    const errorName =
-      error instanceof Error && error.name ? error.name : "UnknownError";
+    const errorCategory = resolveSafeErrorCategory(error);
 
     // Allowlist-only structured error logging (SECURITY.md 6.1):
-    // never log raw error.message, error.stack, query strings, headers, or request payloads.
+    // never log raw error.name, error.message, error.stack, raw URL paths,
+    // query strings, client headers, cookies, or request payloads.
     request.log.error(
       {
         event: "api_error",
         correlationId,
         method: request.method,
-        route: resolveRoutePath(request),
+        route: resolveSafeRouteTemplate(request),
         statusCode: problem.status,
         errorCode: problem.code,
-        errorName,
+        errorCategory,
         ...(problem.fieldErrors
           ? { validationIssueCount: problem.fieldErrors.length }
           : {}),

@@ -9,6 +9,9 @@ import {
 } from "@preon/shared";
 import { ApiProblemError, buildApp } from "../dist/app.js";
 
+const UUID_V4_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function createLogCollector() {
   const chunks = [];
   const stream = new Writable({
@@ -24,18 +27,23 @@ function createLogCollector() {
   };
 }
 
-test("GET /api/v1/health returns validated ok payload with no-store and correlation id", async () => {
+test("GET /api/v1/health returns validated ok payload with no-store and server-issued correlation id", async () => {
   const app = buildApp({ preonEnv: "ci", logger: false });
   try {
     const response = await app.inject({
       method: "GET",
       url: "/api/v1/health",
-      headers: { "x-correlation-id": "corr-health-0001" },
+      headers: {
+        "x-correlation-id": "SYNTH_CLIENT_CORR_IGNORED",
+        "x-request-id": "SYNTH_CLIENT_REQ_IGNORED",
+      },
     });
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["cache-control"], "no-store");
-    assert.equal(response.headers["x-correlation-id"], "corr-health-0001");
-    assert.equal(response.headers["x-request-id"], "corr-health-0001");
+    const corrId = String(response.headers["x-correlation-id"]);
+    assert.match(corrId, UUID_V4_RE);
+    assert.equal(response.headers["x-request-id"], corrId);
+    assert.notEqual(corrId, "SYNTH_CLIENT_CORR_IGNORED");
     const parsed = HealthResponseSchema.parse(response.json());
     assert.equal(parsed.status, "ok");
     assert.equal(parsed.env, "ci");
@@ -60,7 +68,7 @@ test("unknown routes fail closed with application/problem+json 404", async () =>
     assert.equal(parsed.type, "urn:preon:problem:not_found");
     assert.equal(parsed.status, 404);
     assert.equal(parsed.code, "not_found");
-    assert.ok(parsed.correlationId.length > 0);
+    assert.match(parsed.correlationId, UUID_V4_RE);
   } finally {
     await app.close();
   }
@@ -143,9 +151,13 @@ test("malformed JSON returns 400 invalid_request and Fastify/Zod schema errors r
   }
 });
 
-test("ApiProblemError returns typed problem details and unhandled errors redact sensitive strings from logs", async () => {
+test("logs only allowlisted route templates, server correlation IDs, and closed error categories across all leak vectors", async () => {
   const logs = createLogCollector();
   const app = buildApp({ preonEnv: "ci", loggerStream: logs.stream });
+
+  app.get("/api/v1/_synthetic-param/:secretSegment", async () => ({
+    ok: true,
+  }));
 
   app.get("/api/v1/_synthetic-conflict", async () => {
     throw new ApiProblemError({
@@ -156,17 +168,44 @@ test("ApiProblemError returns typed problem details and unhandled errors redact 
     });
   });
 
-  app.get("/api/v1/_synthetic-crash", async () => {
-    throw new Error(
+  app.get("/api/v1/_synthetic-crash/:itemToken", async () => {
+    const err = new Error(
       "SYNTH_SENSITIVE otp=948271 Bearer tok_secret_abc user@synthetic.invalid raw-hr-doc-bytes",
     );
+    err.name = "SYNTH_SECRET_ERRORNAME";
+    throw err;
   });
 
   try {
+    // 1. Parameterized route path segment must log template only, never raw value.
+    const paramRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/_synthetic-param/SYNTH_SECRET_PATH",
+      headers: { "x-correlation-id": "SYNTH_SECRET_ID" },
+    });
+    assert.equal(paramRes.statusCode, 200);
+    assert.match(String(paramRes.headers["x-correlation-id"]), UUID_V4_RE);
+
+    // 2. Unregistered 404 route path must log <unmatched>, never raw unknown path.
+    const notFoundRes = await app.inject({
+      method: "GET",
+      url: "/notfound/SYNTH_UNKNOWN_PATH",
+      headers: { "x-correlation-id": "SYNTH_SECRET_ID" },
+    });
+    assert.equal(notFoundRes.statusCode, 404);
+    assert.ok(
+      String(notFoundRes.headers["content-type"]).startsWith(
+        PROBLEM_CONTENT_TYPE,
+      ),
+    );
+    const notFoundProblem = ProblemDetailsSchema.parse(notFoundRes.json());
+    assert.match(notFoundProblem.correlationId, UUID_V4_RE);
+
+    // 3. Domain ApiProblemError returns typed problem details with server correlation ID.
     const conflict = await app.inject({
       method: "GET",
       url: "/api/v1/_synthetic-conflict",
-      headers: { "x-correlation-id": "corr-conflict-001" },
+      headers: { "x-correlation-id": "SYNTH_SECRET_ID" },
     });
     assert.equal(conflict.statusCode, 409);
     assert.ok(
@@ -174,13 +213,15 @@ test("ApiProblemError returns typed problem details and unhandled errors redact 
     );
     const conflictProblem = ProblemDetailsSchema.parse(conflict.json());
     assert.equal(conflictProblem.code, "stale_version");
-    assert.equal(conflictProblem.correlationId, "corr-conflict-001");
+    assert.match(conflictProblem.correlationId, UUID_V4_RE);
 
+    // 4. Unhandled crash with custom error.name, sensitive message, path param, query, and headers.
     const crash = await app.inject({
       method: "GET",
-      url: "/api/v1/_synthetic-crash?token=qs_secret_999&email=query@synthetic.invalid",
+      url: "/api/v1/_synthetic-crash/SYNTH_CRASH_PATH?token=qs_secret_999&email=query@synthetic.invalid",
       headers: {
-        "x-correlation-id": "corr-crash-0001",
+        "x-correlation-id": "SYNTH_SECRET_ID",
+        "x-request-id": "SYNTH_SECRET_REQ_ID",
         authorization: "Bearer header_secret_888",
         cookie: "preon_session=cookie_secret_777",
       },
@@ -191,16 +232,39 @@ test("ApiProblemError returns typed problem details and unhandled errors redact 
     );
     const crashProblem = ProblemDetailsSchema.parse(crash.json());
     assert.equal(crashProblem.code, "internal_error");
-    assert.equal(crashProblem.correlationId, "corr-crash-0001");
+    assert.match(crashProblem.correlationId, UUID_V4_RE);
     assert.equal(
       JSON.stringify(crashProblem).includes("SYNTH_SENSITIVE"),
       false,
     );
+    assert.equal(
+      JSON.stringify(crashProblem).includes("SYNTH_SECRET_ERRORNAME"),
+      false,
+    );
+    assert.equal(
+      JSON.stringify(crashProblem).includes("SYNTH_SECRET_ID"),
+      false,
+    );
 
     const rawLogs = logs.readAll();
-    assert.ok(rawLogs.includes("corr-crash-0001"));
+    assert.ok(rawLogs.includes(crashProblem.correlationId));
     assert.ok(rawLogs.includes("internal_error"));
+    assert.ok(rawLogs.includes('"errorCategory":"UnhandledError"'));
+    assert.ok(
+      rawLogs.includes('"route":"/api/v1/_synthetic-param/:secretSegment"'),
+    );
+    assert.ok(rawLogs.includes('"route":"<unmatched>"'));
+    assert.ok(
+      rawLogs.includes('"route":"/api/v1/_synthetic-crash/:itemToken"'),
+    );
+
     for (const forbidden of [
+      "SYNTH_SECRET_PATH",
+      "SYNTH_UNKNOWN_PATH",
+      "SYNTH_CRASH_PATH",
+      "SYNTH_SECRET_ID",
+      "SYNTH_SECRET_REQ_ID",
+      "SYNTH_SECRET_ERRORNAME",
       "SYNTH_SENSITIVE",
       "948271",
       "tok_secret_abc",
