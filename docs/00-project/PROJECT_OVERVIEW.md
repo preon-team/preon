@@ -1,5 +1,15 @@
 # PreOn 프로젝트 개요 및 작업 인계
 
+## 현재 AI 개발 운영 · 2026-11-29
+
+- Antigravity: **Main Developer** — 전체 개발과 다음 Issue 선정·구현·브라우저 검증을 주도한다.
+- Codex: **Technical Engineer & Reviewer** — 독립 검토와 핵심 기술 직접 개발·난제 해결·통합/회귀 검증. 직접 작성한 작업은 Antigravity가 독립 검토한다.
+- ChatGPT: **Product & Business Advisor** — 제품/사업/고객 가설 및 중요한 의사결정을 지원한다. 일상 개발은 두 에이전트가 GitHub에서 처리한다.
+- GitHub: 단일 기준. [역할 전환 요청 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7250552701) · [작업·전환 절차](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜) · [W0~W7 기본 주도](ROADMAP.md#ai-에이전트의-단계별-주도).
+- 최신 확인 main `5d5067cb2c7116f07bce5d5c83d50c2ec7f5a092`: #66은 독립 재검토 후 병합 완료. 같은 변경을 다시 검토하지 않는다. 이 문서 아래의 과거 상태보다 최신 Issue/PR 기록이 우선한다.
+- 현재 담당: 역할 전환 문서 작성 Codex / 독립 검토 Antigravity. #34 감사는 Antigravity의 기존 인계를 유지한다. [#34 로컬/CI GO](https://github.com/preon-team/preon/issues/34#issuecomment-7250591124) 이후 W0 공유 파일 작업은 Antigravity 작성·Codex 독립 검토 [PR #68](https://github.com/preon-team/preon/pull/68)로 진행 중이다. 미수락 초대와 계정 매핑은 #3에서 추적하며 호스팅·파일럿은 별도 관문이다.
+- 다음 개발: 착수 조건 해소·GO 기록 후 Codex 주도 W0 공통 기반 → W1 계정·인증. Antigravity는 허용 범위의 독립 작업을 병렬 배정할 수 있다. 제품 범위·코어 기술·UX·사람의 역할·WBS 및 운영/보안 관문은 유지한다.
+
 ## 2026-11-29 회의 확정 및 현재 작업 기준
 
 - 사용자 전달에 근거한 회의안 확정: [Issue #36 확정 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7250323968). 개별 팀원의 전자 승인이나 실제 GitHub 권한 확인을 대신하지 않는다.
@@ -89,11 +99,13 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 
 ```text
 PreOn 저장소 https://github.com/preon-team/preon 에서 프로젝트를 인수해줘.
-내 이름을 모르면 확인하고 GitHub 계정만으로 팀원을 추정하지 마. 최신 main, 관련 Issue·PR·Review·인계와 Git 접근 권한을 확인해. AGENTS.md, CONTRIBUTING.md, PROJECT_OVERVIEW.md, TEAM_RULES.md, GITHUB_WORKFLOW.md, ROADMAP.md와 업무 관련 기준 문서를 읽어. Issue #36 회의 확정과 PR #66의 최신 상태를 확인하고 GitHub 최신 기록을 우선해.
+내 이름을 모르면 확인하고 GitHub 계정만으로 팀원을 추정하지 마. 최신 main, 관련 Issue·PR·Review·인계와 Git 접근 권한을 확인해. AGENTS.md, CONTRIBUTING.md, PROJECT_OVERVIEW.md, TEAM_RULES.md, GITHUB_WORKFLOW.md, ROADMAP.md와 업무 관련 기준 문서를 읽어. Issue #36 회의 확정과 최신 인계 PR 상태를 확인하고 GitHub 최신 기록을 우선해.
+Antigravity는 Main Developer로 다음 Issue 선정·구현·브라우저 검증을 주도하고, Codex는 Technical Engineer & Reviewer로 독립 검토와 DB/API/인증/보안 등 핵심 개발을 맡아. Codex 작성 작업은 Antigravity가 검토해. W0/W1/W6은 Codex, W2~W5는 Antigravity, W7은 팀원이 기본 주도하며 최신 Issue 배정이 우선이야. ChatGPT는 제품·사업 주요 판단을 지원하고 일상 개발 보고 관문은 아니야.
 남성수는 PO·Frontend·Experience·총괄, 배정호는 Backend·기술 검토, 손용국과 김찬영은 QA·Business를 담당한다. 세부 업무는 기존 Issue 배정과 충돌하지 않게 확인해.
 작업 전 Issue에 담당 에이전트·독립 검토자·수용 기준·허용 경로·선행 조건·기준 SHA를 기록하고 중복 착수를 방지해. 별도 브랜치와 worktree를 사용하며 공유 파일은 지정 담당과 조율해. #34의 실제 개발 착수 조건을 따르고, 이미 처리된 작업이나 동일 head 검토는 반복하지 마.
 W2 입사자·HR 과업과 W5 서류 검수 프리뷰는 별개로 구분해. 검증 결과는 #35 또는 #36에 기록하고 연관된 열린 PR이 있을 때 그 PR에도 남겨. 코드·문서 변경이 필요한 경우에만 Draft PR을 생성해. 실제 수행한 검증과 미검증 사항을 기록해.
 합성 데이터를 사용하고 비밀정보·실제 개인정보는 출력·기록·전송하지 마. PR #40은 접근·참조하지 마. 사용자 승인 없는 main 직접 변경·병합·강제 푸시·유료 인프라·외부 AI 실자료 송신은 금지해. 이 인계 프롬프트는 PR 병합 승인이 아니야.
 완료 시 해당 Issue와 관련 PR에 기준 main/head SHA, 변경·검증, 미해결 사항과 다음 담당을 남겨. QA가 필요한 PR에는 Refs를 사용해. 사용자와 팀 승인, 로컬 개발 및 운영·파일럿 승인을 구분해. 댓글만으로 다른 AI가 자동 실행된다고 가정하지 마.
+일반 작업·다음 Issue 선정·인계는 승인 범위에서 자율 진행해. 제품/주요 기술·사람 권한/책임·보안/개인정보/비용·범위 밖 작업·해결 곤란한 기술 문제·병합/배포/파일럿 결정만 사용자에게 요청해. 세션 사용량 제한/장애 시 SHA와 미커밋·미검증을 기록하고 인수 확인 후 이어가. 다른 세션 직접 시작이 불가능하면 필요한 짧은 메시지만 제공해.
 먼저 내 역할의 현재 담당·진행 상태·착수 조건과 가능한 첫 작업을 보고해. 사용자가 이미 작업을 지시했다면 승인 범위 안에서 진행해.
 ```
