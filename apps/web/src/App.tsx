@@ -9,6 +9,7 @@ import { AdminDocumentsView } from "./views/AdminDocumentsView";
 import { AdminHiresView } from "./views/AdminHiresView";
 import { AdminJourneyView } from "./views/AdminJourneyView";
 import { AdminOjtView } from "./views/AdminOjtView";
+import { AdminPreboardingView } from "./views/AdminPreboardingView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminStudioView } from "./views/AdminStudioView";
 import { EmployeeHomeView } from "./views/EmployeeHomeView";
@@ -34,7 +35,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<PortalView />} />
 
-          {/* PreOn for Employee — independent layout, Playful Learning, persistent Guide */}
+          {/* PreOn for Employee — independent layout, Editorial + Immersive Learning, persistent Guide */}
           <Route path="/employee" element={<EmployeeLayout />}>
             <Route index element={<EmployeeHomeView />} />
             <Route path="preboarding" element={<EmployeePreboardingView />} />
@@ -50,6 +51,7 @@ export function App() {
           {/* PreOn for Business — independent layout, Professional SaaS, zero Guide/role-switch */}
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboardView />} />
+            <Route path="preboarding" element={<AdminPreboardingView />} />
             <Route path="hires" element={<AdminHiresView />} />
             <Route path="documents" element={<AdminDocumentsView />} />
             <Route path="journey" element={<AdminJourneyView />} />

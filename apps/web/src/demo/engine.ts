@@ -4,10 +4,12 @@ import type {
   HireDocument,
   LearningCheckpoint,
   LearningContent,
+  PreboardingConfig,
   ReviewStatus,
   RoleMode,
   StageId,
   SyntheticHire,
+  WelcomeKitChoice,
   ZoneId,
 } from "./contracts";
 import { checkpointKey, isHireAssigned } from "./helpers";
@@ -93,7 +95,7 @@ export function loadPersistedDemoState(storage: StorageLike): LoadStateResult {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
   } catch {
-    // Best-effort overwrite of corrupted entry.
+    // Best-effort overwrite of corrupted or outdated schema entry.
   }
   return { state: fresh, recoveredFromCorruption: true };
 }
@@ -235,7 +237,7 @@ export function buildAiDraftAppend(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "한지민 (HR)",
+        "정민호 (HR)",
         "교육 초안 생성",
         `${content.title} (${kind}유형 · 초안 생성됨)`,
       ),
@@ -265,16 +267,25 @@ export function buildRegisterSyntheticHire(
   }
 
   const hireId = `hire-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+  const cleanRole = roleTitle.trim() || "신규 입사자";
+  const cleanDept = department.trim() || "프로덕트 디자인팀";
   const newHire: SyntheticHire = {
     id: hireId,
     code: `EMP-${2601 + prev.hires.length}`,
     name: cleanName,
-    roleTitle: roleTitle.trim() || "신규 입사자",
-    department: department.trim() || "프로덕트팀",
+    roleTitle: cleanRole,
+    department: cleanDept,
     startDate: "2026-12-08",
-    hrContactName: "한지민 매니저 (피플팀)",
+    hrContactName: "정민호 매니저 (피플·운영팀)",
+    offerSummary: `정규직 · 주 5일 유연근무(10시 코어타임) · ${cleanDept} ${cleanRole}`,
     offerAccepted: false,
     offerAcceptedAt: null,
+    offerSignatureName: null,
+    onboardingPhase: "preboarding",
+    preboardingStep: 0,
+    preboardingCompletedSteps: [],
+    preboardingFinished: false,
+    welcomeKitChoice: "none",
     assignedJourneyVersion: journey ? journey.version : null,
     assignedAt: journey ? nowFull() : null,
     spaceEnabled,
@@ -305,6 +316,9 @@ export function buildRegisterSyntheticHire(
     hireId,
     title: "정보보안 서약서",
     required: true,
+    category: "core",
+    ownerLabel: "피플·운영팀",
+    materialGuide: "서명 완료된 서약서 예시 파일(PDF) 업로드",
     dueLabel: "입사일 전 제출",
     latestReceivedVersion: 0,
     latestReviewableVersion: null,
@@ -328,7 +342,7 @@ export function buildRegisterSyntheticHire(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "한지민 (HR)",
+        "정민호 (HR)",
         journey ? "입사자 등록·최초 배정" : "입사자 등록 (배정 대기)",
         journey
           ? `${cleanName} 등록 및 여정 v${journey.version} 최초 배정 (가상 오피스 ${spaceEnabled ? "활성" : "비활성"})`
@@ -382,7 +396,7 @@ export function buildAssignJourneyToHire(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "한지민 (HR)",
+        "정민호 (HR)",
         "최초 여정 배정",
         `${hire.name} 님에게 여정 v${journey.version} 최초 배정 확정 (필수 ${journey.activities.filter((a) => a.required).length}개 · 가상 오피스 ${spaceEnabled ? "활성" : "비활성"})`,
       ),
@@ -417,7 +431,7 @@ export function buildSetHireSpaceEnabled(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "한지민 (HR)",
+        "정민호 (HR)",
         "가상 오피스 모듈 설정",
         `${hire.name} 가상 오피스 ${spaceEnabled ? "활성화" : "비활성화"} (기존 배정 스냅샷 유지)`,
       ),
@@ -426,7 +440,70 @@ export function buildSetHireSpaceEnabled(
   };
 }
 
-export function buildAcceptOffer(prev: DemoState, hireId: string) {
+function addUniqueStep(steps: number[], step: number): number[] {
+  if (step < 0 || step > 5) return steps;
+  return steps.includes(step) ? steps : [...steps, step].sort((a, b) => a - b);
+}
+
+export function buildSetPreboardingStep(
+  prev: DemoState,
+  hireId: string,
+  step: number,
+) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  const clamped = Math.max(0, Math.min(5, Math.floor(step)));
+  if (hire.preboardingStep === clamped) {
+    return { ok: true, idempotent: true, message: "" };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId ? { ...h, preboardingStep: clamped } : h,
+      ),
+    },
+    message: "",
+  };
+}
+
+export function buildCompletePreboardingStep(
+  prev: DemoState,
+  hireId: string,
+  step: number,
+  advanceToNext = true,
+) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  const clamped = Math.max(0, Math.min(5, Math.floor(step)));
+  const nextCompleted = addUniqueStep(hire.preboardingCompletedSteps, clamped);
+  const nextStep = advanceToNext
+    ? Math.min(5, Math.max(hire.preboardingStep, clamped + 1))
+    : hire.preboardingStep;
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId
+          ? {
+              ...h,
+              preboardingCompletedSteps: nextCompleted,
+              preboardingStep: nextStep,
+            }
+          : h,
+      ),
+    },
+    message: "",
+  };
+}
+
+export function buildAcceptOffer(
+  prev: DemoState,
+  hireId: string,
+  signatureName?: string,
+) {
   const hire = prev.hires.find((h) => h.id === hireId);
   if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
   if (hire.offerAccepted) {
@@ -436,6 +513,13 @@ export function buildAcceptOffer(prev: DemoState, hireId: string) {
       message: "입사 제안 수락이 이미 완료되었습니다.",
     };
   }
+  const confirmedName = (signatureName ?? hire.name).trim();
+  if (!confirmedName) {
+    return {
+      ok: false,
+      message: "확인용 성함을 입력한 뒤 입사 제안을 수락해 주세요.",
+    };
+  }
   const acceptedAt = nowFull();
   return {
     ok: true,
@@ -443,7 +527,17 @@ export function buildAcceptOffer(prev: DemoState, hireId: string) {
       ...prev,
       hires: prev.hires.map((h) =>
         h.id === hireId
-          ? { ...h, offerAccepted: true, offerAcceptedAt: acceptedAt }
+          ? {
+              ...h,
+              offerAccepted: true,
+              offerAcceptedAt: acceptedAt,
+              offerSignatureName: confirmedName,
+              preboardingCompletedSteps: addUniqueStep(
+                addUniqueStep(h.preboardingCompletedSteps, 0),
+                1,
+              ),
+              preboardingStep: Math.max(h.preboardingStep, 2),
+            }
           : h,
       ),
       auditLogs: appendAudit(
@@ -451,10 +545,167 @@ export function buildAcceptOffer(prev: DemoState, hireId: string) {
         "EM",
         hire.name,
         "입사 제안 수락",
-        `${hire.name} 님이 한빛테크 입사 제안을 수락했습니다.`,
+        `${hire.name} 님이 입사 제안을 수락했습니다 (확인자: ${confirmedName} · 외부 전자근로계약과 별도 단계).`,
       ),
     },
     message: "입사 제안을 수락했습니다! 한빛테크에 합류하신 것을 환영해요.",
+  };
+}
+
+export function buildSelectWelcomeKit(
+  prev: DemoState,
+  hireId: string,
+  choice: WelcomeKitChoice,
+) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (choice === "none") {
+    return { ok: false, message: "환영 선물 수령 방식을 선택해 주세요." };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId ? { ...h, welcomeKitChoice: choice } : h,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "EM",
+        hire.name,
+        "환영 선물 수령 선택",
+        choice === "office_pickup"
+          ? `${hire.name} 님이 첫 출근 당일 로비 현장 수령을 선택했습니다.`
+          : `${hire.name} 님이 사전 발송 안내 체험을 선택했습니다 (실제 주소 미수집).`,
+      ),
+    },
+    message:
+      choice === "office_pickup"
+        ? "첫 출근 당일 1층 로비 현장 수령으로 선택했습니다."
+        : "사전 발송 안내 체험을 선택했습니다. 실제 배송지 정보는 수집하지 않습니다.",
+  };
+}
+
+export function buildFinishPreboarding(prev: DemoState, hireId: string) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (!hire.offerAccepted) {
+    return {
+      ok: false,
+      message: "입사 제안 수락을 먼저 완료한 뒤 프리보딩을 마무리할 수 있어요.",
+    };
+  }
+  if (hire.preboardingFinished) {
+    return {
+      ok: true,
+      idempotent: true,
+      message: "입사 전 안내가 이미 완료되었습니다.",
+    };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId
+          ? {
+              ...h,
+              preboardingFinished: true,
+              preboardingStep: 5,
+              preboardingCompletedSteps: [0, 1, 2, 3, 4, 5],
+            }
+          : h,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "EM",
+        hire.name,
+        "프리보딩 완료",
+        `${hire.name} 님이 입사 전 안내 6단계를 마쳤습니다 (서류 승인 여부는 담당자 검수 기준 유지).`,
+      ),
+    },
+    message:
+      "입사 전 준비를 마쳤어요! 이제 첫 출근 온보딩 여정으로 바로 이어갈 수 있습니다.",
+  };
+}
+
+export function buildStartOnboardingPhase(prev: DemoState, hireId: string) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (hire.onboardingPhase === "onboarding") {
+    return {
+      ok: true,
+      idempotent: true,
+      message: "이미 온보딩 단계로 진입했습니다.",
+    };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId
+          ? {
+              ...h,
+              onboardingPhase: "onboarding" as const,
+              preboardingFinished: h.offerAccepted
+                ? true
+                : h.preboardingFinished,
+              preboardingCompletedSteps: h.offerAccepted
+                ? [0, 1, 2, 3, 4, 5]
+                : h.preboardingCompletedSteps,
+            }
+          : h,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "EM",
+        hire.name,
+        "온보딩 여정 진입",
+        `${hire.name} 님이 첫 출근 · 온보딩 여정 단계로 전환했습니다.`,
+      ),
+    },
+    message: `${hire.name} 님의 첫 출근 온보딩 여정을 시작합니다!`,
+  };
+}
+
+export function buildUpdatePreboardingConfig(
+  prev: DemoState,
+  patch: Partial<PreboardingConfig>,
+) {
+  const nextConfig: PreboardingConfig = {
+    ...prev.preboardingConfig,
+    ...patch,
+    welcomeHeadline: (
+      patch.welcomeHeadline ?? prev.preboardingConfig.welcomeHeadline
+    ).trim(),
+    welcomeSubcopy: (
+      patch.welcomeSubcopy ?? prev.preboardingConfig.welcomeSubcopy
+    ).trim(),
+    firstDayLocation: (
+      patch.firstDayLocation ?? prev.preboardingConfig.firstDayLocation
+    ).trim(),
+    firstDayTime: (
+      patch.firstDayTime ?? prev.preboardingConfig.firstDayTime
+    ).trim(),
+  };
+  if (!nextConfig.welcomeHeadline) {
+    return { ok: false, message: "환영 문구 제목을 입력해 주세요." };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      preboardingConfig: nextConfig,
+      auditLogs: appendAudit(
+        prev,
+        "CA",
+        "정민호 (HR)",
+        "프리보딩 안내 설정 변경",
+        `환영 문구·첫 출근 안내·웰컴 키트 설정을 업데이트해 입사자 화면에 반영했습니다.`,
+      ),
+    },
+    message: "프리보딩 설정을 저장했습니다. 입사자 화면에 즉시 반영됩니다.",
   };
 }
 
@@ -595,7 +846,7 @@ export function buildSendResubmitNotice(prev: DemoState, docId: string) {
       auditLogs: appendAudit(
         prev,
         "CA",
-        "한지민 (서류 검수자)",
+        "정민호 (서류 검수자)",
         "재제출 안내 발송",
         `${doc.title} v${failedVersion} 재제출 안내 발송 (안내 ID: ${noticeId})`,
       ),

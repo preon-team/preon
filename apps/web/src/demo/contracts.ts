@@ -94,6 +94,10 @@ export interface HireDocument {
   hireId: string;
   title: string;
   required: boolean;
+  category: "core" | "conditional";
+  ownerLabel: string;
+  materialGuide: string;
+  triggerCondition?: string | undefined;
   dueLabel: string;
   latestReceivedVersion: number;
   latestReviewableVersion: number | null;
@@ -135,6 +139,72 @@ export interface LearningCheckpoint {
   updatedAt: string;
 }
 
+export interface TeamMemberProfile {
+  id: string;
+  name: string;
+  relation: "팀장" | "사수" | "버디" | "인사 담당자";
+  jobTitle: string;
+  level: string;
+  department: string;
+  photo: string;
+  workSummary: string;
+  helpWhen: string;
+  firstDayTime: string;
+  firstDayPlace: string;
+  officeSpotId:
+    | "lobby"
+    | "hr-office"
+    | "team-library"
+    | "break-lounge"
+    | "ops-board"
+    | "handoff-lounge";
+}
+
+export interface OrgDepartment {
+  name: string;
+  teams: { name: string; description: string }[];
+}
+
+export interface BuildingFloor {
+  floor: string;
+  title: string;
+  places: string;
+}
+
+export interface FirstDayEvent {
+  id: string;
+  time: string;
+  title: string;
+  place: string;
+  personName: string;
+  tasks: string[];
+}
+
+export interface PreboardingConfig {
+  welcomeHeadline: string;
+  welcomeSubcopy: string;
+  companyIntro: string;
+  mission: string;
+  vision: string;
+  teamIntroTitle: string;
+  teamIntroSummary: string;
+  teamDuties: { title: string; detail: string }[];
+  departments: OrgDepartment[];
+  floors: BuildingFloor[];
+  teamMembers: TeamMemberProfile[];
+  firstDayLocation: string;
+  firstDayTime: string;
+  firstDayDirections: string[];
+  firstDayPrepItems: string;
+  firstDaySchedule: FirstDayEvent[];
+  welcomeKitEnabled: boolean;
+  welcomeKitTitle: string;
+  welcomeKitDescription: string;
+}
+
+export type OnboardingPhase = "preboarding" | "onboarding";
+export type WelcomeKitChoice = "none" | "office_pickup" | "sample_delivery";
+
 export interface SyntheticHire {
   id: string;
   code: string;
@@ -143,8 +213,15 @@ export interface SyntheticHire {
   department: string;
   startDate: string;
   hrContactName: string;
+  offerSummary: string;
   offerAccepted: boolean;
   offerAcceptedAt: string | null;
+  offerSignatureName: string | null;
+  onboardingPhase: OnboardingPhase;
+  preboardingStep: number;
+  preboardingCompletedSteps: number[];
+  preboardingFinished: boolean;
+  welcomeKitChoice: WelcomeKitChoice;
   assignedJourneyVersion: number | null;
   assignedAt: string | null;
   spaceEnabled: boolean;
@@ -170,6 +247,7 @@ export interface DemoState {
   companyName: string;
   activeHireId: string;
   reviewerAccessMode: "assigned" | "unassigned";
+  preboardingConfig: PreboardingConfig;
   sources: SyntheticSource[];
   contents: LearningContent[];
   ojtCatalog: OjtCatalogEntry[];

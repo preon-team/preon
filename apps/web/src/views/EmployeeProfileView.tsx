@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import {
   currentStageLabel,
+  docStatusBadgeClass,
+  docStatusLabel,
   isHireAssigned,
-  reviewStatusLabel,
+  summarizePreboardingDocs,
   summarizeProgress,
 } from "../demo/helpers";
 import { SPACE_ROOMS } from "../demo/spaceMap";
@@ -12,87 +14,86 @@ export function EmployeeProfileView() {
   const { state, activeHire } = useDemo();
   const prog = summarizeProgress(activeHire);
   const assigned = isHireAssigned(activeHire);
+  const docSummary = summarizePreboardingDocs(state, activeHire.id);
   const hireDocs = state.documents.filter((d) => d.hireId === activeHire.id);
-  const approvedDocs = hireDocs.filter(
-    (d) => d.reviewStatus === "approved",
-  ).length;
   const completions = activeHire.assignedActivities
     .map((act) => ({ act, rec: activeHire.completions[act.id] }))
     .filter((entry) => Boolean(entry.rec));
 
   return (
-    <div className="em-stack">
-      <section className="em-page-hero">
+    <div className="pb-editorial-section">
+      {/* Editorial Profile Header */}
+      <div className="pb-section-header em-profile-top">
         <div className="em-profile-head">
           <div className="em-avatar-lg" aria-hidden="true">
             {activeHire.name.slice(0, 1)}
           </div>
           <div>
-            <p className="eyebrow">
-              {state.companyName} · {activeHire.code}
-            </p>
+            <span className="pb-eyebrow">
+              {state.companyName} · {activeHire.code} ·{" "}
+              {currentStageLabel(activeHire)}
+            </span>
             <h1>{activeHire.name}</h1>
-            <p className="muted">
-              {activeHire.department} · {activeHire.roleTitle} · 입사일{" "}
+            <p>
+              {activeHire.department} · {activeHire.roleTitle} · 입사 예정일{" "}
               {activeHire.startDate}
             </p>
           </div>
         </div>
-        <div className="em-schedule-chip">
-          <span>현재 온보딩 단계</span>
-          <strong>{currentStageLabel(activeHire)}</strong>
-        </div>
-      </section>
-
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <span className="kpi-label">필수 온보딩 진행률</span>
-          <strong className="kpi-value">{prog.percent}%</strong>
-          <span className="kpi-sub">
-            {assigned
-              ? `${prog.completedRequiredCount}/${prog.requiredCount} 필수 완료`
-              : "여정 배정 대기"}
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">완료한 학습 · OJT</span>
-          <strong className="kpi-value">{prog.completedTotalCount}건</strong>
-          <span className="kpi-sub">전체 배정 {prog.totalCount}건 중</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">탐험한 오피스 공간</span>
-          <strong className="kpi-value">
-            {activeHire.discoveredSpaces.length}/{SPACE_ROOMS.length}곳
-          </strong>
-          <span className="kpi-sub">2.5D 가상 오피스 발견 기록</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">입사 서류 승인</span>
-          <strong className="kpi-value">
-            {approvedDocs}/{hireDocs.length}건
-          </strong>
-          <span className="kpi-sub">담당자: {activeHire.hrContactName}</span>
+        <div className="em-home-actions">
+          <Link to="/employee/preboarding" className="btn btn-secondary btn-sm">
+            입사 전 안내 보기
+          </Link>
+          <Link to="/employee/journey" className="btn btn-primary btn-sm">
+            온보딩 여정 지도
+          </Link>
         </div>
       </div>
 
-      <section className="em-card">
-        <div className="card-header">
-          <div>
-            <h2>나의 학습 및 OJT 이수 기록</h2>
-            <p className="muted">
-              일반 여정과 2.5D 가상 오피스에서 완료한 모든 활동이 통합
-              기록됩니다.
-            </p>
-          </div>
-          <Link className="btn btn-secondary btn-sm" to="/employee/journey">
-            여정으로 이동
-          </Link>
+      {/* Hairline Progress Metrics (non-boxy) */}
+      <div className="pb-status-strip">
+        <div>
+          <span>필수 온보딩 진도</span>
+          <strong>
+            {assigned
+              ? `${prog.percent}% (${prog.completedRequired}/${prog.requiredCount})`
+              : "여정 배정 대기"}
+          </strong>
+        </div>
+        <div>
+          <span>완료한 학습 · OJT</span>
+          <strong>
+            {prog.completedTotal} / {prog.totalCount}건
+          </strong>
+        </div>
+        <div>
+          <span>탐험한 가상 오피스</span>
+          <strong>
+            {activeHire.discoveredSpaces.length} / {SPACE_ROOMS.length}곳
+          </strong>
+        </div>
+        <div>
+          <span>필수 입사 서류 승인</span>
+          <strong>
+            {docSummary.coreApproved} / {docSummary.coreTotal}건
+          </strong>
+        </div>
+      </div>
+
+      {/* Completions Table */}
+      <section className="pb-block">
+        <div className="pb-block-head">
+          <h2>나의 학습 및 OJT 이수 기록</h2>
+          <p>
+            온보딩 여정 지도와 2.5D 가상 오피스에서 완료한 모든 활동이 통합
+            기록됩니다.
+          </p>
         </div>
 
         {completions.length === 0 ? (
-          <p className="muted">
-            아직 완료한 학습 기록이 없습니다. 첫 번째 온보딩 활동을 시작해
-            보세요!
+          <p className="pb-muted-line">
+            아직 완료한 학습 기록이 없습니다. 온보딩 여정 지도에서 첫 활동을
+            시작해 보세요.
           </p>
         ) : (
           <div className="table-scroll">
@@ -114,7 +115,7 @@ export function EmployeeProfileView() {
                     </td>
                     <td>
                       <span
-                        className={`pill ${act.required ? "pill-brand" : "pill-muted"}`}
+                        className={`pill ${act.required ? "pill-brand" : "pill-neutral"}`}
                       >
                         {act.required ? "필수" : "선택"}
                       </span>
@@ -122,7 +123,7 @@ export function EmployeeProfileView() {
                     <td>
                       {rec?.channel === "space"
                         ? "2.5D 가상 오피스"
-                        : "일반 여정"}
+                        : "온보딩 여정"}
                     </td>
                     <td className="tabular-num">{rec?.completedAt}</td>
                     <td className="tabular-num">{rec?.attempts}회</td>
@@ -134,31 +135,32 @@ export function EmployeeProfileView() {
         )}
       </section>
 
-      <section className="em-card">
-        <h2>제출 서류 요약</h2>
-        <ul className="simple-list">
+      {/* Documents Summary */}
+      <section className="pb-block">
+        <div className="pb-block-head">
+          <h2>입사 서류 현황</h2>
+          <p>담당자: {activeHire.hrContactName}</p>
+        </div>
+        <div className="pb-hairline-list">
           {hireDocs.map((doc) => (
-            <li key={doc.id} className="checklist-admin-row">
-              <div>
-                <strong>{doc.title}</strong>
-                <span className="muted" style={{ marginLeft: 8 }}>
-                  기한: {doc.dueLabel}
-                </span>
+            <div key={doc.id} className="pb-hairline-row em-act-row">
+              <div className="em-act-info">
+                <div className="pb-doc-title-line">
+                  <strong>{doc.title}</strong>
+                  <span className="pill pill-neutral">
+                    {doc.category === "core" ? "필수" : "조건부"}
+                  </span>
+                </div>
+                <p>
+                  담당: {doc.ownerLabel} · 기한: {doc.dueLabel}
+                </p>
               </div>
-              <span
-                className={`pill ${
-                  doc.reviewStatus === "approved"
-                    ? "pill-success"
-                    : doc.reviewStatus === "pending_review"
-                      ? "pill-brand"
-                      : "pill-warn"
-                }`}
-              >
-                {reviewStatusLabel(doc.reviewStatus)}
+              <span className={`pill ${docStatusBadgeClass(doc.reviewStatus)}`}>
+                {docStatusLabel(doc.reviewStatus)}
               </span>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
     </div>
   );

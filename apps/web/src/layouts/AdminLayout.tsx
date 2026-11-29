@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
   IconBook,
+  IconChecklist,
   IconDocument,
   IconHome,
   IconJourney,
@@ -13,6 +14,12 @@ import { useDemo } from "../demo/store";
 
 const ADMIN_NAV = [
   { path: "/admin", label: "운영 대시보드", exact: true, Icon: IconHome },
+  {
+    path: "/admin/preboarding",
+    label: "프리보딩 설정",
+    exact: false,
+    Icon: IconChecklist,
+  },
   { path: "/admin/hires", label: "입사자 관리", exact: false, Icon: IconUsers },
   {
     path: "/admin/documents",
@@ -107,12 +114,14 @@ export function AdminLayout() {
 
         <div className="biz-sidebar-footer">
           <div className="biz-operator-card">
-            <span className="biz-operator-avatar" aria-hidden="true">
-              한
-            </span>
+            <img
+              src="/media/member-hr.jpg"
+              alt="정민호 매니저"
+              className="biz-operator-photo"
+            />
             <div>
-              <strong>한지민 매니저</strong>
-              <span>피플팀 · HR 운영</span>
+              <strong>정민호 매니저</strong>
+              <span>피플·운영팀 · HR</span>
             </div>
           </div>
         </div>

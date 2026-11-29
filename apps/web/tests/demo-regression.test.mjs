@@ -14,6 +14,7 @@ let engineMod;
 let seedMod;
 let validateMod;
 let helpersMod;
+let spaceMapMod;
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -44,6 +45,7 @@ before(async () => {
     "validate.ts",
     "engine.ts",
     "mockAi.ts",
+    "spaceMap.ts",
   ];
   for (const file of files) {
     const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
@@ -66,6 +68,9 @@ before(async () => {
   );
   helpersMod = await import(
     pathToFileURL(path.join(tempDir, "helpers.js")).href
+  );
+  spaceMapMod = await import(
+    pathToFileURL(path.join(tempDir, "spaceMap.js")).href
   );
 });
 
@@ -444,5 +449,115 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
         .discoveredSpaces.includes("hr-office"),
       true,
     );
+  });
+
+  it("v3 preboarding: completes 6-step flow, persists welcome kit choice, transitions cleanly to onboarding without faking doc approvals", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const jimin0 = s0.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jimin0.onboardingPhase, "preboarding");
+    assert.equal(jimin0.preboardingStep, 0);
+    assert.equal(jimin0.offerAccepted, false);
+
+    // Block finishing before offer acceptance
+    const blockedFinish = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildFinishPreboarding(prev, "hire-jimin"),
+    );
+    assert.equal(blockedFinish.ok, false);
+
+    // Accept offer with confirmation name (no biometric signature image)
+    const offerRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAcceptOffer(prev, "hire-jimin", "강지우"),
+    );
+    assert.equal(offerRes.ok, true);
+    const jiminOffer = offerRes.state.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jiminOffer.offerAccepted, true);
+    assert.equal(jiminOffer.offerSignatureName, "강지우");
+    assert.equal(jiminOffer.preboardingStep, 2);
+
+    // Select welcome kit & finish preboarding
+    const kitRes = engineMod.commitDemoMutation(
+      storage,
+      offerRes.state,
+      (prev) =>
+        engineMod.buildSelectWelcomeKit(prev, "hire-jimin", "office_pickup"),
+    );
+    assert.equal(kitRes.ok, true);
+
+    const finishRes = engineMod.commitDemoMutation(
+      storage,
+      kitRes.state,
+      (prev) => engineMod.buildFinishPreboarding(prev, "hire-jimin"),
+    );
+    assert.equal(finishRes.ok, true);
+
+    // Core docs remain unapproved until HR reviews them
+    const jiminDocs = helpersMod.summarizePreboardingDocs(
+      finishRes.state,
+      "hire-jimin",
+    );
+    assert.equal(jiminDocs.coreApproved, 0);
+
+    // Transition to onboarding phase & verify reload persistence
+    const enterRes = engineMod.commitDemoMutation(
+      storage,
+      finishRes.state,
+      (prev) => engineMod.buildStartOnboardingPhase(prev, "hire-jimin"),
+    );
+    assert.equal(enterRes.ok, true);
+
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    const jiminAfter = reloaded.state.hires.find((h) => h.id === "hire-jimin");
+    assert.equal(jiminAfter.onboardingPhase, "onboarding");
+    assert.equal(jiminAfter.preboardingFinished, true);
+    assert.equal(jiminAfter.welcomeKitChoice, "office_pickup");
+  });
+
+  it("v3 admin preboarding config: updates welcome copy, first-day info, and welcome kit toggle cleanly across tabs", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const updateRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildUpdatePreboardingConfig(prev, {
+        welcomeHeadline: "새로운 여정을 함께 열어요.",
+        firstDayLocation: "한빛테크 본사 1층 라운지 A",
+        firstDayTime: "오전 09:30",
+        welcomeKitEnabled: false,
+      }),
+    );
+    assert.equal(updateRes.ok, true);
+
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    assert.equal(
+      reloaded.state.preboardingConfig.welcomeHeadline,
+      "새로운 여정을 함께 열어요.",
+    );
+    assert.equal(
+      reloaded.state.preboardingConfig.firstDayLocation,
+      "한빛테크 본사 1층 라운지 A",
+    );
+    assert.equal(reloaded.state.preboardingConfig.welcomeKitEnabled, false);
+  });
+
+  it("v3 2.5D virtual office: corridor navigation graph finds valid multi-step paths between all 6 rooms", () => {
+    const rooms = spaceMapMod.SPACE_ROOMS;
+    assert.equal(rooms.length, 6);
+    for (const from of rooms) {
+      for (const to of rooms) {
+        if (from.id === to.id) continue;
+        const route = spaceMapMod.findWaypointPath(
+          from.waypointId,
+          to.waypointId,
+        );
+        assert.ok(
+          route.length >= 2,
+          `Expected corridor route from ${from.id} to ${to.id}`,
+        );
+        assert.equal(route[route.length - 1], to.waypointId);
+      }
+    }
   });
 });

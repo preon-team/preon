@@ -12,8 +12,10 @@ import type {
   DemoState,
   LearningCheckpoint,
   LearningContent,
+  PreboardingConfig,
   StageId,
   SyntheticHire,
+  WelcomeKitChoice,
   ZoneId,
 } from "./contracts";
 import {
@@ -23,13 +25,19 @@ import {
   buildAiDraftAppend,
   buildAssignJourneyToHire,
   buildCompleteActivity,
+  buildCompletePreboardingStep,
   buildDiscoverSpace,
+  buildFinishPreboarding,
   buildRegisterSyntheticHire,
   buildResetState,
   buildSaveLearningCheckpoint,
+  buildSelectWelcomeKit,
   buildSendResubmitNotice,
   buildSetHireSpaceEnabled,
+  buildSetPreboardingStep,
+  buildStartOnboardingPhase,
   buildSubmitSyntheticDocument,
+  buildUpdatePreboardingConfig,
   commitDemoMutation,
   loadPersistedDemoState,
   nowFull,
@@ -53,7 +61,22 @@ export interface DemoContextValue {
   resetDemo: () => ActionFeedback;
   setActiveHire: (hireId: string) => void;
   setReviewerAccessMode: (mode: "assigned" | "unassigned") => ActionFeedback;
-  acceptOffer: (hireId: string) => ActionFeedback;
+  setPreboardingStep: (hireId: string, step: number) => ActionFeedback;
+  completePreboardingStep: (
+    hireId: string,
+    step: number,
+    advanceToNext?: boolean,
+  ) => ActionFeedback;
+  acceptOffer: (hireId: string, signatureName?: string) => ActionFeedback;
+  selectWelcomeKit: (
+    hireId: string,
+    choice: WelcomeKitChoice,
+  ) => ActionFeedback;
+  finishPreboarding: (hireId: string) => ActionFeedback;
+  startOnboardingPhase: (hireId: string) => ActionFeedback;
+  updatePreboardingConfig: (
+    patch: Partial<PreboardingConfig>,
+  ) => ActionFeedback;
   recordDiscoveredSpace: (hireId: string, spaceId: string) => ActionFeedback;
   createAiDraft: (
     sourceId: string,
@@ -146,7 +169,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       ? {
           ok: false,
           message:
-            "저장된 데이터가 손상되었거나 이전 버전 형식이어서 기본 상태로 안전하게 복구했습니다.",
+            "저장된 데이터가 이전 형식이거나 손상되어 최신 기본 상태로 안전하게 복구했습니다.",
         }
       : null,
   );
@@ -284,8 +307,46 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }
 
-  function acceptOffer(hireId: string): ActionFeedback {
-    return runCommit((prev) => buildAcceptOffer(prev, hireId));
+  function setPreboardingStep(hireId: string, step: number): ActionFeedback {
+    return runCommit((prev) => buildSetPreboardingStep(prev, hireId, step), {
+      silentSuccess: true,
+    });
+  }
+
+  function completePreboardingStep(
+    hireId: string,
+    step: number,
+    advanceToNext = true,
+  ): ActionFeedback {
+    return runCommit(
+      (prev) => buildCompletePreboardingStep(prev, hireId, step, advanceToNext),
+      { silentSuccess: true },
+    );
+  }
+
+  function acceptOffer(hireId: string, signatureName?: string): ActionFeedback {
+    return runCommit((prev) => buildAcceptOffer(prev, hireId, signatureName));
+  }
+
+  function selectWelcomeKit(
+    hireId: string,
+    choice: WelcomeKitChoice,
+  ): ActionFeedback {
+    return runCommit((prev) => buildSelectWelcomeKit(prev, hireId, choice));
+  }
+
+  function finishPreboarding(hireId: string): ActionFeedback {
+    return runCommit((prev) => buildFinishPreboarding(prev, hireId));
+  }
+
+  function startOnboardingPhase(hireId: string): ActionFeedback {
+    return runCommit((prev) => buildStartOnboardingPhase(prev, hireId));
+  }
+
+  function updatePreboardingConfig(
+    patch: Partial<PreboardingConfig>,
+  ): ActionFeedback {
+    return runCommit((prev) => buildUpdatePreboardingConfig(prev, patch));
   }
 
   function recordDiscoveredSpace(
@@ -383,7 +444,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "한지민 (HR)",
+            "정민호 (HR)",
             "콘텐츠 승인",
             `${target.title} 승인 완료 (게시 대기)`,
           ),
@@ -415,7 +476,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "한지민 (HR)",
+            "정민호 (HR)",
             "콘텐츠 게시",
             `${target.title} 게시 완료 (여정 연결 가능)`,
           ),
@@ -544,7 +605,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "한지민 (HR)",
+            "정민호 (HR)",
             "여정 게시",
             `${finalTitle} (v${nextVersion}) 게시 완료 · 기존 배정 스냅샷 보존`,
           ),
@@ -680,7 +741,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "한지민 (HR)",
+            "정민호 (HR)",
             "전자계약 체결 확인",
             `${hire.name} 전자근로계약 체결 확인 완료`,
           ),
@@ -772,7 +833,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "한지민 (서류 검수자)",
+            "정민호 (서류 검수자)",
             decision === "approved" ? "서류 승인" : "서류 보완 요청",
             `${doc.title} v${doc.latestReviewableVersion} → ${decision === "approved" ? "최종 승인" : `보완 요청 (${reason.trim()})`}`,
           ),
@@ -818,7 +879,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         resetDemo,
         setActiveHire,
         setReviewerAccessMode,
+        setPreboardingStep,
+        completePreboardingStep,
         acceptOffer,
+        selectWelcomeKit,
+        finishPreboarding,
+        startOnboardingPhase,
+        updatePreboardingConfig,
         recordDiscoveredSpace,
         createAiDraft,
         updateDraftSummary,

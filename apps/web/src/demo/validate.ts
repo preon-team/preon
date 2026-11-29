@@ -1,11 +1,13 @@
 import type {
   AuditEvent,
+  BuildingFloor,
   ChecklistItem,
   CompletionRecord,
   ContentKind,
   ContentStatus,
   DemoState,
   DocumentSubmission,
+  FirstDayEvent,
   HireDocument,
   JourneyActivity,
   JourneyVersion,
@@ -15,6 +17,9 @@ import type {
   LearningStep,
   OjtCatalogEntry,
   OjtCode,
+  OnboardingPhase,
+  OrgDepartment,
+  PreboardingConfig,
   ResubmitNoticeRecord,
   ReviewStatus,
   RoleMode,
@@ -22,6 +27,8 @@ import type {
   StageId,
   SyntheticHire,
   SyntheticSource,
+  TeamMemberProfile,
+  WelcomeKitChoice,
   ZoneId,
 } from "./contracts";
 
@@ -39,6 +46,20 @@ const ZONE_IDS = new Set<ZoneId>([
   "ops-board",
   "handoff-lounge",
 ]);
+const OFFICE_SPOTS = new Set<TeamMemberProfile["officeSpotId"]>([
+  "lobby",
+  "hr-office",
+  "team-library",
+  "break-lounge",
+  "ops-board",
+  "handoff-lounge",
+]);
+const MEMBER_RELATIONS = new Set<TeamMemberProfile["relation"]>([
+  "팀장",
+  "사수",
+  "버디",
+  "인사 담당자",
+]);
 const OJT_CODES = new Set<OjtCode>(["OJT-01", "OJT-16", "OJT-27"]);
 const SCAN_STATES = new Set<ScanState>(["none", "passed", "failed"]);
 const REVIEW_STATUSES = new Set<ReviewStatus>([
@@ -47,6 +68,15 @@ const REVIEW_STATUSES = new Set<ReviewStatus>([
   "approved",
   "changes_requested",
   "scan_failed",
+]);
+const ONBOARDING_PHASES = new Set<OnboardingPhase>([
+  "preboarding",
+  "onboarding",
+]);
+const WELCOME_KIT_CHOICES = new Set<WelcomeKitChoice>([
+  "none",
+  "office_pickup",
+  "sample_delivery",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -67,6 +97,93 @@ function isNonNegInt(value: unknown): value is number {
 
 function isPosInt(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
+
+function isValidTeamMember(value: unknown): value is TeamMemberProfile {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.name) &&
+    MEMBER_RELATIONS.has(value.relation as TeamMemberProfile["relation"]) &&
+    isString(value.jobTitle) &&
+    isString(value.level) &&
+    isString(value.department) &&
+    isNonEmptyString(value.photo) &&
+    isString(value.workSummary) &&
+    isString(value.helpWhen) &&
+    isString(value.firstDayTime) &&
+    isString(value.firstDayPlace) &&
+    OFFICE_SPOTS.has(value.officeSpotId as TeamMemberProfile["officeSpotId"])
+  );
+}
+
+function isValidOrgDepartment(value: unknown): value is OrgDepartment {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.name) &&
+    Array.isArray(value.teams) &&
+    value.teams.every(
+      (t) => isRecord(t) && isNonEmptyString(t.name) && isString(t.description),
+    )
+  );
+}
+
+function isValidBuildingFloor(value: unknown): value is BuildingFloor {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.floor) &&
+    isString(value.title) &&
+    isString(value.places)
+  );
+}
+
+function isValidFirstDayEvent(value: unknown): value is FirstDayEvent {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.time) &&
+    isNonEmptyString(value.title) &&
+    isString(value.place) &&
+    isString(value.personName) &&
+    Array.isArray(value.tasks) &&
+    value.tasks.every(isString)
+  );
+}
+
+function isValidPreboardingConfig(value: unknown): value is PreboardingConfig {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.welcomeHeadline) &&
+    isString(value.welcomeSubcopy) &&
+    isString(value.companyIntro) &&
+    isString(value.mission) &&
+    isString(value.vision) &&
+    isString(value.teamIntroTitle) &&
+    isString(value.teamIntroSummary) &&
+    Array.isArray(value.teamDuties) &&
+    value.teamDuties.every(
+      (d) => isRecord(d) && isNonEmptyString(d.title) && isString(d.detail),
+    ) &&
+    Array.isArray(value.departments) &&
+    value.departments.length > 0 &&
+    value.departments.every(isValidOrgDepartment) &&
+    Array.isArray(value.floors) &&
+    value.floors.every(isValidBuildingFloor) &&
+    Array.isArray(value.teamMembers) &&
+    value.teamMembers.length > 0 &&
+    value.teamMembers.every(isValidTeamMember) &&
+    isString(value.firstDayLocation) &&
+    isString(value.firstDayTime) &&
+    Array.isArray(value.firstDayDirections) &&
+    value.firstDayDirections.every(isString) &&
+    isString(value.firstDayPrepItems) &&
+    Array.isArray(value.firstDaySchedule) &&
+    value.firstDaySchedule.length > 0 &&
+    value.firstDaySchedule.every(isValidFirstDayEvent) &&
+    typeof value.welcomeKitEnabled === "boolean" &&
+    isString(value.welcomeKitTitle) &&
+    isString(value.welcomeKitDescription)
+  );
 }
 
 function isValidChoice(value: unknown): value is LearningChoice {
@@ -227,8 +344,17 @@ function isValidHire(
     isString(value.department) &&
     isString(value.startDate) &&
     isString(value.hrContactName) &&
+    isString(value.offerSummary) &&
     typeof value.offerAccepted === "boolean" &&
     (value.offerAcceptedAt === null || isString(value.offerAcceptedAt)) &&
+    (value.offerSignatureName === null || isString(value.offerSignatureName)) &&
+    ONBOARDING_PHASES.has(value.onboardingPhase as OnboardingPhase) &&
+    isNonNegInt(value.preboardingStep) &&
+    value.preboardingStep <= 5 &&
+    Array.isArray(value.preboardingCompletedSteps) &&
+    value.preboardingCompletedSteps.every((s) => isNonNegInt(s) && s <= 5) &&
+    typeof value.preboardingFinished === "boolean" &&
+    WELCOME_KIT_CHOICES.has(value.welcomeKitChoice as WelcomeKitChoice) &&
     (value.assignedAt === null || isString(value.assignedAt)) &&
     typeof value.spaceEnabled === "boolean" &&
     Array.isArray(value.discoveredSpaces) &&
@@ -273,6 +399,11 @@ function isValidDocument(
     hireIds.has(value.hireId) &&
     isNonEmptyString(value.title) &&
     typeof value.required === "boolean" &&
+    (value.category === "core" || value.category === "conditional") &&
+    isString(value.ownerLabel) &&
+    isString(value.materialGuide) &&
+    (value.triggerCondition === undefined ||
+      isString(value.triggerCondition)) &&
     isString(value.dueLabel) &&
     isNonNegInt(value.latestReceivedVersion) &&
     (value.latestReviewableVersion === null ||
@@ -326,7 +457,7 @@ function isValidAuditEvent(value: unknown): value is AuditEvent {
 export function isValidDemoState(value: unknown): value is DemoState {
   if (!isRecord(value)) return false;
   if (
-    value.version !== 1 ||
+    value.version !== 3 ||
     !isPosInt(value.revision) ||
     !isNonNegInt(value.resetEpoch) ||
     !isNonEmptyString(value.companyName) ||
@@ -334,6 +465,10 @@ export function isValidDemoState(value: unknown): value is DemoState {
     (value.reviewerAccessMode !== "assigned" &&
       value.reviewerAccessMode !== "unassigned")
   ) {
+    return false;
+  }
+
+  if (!isValidPreboardingConfig(value.preboardingConfig)) {
     return false;
   }
 

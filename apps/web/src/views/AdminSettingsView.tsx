@@ -33,7 +33,7 @@ export function AdminSettingsView() {
             </div>
             <div>
               <dt>대표 HR 담당자</dt>
-              <dd>한지민 매니저 (피플팀)</dd>
+              <dd>정민호 매니저 (피플·운영팀)</dd>
             </div>
           </dl>
         </section>

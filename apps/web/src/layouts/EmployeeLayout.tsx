@@ -15,7 +15,7 @@ const EMPLOYEE_NAV = [
   { path: "/employee", label: "홈", exact: true, Icon: IconHome },
   {
     path: "/employee/preboarding",
-    label: "입사 준비",
+    label: "입사 전 안내",
     exact: false,
     Icon: IconChecklist,
   },
@@ -27,7 +27,7 @@ const EMPLOYEE_NAV = [
   },
   {
     path: "/employee/space",
-    label: "회사 탐험",
+    label: "가상 오피스",
     exact: false,
     Icon: IconOffice,
   },
@@ -52,6 +52,12 @@ function EmployeeShellInner() {
   }, [location.pathname, clearNotice]);
 
   const initials = activeHire.name.slice(0, 1);
+  const isFullBleedRoute =
+    location.pathname === "/employee/preboarding" ||
+    location.pathname === "/employee/space" ||
+    location.pathname === "/employee/journey" ||
+    (location.pathname === "/employee" &&
+      activeHire.onboardingPhase === "preboarding");
 
   return (
     <div className="em-shell" data-role="EM">
@@ -78,7 +84,7 @@ function EmployeeShellInner() {
                   to={path}
                   className={`em-nav-item ${active ? "em-nav-item-active" : ""}`}
                 >
-                  <Icon size={17} />
+                  <Icon size={16} />
                   <span>{label}</span>
                 </Link>
               );
@@ -97,20 +103,22 @@ function EmployeeShellInner() {
         </div>
       </header>
 
-      <main className="em-main">
+      <main className={`em-main ${isFullBleedRoute ? "em-main-wide" : ""}`}>
         {lastNotice && (
-          <div
-            className={`toast-banner ${lastNotice.ok ? "alert-success" : "alert-warn"}`}
-            role="status"
-          >
-            <span>{lastNotice.message}</span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={clearNotice}
+          <div className="em-toast-wrap">
+            <div
+              className={`toast-banner ${lastNotice.ok ? "alert-success" : "alert-warn"}`}
+              role="status"
             >
-              닫기
-            </button>
+              <span>{lastNotice.message}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={clearNotice}
+              >
+                닫기
+              </button>
+            </div>
           </div>
         )}
         <Outlet />
@@ -127,7 +135,7 @@ function EmployeeShellInner() {
               to={path}
               className={`em-bottom-item ${active ? "em-bottom-item-active" : ""}`}
             >
-              <Icon size={20} />
+              <Icon size={19} />
               <span>{label}</span>
             </Link>
           );

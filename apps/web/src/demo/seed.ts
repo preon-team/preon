@@ -3,6 +3,7 @@ import type {
   JourneyActivity,
   LearningContent,
   OjtCatalogEntry,
+  PreboardingConfig,
   SyntheticSource,
 } from "./contracts";
 
@@ -29,6 +30,251 @@ export const SYNTHETIC_SOURCES: SyntheticSource[] = [
       "모호한 요청은 목적·산출물·기한·담당을 확인한 뒤 착수하고, 인계 시에는 최종본·남은 과제·수신 확인을 함께 남깁니다.",
   },
 ];
+
+export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
+  welcomeHeadline: "이제 함께 일해요.",
+  welcomeSubcopy:
+    "최종 합격을 축하해요. 함께할 팀과 첫 출근까지의 여정을 차근차근 소개할게요.",
+  companyIntro:
+    "한빛테크는 일하는 사람들의 작은 불편을 해결하는 협업 도구와 프로덕트를 만드는 기술 기업입니다. 누구나 첫날부터 맥락을 이해하고 주도적으로 일할 수 있는 문화를 지향합니다.",
+  mission: "복잡한 업무를 명쾌하게, 팀이 본질에 집중하도록 돕습니다.",
+  vision: "사람 중심의 워크테크로 가장 신뢰받는 디지털 협업 파트너가 됩니다.",
+  teamIntroTitle: "합류할 팀에서 어떤 일을 하나요?",
+  teamIntroSummary:
+    "프로덕트·개발·운영 구성원이 하나의 고객 문제를 두고 함께 가설을 세우고, 매주 짧은 실행과 리뷰로 제품을 발전시켜요.",
+  teamDuties: [
+    {
+      title: "고객 조사와 문제 정의",
+      detail:
+        "사용자가 업무 흐름에서 어디서 망설이는지 데이터와 인터뷰로 확인하고 개선 우선순위를 정해요.",
+    },
+    {
+      title: "팀 협업과 제품 출시",
+      detail:
+        "디자인·개발·운영 부서와 공유 보드에서 일정과 산출물 기준을 맞추며 함께 출시를 준비해요.",
+    },
+    {
+      title: "결과 회고와 지속 개선",
+      detail:
+        "출시 이후 지표를 확인하고 다음 개선안으로 연결하며 스스로 판단 기준을 쌓아요.",
+    },
+  ],
+  departments: [
+    {
+      name: "제품·디자인본부",
+      teams: [
+        {
+          name: "프로덕트 디자인팀",
+          description:
+            "사용자 리서치, UX 설계, 디자인 시스템과 제품 경험을 만들어요.",
+        },
+        {
+          name: "프로덕트 기획팀",
+          description:
+            "고객 목소리를 모아 핵심 기능 로드맵과 실험 과제를 설계해요.",
+        },
+      ],
+    },
+    {
+      name: "플랫폼·데이터본부",
+      teams: [
+        {
+          name: "플랫폼 개발팀",
+          description:
+            "안정적인 웹·서버 아키텍처와 실시간 협업 기능을 구축해요.",
+        },
+        {
+          name: "비즈니스 분석팀",
+          description:
+            "제품 지표와 고객 행동 데이터를 분석해 의사결정을 지원해요.",
+        },
+      ],
+    },
+    {
+      name: "피플·운영본부",
+      teams: [
+        {
+          name: "피플·운영팀",
+          description:
+            "채용, 프리보딩, 온보딩 교육, 조직문화와 업무 환경을 지원해요.",
+        },
+        {
+          name: "총무·IT지원팀",
+          description:
+            "출입 보안, 업무 장비 지급, 사내 계정 및 보안 가이드를 운영해요.",
+        },
+      ],
+    },
+  ],
+  floors: [
+    {
+      floor: "4층",
+      title: "피플 · 교육 라운지",
+      places: "HR 오피스 · 공통 교육 및 OJT 라운지 · 총무·IT 데스크",
+    },
+    {
+      floor: "3층",
+      title: "프로젝트 · 회의 공간",
+      places: "프로젝트룸 · 요청 보드 · 플랫폼 개발팀 · 비즈니스 분석팀",
+    },
+    {
+      floor: "2층",
+      title: "제품 · 디자인 스튜디오",
+      places: "소속팀 업무 공간 · 프로덕트 디자인팀 · 집중 부스",
+    },
+    {
+      floor: "1층",
+      title: "입구 · 공용 라운지",
+      places: "웰컴 로비 리셉션 · 출입증 수령 · 에스프레소 휴게 라운지",
+    },
+  ],
+  teamMembers: [
+    {
+      id: "mem-lead",
+      name: "서유진",
+      relation: "팀장",
+      jobTitle: "프로덕트 전략 · 팀 리드",
+      level: "팀장",
+      department: "프로덕트 디자인팀",
+      photo: "/media/member-lead.jpg",
+      workSummary:
+        "팀의 분기 목표와 프로젝트 우선순위를 조율하고 구성원의 성장을 지원해요.",
+      helpWhen:
+        "업무 우선순위나 앞으로 맡을 역할·성장 방향을 이야기하고 싶을 때",
+      firstDayTime: "10:30",
+      firstDayPlace: "2층 소속팀 업무 공간",
+      officeSpotId: "team-library",
+    },
+    {
+      id: "mem-mentor",
+      name: "박도현",
+      relation: "사수",
+      jobTitle: "시니어 리드 · 실무 협업·OJT",
+      level: "선임 매니저",
+      department: "프로덕트 디자인팀",
+      photo: "/media/member-mentor.jpg",
+      workSummary:
+        "핵심 프로젝트 운영과 유관 부서 협업, 신규 입사자 첫 실무 OJT를 함께 이끌어요.",
+      helpWhen:
+        "모호한 업무 요청을 해석하거나 협업 부서에 무엇을 전달해야 할지 막힐 때",
+      firstDayTime: "14:00",
+      firstDayPlace: "3층 회의 · 프로젝트룸",
+      officeSpotId: "ops-board",
+    },
+    {
+      id: "mem-buddy",
+      name: "윤하늘",
+      relation: "버디",
+      jobTitle: "프로덕트 오퍼레이션 · 적응 지원",
+      level: "매니저",
+      department: "프로덕트 디자인팀",
+      photo: "/media/member-buddy.jpg",
+      workSummary:
+        "팀 협업 채널, 사내 문서 위치, 첫 주 일정과 라운지 이용 방법을 친근하게 안내해요.",
+      helpWhen:
+        "사내 자료가 어디에 있는지, 누구에게 물어봐야 할지 가볍게 확인하고 싶을 때",
+      firstDayTime: "12:00",
+      firstDayPlace: "1층 휴게 라운지",
+      officeSpotId: "break-lounge",
+    },
+    {
+      id: "mem-hr",
+      name: "정민호",
+      relation: "인사 담당자",
+      jobTitle: "피플 오퍼레이션 · 온보딩",
+      level: "매니저",
+      department: "피플·운영팀",
+      photo: "/media/member-hr.jpg",
+      workSummary:
+        "입사 서류 검수, 첫 출근 일정, 사원증·장비 지급과 온보딩 과정을 전담 지원해요.",
+      helpWhen:
+        "입사일 조정, 제출 서류 확인, 전자근로계약 등 행정 지원이 필요할 때",
+      firstDayTime: "09:00",
+      firstDayPlace: "1층 웰컴 로비 리셉션",
+      officeSpotId: "hr-office",
+    },
+  ],
+  firstDayLocation: "한빛테크 본사 1층 웰컴 로비 리셉션",
+  firstDayTime: "오전 09:00",
+  firstDayDirections: [
+    "테크역 2번 출구에서 중앙 보행로를 따라 약 5분(350m) 직진합니다.",
+    "한빛테크 빌딩 1층 메인 로비로 들어와 웰컴 리셉션 데스크로 방문해 주세요.",
+    "인사 담당자 정민호 매니저가 출입증 수령과 첫날 일정 안내를 함께 시작합니다.",
+  ],
+  firstDayPrepItems: "본인 확인용 신분증, 편한 복장 (업무용 노트북·장비 지급)",
+  firstDaySchedule: [
+    {
+      id: "evt-1",
+      time: "09:00",
+      title: "안내 데스크 도착 및 출입증 수령",
+      place: "1층 웰컴 로비 리셉션",
+      personName: "정민호 · 인사 담당자",
+      tasks: [
+        "리셉션 데스크에서 본인 확인 후 임시 출입증과 웰컴 키트를 수령해요.",
+        "4층 HR 오피스로 함께 이동해 첫날 동선을 안내받아요.",
+      ],
+    },
+    {
+      id: "evt-2",
+      time: "09:20",
+      title: "HR 입사 행정 및 전자계약 최종 확인",
+      place: "4층 HR 오피스",
+      personName: "정민호 · 인사 담당자",
+      tasks: [
+        "제출한 입사 서류 승인 상태와 전자근로계약 체결 내역을 함께 확인해요.",
+        "업무용 노트북·사내 계정·보안 설정을 점검해요.",
+      ],
+    },
+    {
+      id: "evt-3",
+      time: "10:00",
+      title: "회사 공통 안내 및 온보딩 소개",
+      place: "4층 교육 · OJT 라운지",
+      personName: "정민호 · 인사 담당자",
+      tasks: [
+        "코어타임·휴가·복리후생과 사내 정보보안 기본 수칙을 확인해요.",
+        "앞으로 4주간 진행할 온보딩 여정과 2.5D 가상 오피스 활용법을 안내받아요.",
+      ],
+    },
+    {
+      id: "evt-4",
+      time: "10:30",
+      title: "소속팀 및 팀장 만나기",
+      place: "2층 소속팀 업무 공간",
+      personName: "서유진 · 팀장",
+      tasks: [
+        "팀의 현재 목표와 진행 중인 핵심 프로젝트를 소개받아요.",
+        "첫 달 맡게 될 역할과 기대치를 편하게 이야기해요.",
+      ],
+    },
+    {
+      id: "evt-5",
+      time: "12:00",
+      title: "버디와 웰컴 점심 및 라운지 투어",
+      place: "1층 휴게 라운지",
+      personName: "윤하늘 · 버디",
+      tasks: [
+        "팀 동료들과 함께 점심을 나누며 자연스럽게 인사해요.",
+        "라운지, 회의실, 사내 메신저와 공유 보드 사용 팁을 익혀요.",
+      ],
+    },
+    {
+      id: "evt-6",
+      time: "14:00",
+      title: "사수와 첫 실무 협업 안내",
+      place: "3층 회의 · 프로젝트룸",
+      personName: "박도현 · 사수",
+      tasks: [
+        "팀이 요청을 접수하고 검토·인계하는 실제 협업 방식을 살펴봐요.",
+        "첫 번째 실무 OJT 과제(모호한 요청 접수)를 함께 확인해요.",
+      ],
+    },
+  ],
+  welcomeKitEnabled: true,
+  welcomeKitTitle: "합격을 축하하며 준비한 웰컴 키트",
+  welcomeKitDescription:
+    "한빛테크 전용 텀블러, 하드커버 노트, 팀의 환영 편지를 담은 웰컴 키트를 준비했어요. 원하는 수령 방식을 선택해 주세요.",
+};
 
 export const INITIAL_OJT_CATALOG: OjtCatalogEntry[] = [
   {
@@ -221,7 +467,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         id: "welcome-s1",
         prompt: "핵심 온보딩 원칙 3가지를 확인했나요?",
         contextCard:
-          "유형 A (핵심 요약 확인) · 원칙을 확인하고 저장하면 학습 이수가 기록됩니다.",
+          "핵심 가이드 확인 · 원칙을 읽고 확인을 저장하면 첫 번째 온보딩 학습이 완료됩니다.",
         choices: [
           {
             id: "confirm-read",
@@ -252,8 +498,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         id: "collab-s1",
         prompt:
           "일정이 하루 밀렸어요. 관련 팀 모두가 변경 사항을 확인하려면 어디에 남기는 게 좋을까요?",
-        contextCard:
-          "유형 B (실무 상황 선택) · 디자인·개발 팀 주간 일정 변경 상황",
+        contextCard: "팀 협업 상황 · 디자인·개발 팀 주간 출시 일정 변경",
         choices: [
           {
             id: "shared-board",
@@ -285,17 +530,17 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     status: "published",
     version: 1,
     summaryCards: [
-      "운영팀 요청 메시지: “다음 주 신규 입사 안내를 정리해 주세요.” (목적·산출물·기한 누락)",
+      "박도현 사수의 메신저 요청: “이번 주 금요일까지 신규 캠페인 관련 자료를 정리해 주세요.” (목적·결과물 형태·상세 범위 누락)",
     ],
     steps: [
       {
         id: "ojt01-s1",
         prompt:
-          "1단계 · 요청 해석: 목적과 기한이 비어 있는 요청을 받았을 때 첫 행동은 무엇일까요?",
+          "1단계 · 요청 해석: 목적과 산출물 형태가 비어 있는 요청을 받았을 때 첫 행동은 무엇일까요?",
         contextCard:
-          "업무 카드 · 첨부 목록(입사 안내 폴더 v1)과 다음 주 달력 후보만 전달된 상태",
+          "참고 자료 · 팀 공유 폴더(신규 캠페인 초안 v1)와 금요일 주간 리뷰 일정만 확인되는 상태",
         requesterReply:
-          "요청자 회신: “교육 대상 8명용 체크리스트를 목요일 15시까지 초안으로 부탁드려요.”",
+          "박도현 사수 회신: “좋은 질문이에요! 팀 주간 리뷰용 1페이지 요약본이 필요하고, 목요일 오후 3시까지 초안을 먼저 공유해 주세요.”",
         choices: [
           {
             id: "ask-clarify",
@@ -303,7 +548,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
               "목적·교육 대상·산출물 형태·목표 기한을 먼저 질문해 확정한다",
             correct: true,
             feedback:
-              "확인 질문이 정확했습니다! 요청자로부터 구체적 조건을 회신받았습니다.",
+              "확인 질문이 정확했습니다! 사수로부터 구체적 목적·산출물·중간 기한을 회신받았습니다.",
           },
           {
             id: "start-guess",
@@ -311,31 +556,31 @@ export const INITIAL_CONTENTS: LearningContent[] = [
               "공유 폴더 문서만 보고 금요일 최종본 기준으로 바로 작성을 시작한다",
             correct: false,
             feedback:
-              "확인 없이 추측해 시작하면 산출물과 기한이 어긋날 수 있어요. 다시 선택해 주세요.",
+              "확인 없이 추측해 시작하면 산출물 형식과 중간 검토 시점이 어긋날 수 있어요. 다시 선택해 주세요.",
           },
         ],
       },
       {
         id: "ojt01-s2",
         prompt:
-          "2단계 · 합의 회신: 요청자가 알려준 조건을 어떻게 회신하고 착수할까요?",
+          "2단계 · 합의 회신: 사수가 알려준 조건을 어떻게 회신하고 착수할까요?",
         contextCard:
-          "확인된 내용: 교육 대상 8명용 체크리스트 · 목요일 15:00 초안 전달",
+          "확인된 조건 · 팀 주간 리뷰용 1페이지 요약본 · 목요일 15:00 초안 공유",
         choices: [
           {
             id: "reply-confirmed",
             label:
-              "‘대상 8명 체크리스트, 목요일 15시 초안 공유’로 요약 확인 후 착수를 회신한다",
+              "‘주간 리뷰용 1페이지 요약본, 목요일 15시 초안 공유’로 요약 확인 후 착수를 회신한다",
             correct: true,
             feedback:
-              "완벽합니다! 확인된 산출물·기한으로 합의를 완료해 OJT-01을 이수했습니다.",
+              "완벽합니다! 확인된 목적·산출물·기한으로 합의를 완료해 OJT-01을 이수했습니다.",
           },
           {
             id: "reply-friday",
             label: "금요일 오전 최종본 전달로 임의 변경해 회신한다",
             correct: false,
             feedback:
-              "요청자가 지정한 기한·형태를 임의로 바꾸면 안 됩니다. 확인된 내용을 다시 확인하세요.",
+              "요청자가 지정한 중간 공유 기한·형태를 임의로 바꾸면 안 됩니다. 확인된 내용을 다시 확인하세요.",
           },
         ],
       },
@@ -353,7 +598,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     status: "published",
     version: 1,
     summaryCards: [
-      "사내 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 검토 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
+      "사내 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 박도현 사수 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
     ],
     steps: [
       {
@@ -417,21 +662,21 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     status: "published",
     version: 1,
     summaryCards: [
-      "신규 입사 준비 문서 v3 완성, 단 ‘장소 확인’은 담당 B가 익일 오전까지 후속 진행 필요",
+      "신규 입사 준비 문서 v3 완성, 단 ‘장소 확인’은 윤하늘 매니저가 익일 오전까지 후속 진행 필요",
     ],
     steps: [
       {
         id: "ojt27-s1",
         prompt:
-          "1단계 · 최종 인계: 교육 운영 담당에게 업무를 넘길 때 무엇을 포함해야 할까요?",
-        contextCard: "문서 v3 + 남은 업무(장소 확인 · 담당 B · 익일 오전 기한)",
+          "1단계 · 최종 인계: 윤하늘 매니저에게 업무를 넘길 때 무엇을 포함해야 할까요?",
+        contextCard: "문서 v3 + 남은 업무(장소 확인 · 익일 오전 기한)",
         requesterReply:
-          "수신 담당 회신: “v3 최종본과 익일 오전 장소 확인(담당 B) 일정 확인했습니다.”",
+          "윤하늘 매니저 회신: “v3 최종본과 익일 오전 장소 확인 일정 확인했습니다. 인수 완료할게요!”",
         choices: [
           {
             id: "handoff-full",
             label:
-              "v3 최종본, 목적, 기한과 남은 ‘장소 확인(담당 B)’ 항목을 함께 인계한다",
+              "v3 최종본, 목적, 기한과 남은 ‘장소 확인(익일 오전)’ 항목을 함께 인계한다",
             correct: true,
             feedback: "최종본과 남은 책임이 명확히 전달되었습니다.",
           },
@@ -513,17 +758,36 @@ export const INITIAL_JOURNEY_V1_ACTIVITIES: JourneyActivity[] = [
   },
 ];
 
+function clonePreboardingConfig(): PreboardingConfig {
+  return {
+    ...INITIAL_PREBOARDING_CONFIG,
+    teamDuties: INITIAL_PREBOARDING_CONFIG.teamDuties.map((d) => ({ ...d })),
+    departments: INITIAL_PREBOARDING_CONFIG.departments.map((dep) => ({
+      ...dep,
+      teams: dep.teams.map((t) => ({ ...t })),
+    })),
+    floors: INITIAL_PREBOARDING_CONFIG.floors.map((f) => ({ ...f })),
+    teamMembers: INITIAL_PREBOARDING_CONFIG.teamMembers.map((m) => ({ ...m })),
+    firstDayDirections: [...INITIAL_PREBOARDING_CONFIG.firstDayDirections],
+    firstDaySchedule: INITIAL_PREBOARDING_CONFIG.firstDaySchedule.map((ev) => ({
+      ...ev,
+      tasks: [...ev.tasks],
+    })),
+  };
+}
+
 export function createInitialDemoState(): DemoState {
   const cloneActivities = (): JourneyActivity[] =>
     INITIAL_JOURNEY_V1_ACTIVITIES.map((item) => ({ ...item }));
 
   return {
-    version: 1,
+    version: 3,
     revision: 1,
     resetEpoch: 0,
     companyName: "한빛테크",
-    activeHireId: "hire-seoyeon",
+    activeHireId: "hire-jimin",
     reviewerAccessMode: "assigned",
+    preboardingConfig: clonePreboardingConfig(),
     sources: SYNTHETIC_SOURCES.map((s) => ({ ...s })),
     contents: INITIAL_CONTENTS.map((c) => ({
       ...c,
@@ -552,15 +816,70 @@ export function createInitialDemoState(): DemoState {
     ],
     hires: [
       {
+        id: "hire-jimin",
+        code: "EMP-2600",
+        name: "강지우",
+        roleTitle: "프로덕트 디자이너",
+        department: "프로덕트 디자인팀",
+        startDate: "2026-12-07",
+        hrContactName: "정민호 매니저 (피플·운영팀)",
+        offerSummary:
+          "정규직 · 프로덕트 디자인팀 · 입사 예정일 2026-12-07 · 유연 코어타임(10:00~16:00) · 웰컴 키트 및 장비 지급",
+        offerAccepted: false,
+        offerAcceptedAt: null,
+        offerSignatureName: null,
+        onboardingPhase: "preboarding",
+        preboardingStep: 0,
+        preboardingCompletedSteps: [],
+        preboardingFinished: false,
+        welcomeKitChoice: "none",
+        assignedJourneyVersion: 1,
+        assignedAt: "2026-11-29 09:38",
+        spaceEnabled: true,
+        assignedActivities: cloneActivities(),
+        completions: {},
+        discoveredSpaces: ["lobby"],
+        checklist: [
+          {
+            id: "chk-jm1",
+            label: "오피스 출입 보안 카드 사전 신청",
+            kind: "prep",
+            completed: false,
+          },
+          {
+            id: "chk-jm2",
+            label: "업무용 장비(노트북·모니터) 구성 확인",
+            kind: "prep",
+            completed: false,
+          },
+          {
+            id: "chk-jm3",
+            label: "전자근로계약서 확인",
+            kind: "external_contract",
+            completed: false,
+            contractVisited: false,
+            hrConfirmed: false,
+          },
+        ],
+      },
+      {
         id: "hire-seoyeon",
         code: "EMP-2601",
         name: "김서연",
         roleTitle: "프로덕트 디자이너",
         department: "프로덕트 디자인팀",
         startDate: "2026-12-01",
-        hrContactName: "한지민 매니저 (피플팀)",
+        hrContactName: "정민호 매니저 (피플·운영팀)",
+        offerSummary:
+          "정규직 · 프로덕트 디자인팀 · 유연 코어타임(10:00~16:00) · 웰컴 키트 및 장비 지급",
         offerAccepted: true,
         offerAcceptedAt: "2026-11-24 14:20",
+        offerSignatureName: "김서연",
+        onboardingPhase: "onboarding",
+        preboardingStep: 5,
+        preboardingCompletedSteps: [0, 1, 2, 3, 4],
+        preboardingFinished: true,
+        welcomeKitChoice: "office_pickup",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
@@ -604,9 +923,17 @@ export function createInitialDemoState(): DemoState {
         roleTitle: "백엔드 엔지니어",
         department: "플랫폼 개발팀",
         startDate: "2026-12-01",
-        hrContactName: "한지민 매니저 (피플팀)",
+        hrContactName: "정민호 매니저 (피플·운영팀)",
+        offerSummary:
+          "정규직 · 플랫폼 개발팀 · 유연 코어타임(10:00~16:00) · 개발 장비 지급",
         offerAccepted: true,
         offerAcceptedAt: "2026-11-25 11:00",
+        offerSignatureName: "이준호",
+        onboardingPhase: "onboarding",
+        preboardingStep: 5,
+        preboardingCompletedSteps: [0, 1, 2, 3, 4],
+        preboardingFinished: true,
+        welcomeKitChoice: "office_pickup",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
@@ -650,9 +977,17 @@ export function createInitialDemoState(): DemoState {
         roleTitle: "오퍼레이션 매니저",
         department: "피플·운영팀",
         startDate: "2026-11-25",
-        hrContactName: "한지민 매니저 (피플팀)",
+        hrContactName: "정민호 매니저 (피플·운영팀)",
+        offerSummary:
+          "정규직 · 피플·운영팀 · 유연 코어타임(10:00~16:00) · 웰컴 키트 수령 완료",
         offerAccepted: true,
         offerAcceptedAt: "2026-11-20 10:15",
+        offerSignatureName: "박하은",
+        onboardingPhase: "onboarding",
+        preboardingStep: 5,
+        preboardingCompletedSteps: [0, 1, 2, 3, 4],
+        preboardingFinished: true,
+        welcomeKitChoice: "office_pickup",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-25 09:00",
         spaceEnabled: false,
@@ -702,9 +1037,17 @@ export function createInitialDemoState(): DemoState {
         roleTitle: "데이터 분석가",
         department: "비즈니스 분석팀",
         startDate: "2026-12-08",
-        hrContactName: "한지민 매니저 (피플팀)",
+        hrContactName: "정민호 매니저 (피플·운영팀)",
+        offerSummary:
+          "정규직 · 비즈니스 분석팀 · 입사 예정일 2026-12-08 · 유연 코어타임(10:00~16:00)",
         offerAccepted: false,
         offerAcceptedAt: null,
+        offerSignatureName: null,
+        onboardingPhase: "preboarding",
+        preboardingStep: 0,
+        preboardingCompletedSteps: [],
+        preboardingFinished: false,
+        welcomeKitChoice: "none",
         assignedJourneyVersion: null,
         assignedAt: null,
         spaceEnabled: true,
@@ -731,10 +1074,97 @@ export function createInitialDemoState(): DemoState {
     ],
     documents: [
       {
+        id: "doc-jimin-security",
+        hireId: "hire-jimin",
+        title: "정보보안 서약서",
+        required: true,
+        category: "core",
+        ownerLabel: "정보보호 담당자",
+        materialGuide: "사내 자료 취급 기준 확인 및 서약서 예시 파일(PDF) 제출",
+        dueLabel: "입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-jimin-bank",
+        hireId: "hire-jimin",
+        title: "급여계좌 확인서",
+        required: true,
+        category: "core",
+        ownerLabel: "급여·피플팀",
+        materialGuide:
+          "본인 명의 계좌 확인 예시 자료 제출 (실제 계좌번호 미수집)",
+        dueLabel: "입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-jimin-career",
+        hireId: "hire-jimin",
+        title: "경력증명서",
+        required: false,
+        category: "conditional",
+        ownerLabel: "인사팀",
+        materialGuide: "이전 근무지 경력 확인 예시 파일 (경력 입사자 해당 시)",
+        triggerCondition: "이전 직장 근무 이력이 있는 경력 입사자",
+        dueLabel: "해당 시 입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-jimin-education",
+        hireId: "hire-jimin",
+        title: "졸업·학력증명서",
+        required: false,
+        category: "conditional",
+        ownerLabel: "인사팀",
+        materialGuide:
+          "학교 발급 졸업(예정)증명서 예시 파일 (학력 확인 요청 시)",
+        triggerCondition: "채용 단계에서 학력 확인을 안내받은 경우",
+        dueLabel: "해당 시 입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
         id: "doc-seoyeon-security",
         hireId: "hire-seoyeon",
         title: "정보보안 서약서",
         required: true,
+        category: "core",
+        ownerLabel: "정보보호 담당자",
+        materialGuide: "사내 자료 취급 기준 확인 및 서약서 예시 파일 제출",
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 1,
         latestReviewableVersion: 1,
@@ -759,7 +1189,31 @@ export function createInitialDemoState(): DemoState {
         hireId: "hire-seoyeon",
         title: "급여계좌 확인서",
         required: true,
+        category: "core",
+        ownerLabel: "급여 담당자",
+        materialGuide: "본인 명의 계좌 확인 예시 자료 제출",
         dueLabel: "입사일 +3일 내",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-seoyeon-career",
+        hireId: "hire-seoyeon",
+        title: "경력증명서",
+        required: false,
+        category: "conditional",
+        ownerLabel: "인사팀",
+        materialGuide: "이전 근무처 근무 기간·담당 업무 확인서 (해당 시)",
+        triggerCondition: "채용 시 경력 확인을 요청받은 경우",
+        dueLabel: "해당 시 입사일 전 제출",
         latestReceivedVersion: 0,
         latestReviewableVersion: null,
         latestApprovedVersion: null,
@@ -776,6 +1230,9 @@ export function createInitialDemoState(): DemoState {
         hireId: "hire-junho",
         title: "경력·학위 확인서",
         required: true,
+        category: "core",
+        ownerLabel: "인사팀",
+        materialGuide: "최종 학력 또는 경력 증빙 예시 자료",
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 1,
         latestReviewableVersion: 1,
@@ -800,6 +1257,9 @@ export function createInitialDemoState(): DemoState {
         hireId: "hire-haeun",
         title: "정보보안 서약서",
         required: true,
+        category: "core",
+        ownerLabel: "정보보호 담당자",
+        materialGuide: "사내 자료 취급 기준 확인 및 서약서",
         dueLabel: "제출 완료",
         latestReceivedVersion: 1,
         latestReviewableVersion: 1,
@@ -824,7 +1284,51 @@ export function createInitialDemoState(): DemoState {
         hireId: "hire-minsu",
         title: "정보보안 서약서",
         required: true,
+        category: "core",
+        ownerLabel: "정보보호 담당자",
+        materialGuide: "사내 자료 취급 기준 확인 및 서약서 예시 파일 제출",
         dueLabel: "입사일 전 제출",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-minsu-bank",
+        hireId: "hire-minsu",
+        title: "급여계좌 확인서",
+        required: true,
+        category: "core",
+        ownerLabel: "급여 담당자",
+        materialGuide: "본인 명의 계좌 확인 예시 자료 제출",
+        dueLabel: "입사일 +3일 내",
+        latestReceivedVersion: 0,
+        latestReviewableVersion: null,
+        latestApprovedVersion: null,
+        scanState: "none",
+        reviewStatus: "not_submitted",
+        revisionReason: null,
+        reviewerAssigned: true,
+        submissions: [],
+        resubmitNotices: {},
+        resubmitNoticeCount: 0,
+      },
+      {
+        id: "doc-minsu-education",
+        hireId: "hire-minsu",
+        title: "졸업·학력증명서",
+        required: false,
+        category: "conditional",
+        ownerLabel: "인사팀",
+        materialGuide: "학교 발급 졸업(예정)증명서 예시 자료 (해당 시)",
+        triggerCondition: "채용 시 학력 확인을 요청받은 경우",
+        dueLabel: "해당 시 입사일 전 제출",
         latestReceivedVersion: 0,
         latestReviewableVersion: null,
         latestApprovedVersion: null,
@@ -843,7 +1347,7 @@ export function createInitialDemoState(): DemoState {
         id: "aud-1",
         timestamp: "09:35",
         actorRole: "CA",
-        actorName: "한지민 (HR)",
+        actorName: "정민호 (HR)",
         action: "여정 게시",
         detail: "신규 입사자 표준 온보딩 v1 게시 (필수 3개 · 선택 1개)",
       },
