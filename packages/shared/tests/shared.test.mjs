@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ApiErrorEnvelopeSchema,
   HealthResponseSchema,
+  PROBLEM_CONTENT_TYPE,
+  ProblemDetailsSchema,
+  createProblemDetails,
   parseApiRuntimeConfig,
 } from "../dist/index.js";
 
@@ -17,14 +19,37 @@ test("HealthResponseSchema validates standard API health payload", () => {
   assert.equal(parsed.service, "preon-api");
 });
 
-test("ApiErrorEnvelopeSchema rejects unknown error codes", () => {
-  assert.throws(() =>
-    ApiErrorEnvelopeSchema.parse({
-      error: {
-        code: "unexpected_code",
-        message: "fail",
-        requestId: "req-1",
+test("createProblemDetails builds RFC 9457 problem payload matching API_SPEC", () => {
+  assert.equal(PROBLEM_CONTENT_TYPE, "application/problem+json");
+  const problem = createProblemDetails({
+    status: 422,
+    code: "validation_failed",
+    title: "Validation failed",
+    correlationId: "corr-0001",
+    detail: "One or more request fields failed validation.",
+    fieldErrors: [
+      {
+        field: "title",
+        code: "required",
+        message: "Required field is missing or invalid.",
       },
+    ],
+  });
+  assert.equal(problem.type, "urn:preon:problem:validation_failed");
+  assert.equal(problem.status, 422);
+  assert.equal(problem.code, "validation_failed");
+  assert.equal(problem.correlationId, "corr-0001");
+  assert.equal(problem.fieldErrors?.length, 1);
+});
+
+test("ProblemDetailsSchema rejects unknown error codes", () => {
+  assert.throws(() =>
+    ProblemDetailsSchema.parse({
+      type: "urn:preon:problem:unexpected_code",
+      title: "Unexpected",
+      status: 400,
+      code: "unexpected_code",
+      correlationId: "corr-1",
     }),
   );
 });
