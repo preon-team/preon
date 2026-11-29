@@ -1,5 +1,15 @@
 # PreOn 프로젝트 개요 및 작업 인계
 
+## W0 1단계 병합 및 2단계 준비 · 2026-11-29
+
+- 기준 main `d5e8dde696b3c639727931a6ecd62d1db6d82371`: [PR #68](https://github.com/preon-team/preon/pull/68) 승인 head `476a1dd7c325b3ce7b2bdd78758a5161cc7b12c8`를 merge commit으로 병합했다. [병합·인계 기록](https://github.com/preon-team/preon/issues/34#issuecomment-7251196903). 이전 현황은 시점별 이력으로 보존한다.
+- [회귀 Run 46228101064](https://github.com/preon-team/preon/actions/runs/46228101064): 해당 head의 Linux/Supabase 기존 실험 회귀 성공. 병합 main과 승인 head의 파일 트리 동일 확인. 새 main 전용 실행이나 제품 루트 Linux CI 완료를 의미하지 않는다. W0 3단계에서 제품 CI를 구축한다.
+- 현재 담당: Codex가 2단계 착수 준비 문서를 작성, Antigravity가 독립 검토와 진행 관리. 사람의 Backend 책임은 배정호로 유지한다. 후속 SQL 구현은 기존 계획대로 Backend 기술 인수 확인 후 단일 작성 PR로 착수한다. 인수 완료는 아직 공개 기록에서 확인하지 못했다.
+- 범위: 기존 ERD·API·SECURITY 기준으로 기업/신원 → 제안·서류·자료 → 여정·배정 → 이수·감사/작업자의 마이그레이션 순서, 비소유자/NOBYPASSRLS 역할·최소 GRANT·RLS, 기업 포함 FK·고유 제약을 준비한다. 이번 변경은 SQL·스키마·DB 역할 생성이 아니다.
+- 다음 구현 기본 배정은 Codex 작성 / Antigravity 검토이며 최신 Issue 배정이 우선이다. 실제 PR의 파일 경로·순번·잠금 담당을 먼저 등록하고, 루트 설정/잠금 파일 수정은 단일 공유 PR과 조율한다. 새 제품 코드를 격리 실험에서 일괄 이식하지 않는다.
+- 수용 기준 준비: 초기 DB 재현, 기업 A/B 격리·누락 문맥 거부·객체 인가·Data API 우회 차단·비소유자 역할 검증·동일 풀 커밋/롤백 후 격리 회귀. DB/공급자 실제 접속 시험과 합성 Mock 결과를 구분한다. 새 코드의 독립 검토 및 사용자 병합 승인 후 반영한다.
+- 다음 단계 선행 조건은 배정호 Backend 인수 확인 및 단일 작성/검토·파일 범위 등록이다. 사람 역할·제품·기술·WBS는 그대로다. 로컬/CI GO와 별개인 호스팅·유료 인프라·AI 실자료·파일럿 승인은 유지한다.
+
 ## 현재 AI 개발 운영 · 2026-11-29
 
 - Antigravity: **Main Developer** — 전체 개발과 다음 Issue 선정·구현·브라우저 검증을 주도한다.
