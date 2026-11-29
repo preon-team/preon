@@ -1,6 +1,16 @@
 # PreOn 프로젝트 개요 및 작업 인계
 
-## W0 1단계 병합 및 2단계 준비 · 2026-11-29
+## W0 2단계 착수 인계 및 W0 3단계 병렬 CI · 2026-11-29
+
+- 기준 `main` `f4e7fb27ede85abab1e365f32d4634292225119d`: [PR #69](https://github.com/preon-team/preon/pull/69) 병합 완료([병합 기록](https://github.com/preon-team/preon/issues/34#issuecomment-7251354582)). 현재 열린 PR은 보류 중인 Draft [PR #40](https://github.com/preon-team/preon/pull/40) 1건만 유지하며 열람·참조에서 제외한다.
+- **사람 역할 조정(사용자 결정)**: [Issue #3 기록](https://github.com/preon-team/preon/issues/3#issuecomment-7251434583) · [Issue #34 등록](https://github.com/preon-team/preon/issues/34#issuecomment-7251430291). 배정호의 다른 업무 사정에 따른 사용자(남성수)의 결정에 근거하여 **남성수**가 PO·Backend·Frontend·Experience·총괄·최종 병합 승인/실행을 담당하고, **배정호**는 **Backend Reviewer·기술 자문 및 후속 검토**를 맡는다. *(배정호의 기술 인수 완료 또는 동의 기록으로 추정하지 않는다.)*
+- **후속 검토 관문 및 착수 조건**: 기존 배정호의 Backend 인수 대기 조건을 남성수의 기술 인수 및 Backend 개발 책임 확인으로 전환했다. 배정호의 후속 검토(코드·아키텍처·보안)는 로컬·합성 데이터 개발을 중단시키지 않되, **실제 운영 배포 및 실제 고객 데이터 사용 전 필수 사람 검토 관문**으로 관리한다.
+- **병렬 착수 등록 (`W0-2` / `W0-3A`)**:
+  - `W0-2` (DB 마이그레이션 `0001`~`0006`·비소유자 `NOBYPASSRLS` 역할·최소 `GRANT`·RLS): **Codex 단일 작성**(`feat/34-w0-db-schema-rls`) · **Antigravity 독립 검토**, 허용 경로 `db/migrations/**`·`apps/api/src/db/**`·`apps/api/tests/db/**`·`apps/api/package.json`(DB 스크립트 한정).
+  - `W0-3A` (루트 제품 Linux CI `.github/workflows/product-ci.yml` 및 필수 현황·규칙 문서 반영): **Antigravity 단일 작성**(`ci/34-w0-root-linux-ci`) · **Codex 독립 검토**, `W0-2`와 허용 경로 0건 중첩으로 병렬 진행.
+- **순차 병합 및 후속 통합**: `W0-3A`와 `W0-2`는 각각 독립 검토·사용자 `main` 병합 승인 후 순차 병합하며, `W0-2` 병합 후 최신 `main` 기준으로 `W0-3B`(합성 시드 및 PostgreSQL/RLS/로컬 Supabase CI 통합 확장)를 이어간다. 기존 기술 스택(`ADR-001`), 제품 범위, ERD·API·SECURITY·QA 계약, WBS 및 호스팅·실데이터·외부 AI 실자료·파일럿 관문은 유지한다.
+
+## W0 1단계 병합 및 2단계 준비 · 2026-11-29 (이전 이력)
 
 - 기준 main `d5e8dde696b3c639727931a6ecd62d1db6d82371`: [PR #68](https://github.com/preon-team/preon/pull/68) 승인 head `476a1dd7c325b3ce7b2bdd78758a5161cc7b12c8`를 merge commit으로 병합했다. [병합·인계 기록](https://github.com/preon-team/preon/issues/34#issuecomment-7251196903). 이전 현황은 시점별 이력으로 보존한다.
 - [회귀 Run 46228101064](https://github.com/preon-team/preon/actions/runs/46228101064): 해당 head의 Linux/Supabase 기존 실험 회귀 성공. 병합 main과 승인 head의 파일 트리 동일 확인. 새 main 전용 실행이나 제품 루트 Linux CI 완료를 의미하지 않는다. W0 3단계에서 제품 CI를 구축한다.
@@ -111,7 +121,7 @@ PreOn은 기업 담당자가 입사 제안·서류·온보딩 교육을 운영�
 PreOn 저장소 https://github.com/preon-team/preon 에서 프로젝트를 인수해줘.
 내 이름을 모르면 확인하고 GitHub 계정만으로 팀원을 추정하지 마. 최신 main, 관련 Issue·PR·Review·인계와 Git 접근 권한을 확인해. AGENTS.md, CONTRIBUTING.md, PROJECT_OVERVIEW.md, TEAM_RULES.md, GITHUB_WORKFLOW.md, ROADMAP.md와 업무 관련 기준 문서를 읽어. Issue #36 회의 확정과 최신 인계 PR 상태를 확인하고 GitHub 최신 기록을 우선해.
 Antigravity는 Main Developer로 다음 Issue 선정·구현·브라우저 검증을 주도하고, Codex는 Technical Engineer & Reviewer로 독립 검토와 DB/API/인증/보안 등 핵심 개발을 맡아. Codex 작성 작업은 Antigravity가 검토해. W0/W1/W6은 Codex, W2~W5는 Antigravity, W7은 팀원이 기본 주도하며 최신 Issue 배정이 우선이야. ChatGPT는 제품·사업 주요 판단을 지원하고 일상 개발 보고 관문은 아니야.
-남성수는 PO·Frontend·Experience·총괄, 배정호는 Backend·기술 검토, 손용국과 김찬영은 QA·Business를 담당한다. 세부 업무는 기존 Issue 배정과 충돌하지 않게 확인해.
+남성수는 PO·Backend·Frontend·Experience·총괄, 배정호는 Backend Reviewer·기술 자문 및 후속 검토, 손용국과 김찬영은 QA·Business를 담당한다. 세부 업무는 기존 Issue 배정과 충돌하지 않게 확인해.
 작업 전 Issue에 담당 에이전트·독립 검토자·수용 기준·허용 경로·선행 조건·기준 SHA를 기록하고 중복 착수를 방지해. 별도 브랜치와 worktree를 사용하며 공유 파일은 지정 담당과 조율해. #34의 실제 개발 착수 조건을 따르고, 이미 처리된 작업이나 동일 head 검토는 반복하지 마.
 W2 입사자·HR 과업과 W5 서류 검수 프리뷰는 별개로 구분해. 검증 결과는 #35 또는 #36에 기록하고 연관된 열린 PR이 있을 때 그 PR에도 남겨. 코드·문서 변경이 필요한 경우에만 Draft PR을 생성해. 실제 수행한 검증과 미검증 사항을 기록해.
 합성 데이터를 사용하고 비밀정보·실제 개인정보는 출력·기록·전송하지 마. PR #40은 접근·참조하지 마. 사용자 승인 없는 main 직접 변경·병합·강제 푸시·유료 인프라·외부 AI 실자료 송신은 금지해. 이 인계 프롬프트는 PR 병합 승인이 아니야.
