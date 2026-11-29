@@ -1,0 +1,148 @@
+import { useEffect, useRef } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { GuideProvider } from "../components/GuideContext";
+import {
+  IconChecklist,
+  IconHome,
+  IconJourney,
+  IconOffice,
+  IconUser,
+} from "../components/Icons";
+import { PreOnGuide } from "../components/PreOnGuide";
+import { useDemo } from "../demo/store";
+
+const EMPLOYEE_NAV = [
+  { path: "/employee", label: "홈", exact: true, Icon: IconHome },
+  {
+    path: "/employee/preboarding",
+    label: "입사 준비",
+    exact: false,
+    Icon: IconChecklist,
+  },
+  {
+    path: "/employee/journey",
+    label: "온보딩 여정",
+    exact: false,
+    Icon: IconJourney,
+  },
+  {
+    path: "/employee/space",
+    label: "회사 탐험",
+    exact: false,
+    Icon: IconOffice,
+  },
+  {
+    path: "/employee/profile",
+    label: "내 정보",
+    exact: false,
+    Icon: IconUser,
+  },
+];
+
+function EmployeeShellInner() {
+  const { state, activeHire, lastNotice, clearNotice } = useDemo();
+  const location = useLocation();
+  const prevPathRef = useRef(location.pathname);
+
+  useEffect(() => {
+    if (prevPathRef.current !== location.pathname) {
+      prevPathRef.current = location.pathname;
+      clearNotice();
+    }
+  }, [location.pathname, clearNotice]);
+
+  const initials = activeHire.name.slice(0, 1);
+
+  return (
+    <div className="em-shell" data-role="EM">
+      <header className="em-header">
+        <div className="em-header-inner">
+          <div className="em-brand-group">
+            <Link to="/employee" className="em-brand">
+              <span className="brand-mark-em" aria-hidden="true">
+                P
+              </span>
+              <span className="em-brand-text">PreOn</span>
+            </Link>
+            <span className="em-company-chip">{state.companyName}</span>
+          </div>
+
+          <nav className="em-top-nav" aria-label="입사자 주요 메뉴">
+            {EMPLOYEE_NAV.map(({ path, label, exact, Icon }) => {
+              const active = exact
+                ? location.pathname === path
+                : location.pathname.startsWith(path);
+              return (
+                <Link
+                  key={path}
+                  to={path}
+                  className={`em-nav-item ${active ? "em-nav-item-active" : ""}`}
+                >
+                  <Icon size={17} />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <Link to="/employee/profile" className="em-user-pill">
+            <span className="em-avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <span className="em-user-meta">
+              <strong>{activeHire.name}</strong>
+              <span>{activeHire.department}</span>
+            </span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="em-main">
+        {lastNotice && (
+          <div
+            className={`toast-banner ${lastNotice.ok ? "alert-success" : "alert-warn"}`}
+            role="status"
+          >
+            <span>{lastNotice.message}</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={clearNotice}
+            >
+              닫기
+            </button>
+          </div>
+        )}
+        <Outlet />
+      </main>
+
+      <nav className="em-bottom-nav" aria-label="모바일 하단 메뉴">
+        {EMPLOYEE_NAV.map(({ path, label, exact, Icon }) => {
+          const active = exact
+            ? location.pathname === path
+            : location.pathname.startsWith(path);
+          return (
+            <Link
+              key={path}
+              to={path}
+              className={`em-bottom-item ${active ? "em-bottom-item-active" : ""}`}
+            >
+              <Icon size={20} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <PreOnGuide />
+    </div>
+  );
+}
+
+export function EmployeeLayout() {
+  return (
+    <GuideProvider>
+      <EmployeeShellInner />
+    </GuideProvider>
+  );
+}

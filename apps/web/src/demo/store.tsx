@@ -18,10 +18,12 @@ import type {
 } from "./contracts";
 import {
   appendAudit,
+  buildAcceptOffer,
   buildAddActivityToDraftJourney,
   buildAiDraftAppend,
   buildAssignJourneyToHire,
   buildCompleteActivity,
+  buildDiscoverSpace,
   buildRegisterSyntheticHire,
   buildResetState,
   buildSaveLearningCheckpoint,
@@ -51,6 +53,8 @@ export interface DemoContextValue {
   resetDemo: () => ActionFeedback;
   setActiveHire: (hireId: string) => void;
   setReviewerAccessMode: (mode: "assigned" | "unassigned") => ActionFeedback;
+  acceptOffer: (hireId: string) => ActionFeedback;
+  recordDiscoveredSpace: (hireId: string, spaceId: string) => ActionFeedback;
   createAiDraft: (
     sourceId: string,
     kind: ContentKind,
@@ -142,7 +146,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       ? {
           ok: false,
           message:
-            "저장된 시연 데이터가 손상되었거나 호환되지 않아 초기 합성 기준선으로 안전하게 복구했습니다.",
+            "저장된 데이터가 손상되었거나 이전 버전 형식이어서 기본 상태로 안전하게 복구했습니다.",
         }
       : null,
   );
@@ -230,7 +234,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           ...buildResetState(prev, disk),
           resetEpoch: nextEpoch,
         },
-        message: "모든 시연 데이터를 초기 합성 기준선으로 되돌렸습니다.",
+        message: "모든 체험 데이터를 초기 상태로 복원했습니다.",
       }),
       { forceReset: true },
     );
@@ -266,18 +270,31 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         auditLogs: appendAudit(
           prev,
           "CA",
-          "보안 검증 모드",
-          "검수 권한 전환",
+          "권한 정책 설정",
+          "서류 검수 권한 전환",
           mode === "assigned"
-            ? "지정 검수자 세션(서류 원문·검수 권한 활성)"
-            : "비지정 관리자 세션(보호 원문 0바이트·검수 차단)",
+            ? "지정 서류 검수자 권한 활성"
+            : "비지정 관리자 접근 제한(보호 원문 0바이트)",
         ),
       },
       message:
         mode === "assigned"
-          ? "지정 검수자 모드로 전환했습니다."
-          : "비지정 관리자 모드(403 권한 차단 시연)로 전환했습니다.",
+          ? "지정 서류 검수자 권한으로 전환했습니다."
+          : "비지정 관리자 접근 제한 상태로 전환했습니다.",
     }));
+  }
+
+  function acceptOffer(hireId: string): ActionFeedback {
+    return runCommit((prev) => buildAcceptOffer(prev, hireId));
+  }
+
+  function recordDiscoveredSpace(
+    hireId: string,
+    spaceId: string,
+  ): ActionFeedback {
+    return runCommit((prev) => buildDiscoverSpace(prev, hireId, spaceId), {
+      silentSuccess: true,
+    });
   }
 
   async function createAiDraft(
@@ -342,7 +359,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               : c,
           ),
         },
-        message: "초안 내용을 수정 저장했습니다.",
+        message: "초안 내용을 저장했습니다.",
       };
     });
   }
@@ -366,12 +383,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "HR 승인자 (합성)",
-            "콘텐츠 기업 승인",
-            `${target.title} 승인 완료 (게시 전 단계 · 입사자 비공개)`,
+            "한지민 (HR)",
+            "콘텐츠 승인",
+            `${target.title} 승인 완료 (게시 대기)`,
           ),
         },
-        message: `‘${target.title}’ 기업 승인을 완료했습니다. 이제 별도 ‘게시’를 눌러 주세요.`,
+        message: `‘${target.title}’ 승인을 완료했습니다. 별도 ‘게시’를 누르면 여정에 연결할 수 있습니다.`,
       };
     });
   }
@@ -383,7 +400,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       if (target.status !== "approved") {
         return {
           ok: false,
-          message: "기업 승인이 먼저 완료되어야 게시할 수 있습니다(BR-07).",
+          message: "기업 승인이 먼저 완료되어야 게시할 수 있습니다.",
         };
       }
       return {
@@ -398,12 +415,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "HR 게시자 (합성)",
+            "한지민 (HR)",
             "콘텐츠 게시",
-            `${target.title} 게시 완료 (여정 편집기 연결 가능)`,
+            `${target.title} 게시 완료 (여정 연결 가능)`,
           ),
         },
-        message: `‘${target.title}’이(가) 게시되어 여정에 추가할 수 있습니다.`,
+        message: `‘${target.title}’이(가) 게시되어 온보딩 여정에 추가할 수 있습니다.`,
       };
     });
   }
@@ -527,12 +544,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "HR 여정 관리자 (합성)",
+            "한지민 (HR)",
             "여정 게시",
-            `${finalTitle} (v${nextVersion}) 게시 완료 · 기존 배정자 스냅샷 자동 보존`,
+            `${finalTitle} (v${nextVersion}) 게시 완료 · 기존 배정 스냅샷 보존`,
           ),
         },
-        message: `여정 v${nextVersion}을 게시했습니다. 입사자 관리 화면에서 신규·미배정 입사자에게 배정하세요(기존 배정자 스냅샷은 유지됩니다).`,
+        message: `여정 v${nextVersion}을 게시했습니다. 입사자 관리에서 미배정 대상에게 배정할 수 있습니다.`,
       };
     });
   }
@@ -627,12 +644,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             prev,
             "EM",
             hire.name,
-            "외부 계약 링크 방문",
-            "외부 전자계약 링크 열람 기록(HR 체결 확인 전까지 미완료 유지 · FR-019)",
+            "전자계약 링크 열람",
+            "외부 전자근로계약 링크 열람 완료 (HR 체결 확인 대기)",
           ),
         },
         message:
-          "외부 전자계약 링크를 방문했습니다. 최종 체결 완료는 HR 관리자 확인 후 반영됩니다(FR-019).",
+          "전자근로계약서 링크를 열람했습니다. 최종 체결 완료는 인사 담당자 확인 후 반영됩니다.",
       };
     });
   }
@@ -663,12 +680,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "HR 관리자 (합성)",
-            "외부 계약 체결 확인",
+            "한지민 (HR)",
+            "전자계약 체결 확인",
             `${hire.name} 전자근로계약 체결 확인 완료`,
           ),
         },
-        message: `${hire.name}의 외부 계약 체결을 확인 완료했습니다.`,
+        message: `${hire.name} 님의 전자근로계약 체결을 확인 완료했습니다.`,
       };
     });
   }
@@ -704,7 +721,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           message:
-            "403 차단: 비지정 관리자는 해당 입사 서류를 열람·검수할 수 없습니다.",
+            "403 접근 제한: 비지정 관리자는 해당 입사 서류를 열람·검수할 수 없습니다.",
         };
       }
       const doc = prev.documents.find((d) => d.id === docId);
@@ -717,7 +734,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           message:
-            "409 충돌 차단: 최신 접수본이 검사 통과 상태이며 검수 가능본과 일치할 때만 검수할 수 있습니다.",
+            "검수 불가: 최신 접수본이 보안 검사를 통과하고 검수 가능본과 일치할 때만 검수할 수 있습니다.",
         };
       }
       if (
@@ -755,7 +772,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           auditLogs: appendAudit(
             prev,
             "CA",
-            "지정 서류 검수자 (합성)",
+            "한지민 (서류 검수자)",
             decision === "approved" ? "서류 승인" : "서류 보완 요청",
             `${doc.title} v${doc.latestReviewableVersion} → ${decision === "approved" ? "최종 승인" : `보완 요청 (${reason.trim()})`}`,
           ),
@@ -801,6 +818,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         resetDemo,
         setActiveHire,
         setReviewerAccessMode,
+        acceptOffer,
+        recordDiscoveredSpace,
         createAiDraft,
         updateDraftSummary,
         approveContent,

@@ -142,11 +142,15 @@ export interface SyntheticHire {
   roleTitle: string;
   department: string;
   startDate: string;
+  hrContactName: string;
+  offerAccepted: boolean;
+  offerAcceptedAt: string | null;
   assignedJourneyVersion: number | null;
   assignedAt: string | null;
   spaceEnabled: boolean;
   assignedActivities: JourneyActivity[];
   completions: Record<string, CompletionRecord>;
+  discoveredSpaces: string[];
   checklist: ChecklistItem[];
 }
 

@@ -5,7 +5,14 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { checkpointKey, stageLabel, zoneLabel } from "../demo/helpers";
+import { useGuide } from "../components/GuideContext";
+import { IconArrowRight, IconCheck } from "../components/Icons";
+import {
+  checkpointKey,
+  nextRecommendedActivity,
+  stageLabel,
+  zoneLabel,
+} from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function EmployeeLearningView() {
@@ -14,6 +21,7 @@ export function EmployeeLearningView() {
   const navigate = useNavigate();
   const { state, activeHire, saveLearningCheckpoint, completeActivity } =
     useDemo();
+  const { setLearningBridge, triggerCelebration } = useGuide();
 
   const channel = searchParams.get("channel") === "space" ? "space" : "journey";
   const activity =
@@ -54,6 +62,7 @@ export function EmployeeLearningView() {
   );
   const [attempts, setAttempts] = useState(validCheckpoint?.attempts ?? 0);
   const [resumedNotice, setResumedNotice] = useState(Boolean(validCheckpoint));
+  const [justCompleted, setJustCompleted] = useState(false);
 
   const scopeSignature = `${activeHire.id}|${activity?.id ?? ""}|${activeHire.assignedJourneyVersion ?? "none"}|${content?.id ?? ""}|${content?.version ?? 0}|${state.resetEpoch}`;
 
@@ -65,6 +74,7 @@ export function EmployeeLearningView() {
       setSelectedChoiceId("");
       setFeedback(null);
       setResumedNotice(true);
+      setJustCompleted(false);
     } else {
       setStepIndex(0);
       setReplyBox(null);
@@ -72,25 +82,52 @@ export function EmployeeLearningView() {
       setSelectedChoiceId("");
       setFeedback(null);
       setResumedNotice(false);
+      setJustCompleted(false);
     }
   }, [scopeSignature]);
 
+  useEffect(() => {
+    if (!activity || !content) {
+      setLearningBridge(null);
+      return;
+    }
+    setLearningBridge({
+      activityTitle: content.title,
+      contentKind: content.kind,
+      stepIndex,
+      totalSteps: content.steps.length,
+      completed: Boolean(existingCompletion) || justCompleted,
+      ojtCode: activity.ojtCode,
+    });
+    return () => setLearningBridge(null);
+  }, [
+    activity,
+    content,
+    stepIndex,
+    existingCompletion,
+    justCompleted,
+    setLearningBridge,
+  ]);
+
   if (!activity || !content) {
     return (
-      <section className="card">
-        <h1>404 · 배정된 미션을 찾을 수 없습니다</h1>
+      <section className="em-card">
+        <h1>배정된 활동을 찾을 수 없습니다</h1>
         <p className="muted">
-          현재 배정에 포함되지 않았거나 잘못된 미션 경로입니다.
+          현재 배정에 포함되지 않았거나 잘못된 학습 경로입니다.
         </p>
-        <Link className="btn btn-primary" to="/employee">
-          온보딩 여정으로 돌아가기
-        </Link>
+        <div className="hero-actions" style={{ marginTop: 14 }}>
+          <Link className="btn btn-primary" to="/employee/journey">
+            온보딩 여정으로 돌아가기
+          </Link>
+        </div>
       </section>
     );
   }
 
   const currentStep = content.steps[stepIndex];
   const totalSteps = content.steps.length;
+  const nextUp = nextRecommendedActivity(activeHire);
 
   function handleSaveChoice() {
     if (!currentStep || !activity || !content) return;
@@ -149,53 +186,59 @@ export function EmployeeLearningView() {
     setAttempts(nextAttempts);
     setReplyBox(nextReply);
     setResumedNotice(false);
+    setJustCompleted(true);
     setFeedback({ ok: true, text: chosen.feedback });
+    triggerCelebration();
   }
 
   return (
-    <div className="view-stack">
-      <section className="hero-banner hero-em">
+    <div className="em-stack">
+      <section className="em-page-hero">
         <div>
           <p className="eyebrow">
             {stageLabel(activity.stageId)} · 유형 {content.kind}
-            {activity.ojtCode ? ` · ${activity.ojtCode}` : ""} · 진입 경로:{" "}
-            {channel === "space" ? "2.5D 가상 회사" : "일반 여정"}
+            {activity.ojtCode ? ` · ${activity.ojtCode}` : ""} ·{" "}
+            {channel === "space" ? "2.5D 가상 오피스" : "온보딩 여정"}
           </p>
           <h1>{content.title}</h1>
           <p className="muted">
-            출처: {content.sourceTitle} · 구역: {zoneLabel(activity.zoneId)}
-            {content.generatedByMockAi ? " · 모의 AI 생성 콘텐츠" : ""}
+            기준 자료: {content.sourceTitle} · 연결 구역:{" "}
+            {zoneLabel(activity.zoneId)}
           </p>
         </div>
         <div className="hero-actions">
           <Link
             className="btn btn-secondary"
-            to={channel === "space" ? "/employee/space" : "/employee"}
+            to={channel === "space" ? "/employee/space" : "/employee/journey"}
           >
-            {channel === "space" ? "가상 회사로 돌아가기" : "여정 목록으로"}
+            {channel === "space" ? "가상 오피스로 돌아가기" : "여정 목록으로"}
           </Link>
         </div>
       </section>
 
       {existingCompletion && (
         <div className="alert-banner alert-success" role="status">
-          <strong>이수 완료됨 ({existingCompletion.completedAt}):</strong> 진입
-          경로{" "}
+          <strong>
+            <IconCheck size={15} /> 이수 완료됨 (
+            {existingCompletion.completedAt}
+            ):
+          </strong>{" "}
           {existingCompletion.channel === "space"
-            ? "2.5D 가상 회사"
-            : "일반 여정"}
-          . 아래에서 복습해도 완료 수는 중복 증가하지 않습니다.
+            ? "2.5D 가상 오피스"
+            : "일반 여정"}{" "}
+          경로로 완료했습니다. 아래에서 자유롭게 복습해도 완료 횟수는 중복
+          집계되지 않습니다.
         </div>
       )}
 
       {resumedNotice && !existingCompletion && (
         <div className="alert-banner alert-info" role="status">
-          저장된 중간 학습 상태({stepIndex + 1}/{totalSteps} 단계 · 이전 시도{" "}
+          저장된 중간 진행 상태({stepIndex + 1}/{totalSteps} 단계 · 이전 시도{" "}
           {attempts}회)에서 이어서 진행합니다.
         </div>
       )}
 
-      <section className="card">
+      <section className="em-card">
         <h2>핵심 가이드 요약</h2>
         <ul className="summary-cards-list">
           {content.summaryCards.map((card, i) => (
@@ -207,13 +250,13 @@ export function EmployeeLearningView() {
       </section>
 
       {currentStep && (
-        <section className="card">
+        <section className="em-card">
           <div className="card-header">
             <div>
-              <h2>
-                미션 수행 ({Math.min(stepIndex + 1, totalSteps)} / {totalSteps}{" "}
-                단계)
-              </h2>
+              <span className="pill pill-brand">
+                단계 {Math.min(stepIndex + 1, totalSteps)} / {totalSteps}
+              </span>
+              <h2 style={{ marginTop: 6 }}>실무 활동 수행</h2>
               <p className="muted">{currentStep.contextCard}</p>
             </div>
           </div>
@@ -271,15 +314,30 @@ export function EmployeeLearningView() {
             >
               {stepIndex + 1 < totalSteps
                 ? "선택 제출 및 다음 단계"
-                : "저장하고 미션 완료"}
+                : "저장하고 활동 완료"}
             </button>
-            {existingCompletion && (
+
+            {existingCompletion && nextUp && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  navigate(`/employee/learn/${nextUp.id}?channel=${channel}`)
+                }
+              >
+                다음 추천 활동: {nextUp.title} <IconArrowRight size={15} />
+              </button>
+            )}
+
+            {existingCompletion && !nextUp && (
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() =>
                   navigate(
-                    channel === "space" ? "/employee/space" : "/employee",
+                    channel === "space"
+                      ? "/employee/space"
+                      : "/employee/journey",
                   )
                 }
               >

@@ -186,7 +186,7 @@ export function commitDemoMutation(
       kind: "storage_error",
       state: currentState,
       message:
-        "저장 실패: 브라우저 저장소(localStorage)에 기록하지 못해 변경을 적용하지 않았습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.",
+        "저장 실패: 브라우저 저장소에 기록하지 못해 변경을 적용하지 않았습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.",
     };
   }
 
@@ -224,7 +224,7 @@ export function buildAiDraftAppend(
   if (prev.resetEpoch !== startedEpoch) {
     return {
       ok: false,
-      message: "데모가 초기화되어 이전 모의 AI 생성 결과를 폐기했습니다.",
+      message: "데이터가 초기화되어 이전 초안 생성 결과를 폐기했습니다.",
     };
   }
   return {
@@ -235,8 +235,8 @@ export function buildAiDraftAppend(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "HR 교육 담당자 (합성)",
-        "모의 AI 초안 생성",
+        "한지민 (HR)",
+        "교육 초안 생성",
         `${content.title} (${kind}유형 · 초안 생성됨)`,
       ),
     },
@@ -254,10 +254,7 @@ export function buildRegisterSyntheticHire(
 ) {
   const cleanName = name.trim();
   if (!cleanName) {
-    return {
-      ok: false,
-      message: "합성 입사자 이름/식별 라벨을 입력해 주세요.",
-    };
+    return { ok: false, message: "입사자 이름을 입력해 주세요." };
   }
   const journey =
     journeyVersion !== null
@@ -268,16 +265,16 @@ export function buildRegisterSyntheticHire(
   }
 
   const hireId = `hire-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-  const hireLabel = cleanName.includes("(합성)")
-    ? cleanName
-    : `${cleanName} (합성)`;
   const newHire: SyntheticHire = {
     id: hireId,
-    code: `HIRE-SYN-${String(prev.hires.length + 1).padStart(2, "0")}`,
-    name: hireLabel,
+    code: `EMP-${2601 + prev.hires.length}`,
+    name: cleanName,
     roleTitle: roleTitle.trim() || "신규 입사자",
     department: department.trim() || "프로덕트팀",
     startDate: "2026-12-08",
+    hrContactName: "한지민 매니저 (피플팀)",
+    offerAccepted: false,
+    offerAcceptedAt: null,
     assignedJourneyVersion: journey ? journey.version : null,
     assignedAt: journey ? nowFull() : null,
     spaceEnabled,
@@ -285,16 +282,17 @@ export function buildRegisterSyntheticHire(
       ? journey.activities.map((a) => ({ ...a }))
       : [],
     completions: {},
+    discoveredSpaces: ["lobby"],
     checklist: [
       {
         id: `chk-${hireId}-1`,
-        label: "오피스 출입 보안 카드 사전 신청(합성)",
+        label: "오피스 출입 보안 카드 사전 신청",
         kind: "prep",
         completed: false,
       },
       {
         id: `chk-${hireId}-2`,
-        label: "전자근로계약서 외부 링크 확인(합성)",
+        label: "전자근로계약서 확인",
         kind: "external_contract",
         completed: false,
         contractVisited: false,
@@ -305,7 +303,7 @@ export function buildRegisterSyntheticHire(
   const newDoc: HireDocument = {
     id: `doc-${hireId}-pledge`,
     hireId,
-    title: "정보보안 서약서 (합성)",
+    title: "정보보안 서약서",
     required: true,
     dueLabel: "입사일 전 제출",
     latestReceivedVersion: 0,
@@ -330,16 +328,16 @@ export function buildRegisterSyntheticHire(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "HR 관리자 (합성)",
-        journey ? "합성 입사자 등록·최초 배정" : "합성 입사자 등록 (배정 대기)",
+        "한지민 (HR)",
+        journey ? "입사자 등록·최초 배정" : "입사자 등록 (배정 대기)",
         journey
-          ? `${hireLabel} 등록 및 여정 v${journey.version} 최초 배정 (가상회사 ${spaceEnabled ? "활성" : "비활성"})`
-          : `${hireLabel} 등록 (여정 미배정 · 최초 배정 대기)`,
+          ? `${cleanName} 등록 및 여정 v${journey.version} 최초 배정 (가상 오피스 ${spaceEnabled ? "활성" : "비활성"})`
+          : `${cleanName} 등록 (여정 배정 대기)`,
       ),
     },
     message: journey
-      ? `${hireLabel} 등록 및 여정 v${journey.version} 최초 배정을 완료했습니다.`
-      : `${hireLabel}을(를) 배정 대기 상태로 등록했습니다. 아래에서 최신 여정을 최초 배정할 수 있습니다.`,
+      ? `${cleanName} 님을 등록하고 여정 v${journey.version}을 최초 배정했습니다.`
+      : `${cleanName} 님을 배정 대기 상태로 등록했습니다.`,
   };
 }
 
@@ -362,7 +360,7 @@ export function buildAssignJourneyToHire(
   if (isHireAssigned(hire)) {
     return {
       ok: false,
-      message: `배정 교체 차단(BR-04/07 · FR-021): ${hire.name}은(는) 이미 여정 v${hire.assignedJourneyVersion} 스냅샷이 확정되어 기존 배정·필수 분모를 교체할 수 없습니다. 신규·미배정 입사자에게 최신 여정을 최초 배정해 주세요.`,
+      message: `배정 교체 제한: ${hire.name} 님은 이미 여정 v${hire.assignedJourneyVersion} 스냅샷이 확정되어 기존 배정·필수 분모를 교체할 수 없습니다. 미배정 입사자에게 최신 여정을 배정해 주세요.`,
     };
   }
   const assignedAt = nowFull();
@@ -384,12 +382,12 @@ export function buildAssignJourneyToHire(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "HR 관리자 (합성)",
-        "신규 대상 최초 여정 배정",
-        `${hire.name}에게 여정 v${journey.version} 최초 배정 확정 (필수 ${journey.activities.filter((a) => a.required).length}개 · 가상회사 ${spaceEnabled ? "ON" : "OFF"})`,
+        "한지민 (HR)",
+        "최초 여정 배정",
+        `${hire.name} 님에게 여정 v${journey.version} 최초 배정 확정 (필수 ${journey.activities.filter((a) => a.required).length}개 · 가상 오피스 ${spaceEnabled ? "활성" : "비활성"})`,
       ),
     },
-    message: `${hire.name}에게 여정 v${journey.version} 최초 배정을 확정했습니다(배정 스냅샷 고정 · 기존 배정자 영향 없음).`,
+    message: `${hire.name} 님에게 여정 v${journey.version}을 최초 배정했습니다.`,
   };
 }
 
@@ -406,7 +404,7 @@ export function buildSetHireSpaceEnabled(
     return {
       ok: true,
       idempotent: true,
-      message: `${hire.name}의 2.5D 가상 회사 설정이 이미 ${spaceEnabled ? "활성" : "비활성"} 상태입니다.`,
+      message: `${hire.name} 님의 2.5D 가상 오피스 설정이 이미 ${spaceEnabled ? "활성" : "비활성"} 상태입니다.`,
     };
   }
   return {
@@ -419,12 +417,68 @@ export function buildSetHireSpaceEnabled(
       auditLogs: appendAudit(
         prev,
         "CA",
-        "HR 관리자 (합성)",
-        "2.5D 가상 회사 모듈 설정",
-        `${hire.name} 가상 회사 ${spaceEnabled ? "활성화" : "비활성화"} (기존 배정 버전·이수 스냅샷 유지)`,
+        "한지민 (HR)",
+        "가상 오피스 모듈 설정",
+        `${hire.name} 가상 오피스 ${spaceEnabled ? "활성화" : "비활성화"} (기존 배정 스냅샷 유지)`,
       ),
     },
-    message: `${hire.name}의 2.5D 가상 회사 모듈을 ${spaceEnabled ? "활성화" : "비활성화"}했습니다.`,
+    message: `${hire.name} 님의 2.5D 가상 오피스 모듈을 ${spaceEnabled ? "활성화" : "비활성화"}했습니다.`,
+  };
+}
+
+export function buildAcceptOffer(prev: DemoState, hireId: string) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (hire.offerAccepted) {
+    return {
+      ok: true,
+      idempotent: true,
+      message: "입사 제안 수락이 이미 완료되었습니다.",
+    };
+  }
+  const acceptedAt = nowFull();
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId
+          ? { ...h, offerAccepted: true, offerAcceptedAt: acceptedAt }
+          : h,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "EM",
+        hire.name,
+        "입사 제안 수락",
+        `${hire.name} 님이 한빛테크 입사 제안을 수락했습니다.`,
+      ),
+    },
+    message: "입사 제안을 수락했습니다! 한빛테크에 합류하신 것을 환영해요.",
+  };
+}
+
+export function buildDiscoverSpace(
+  prev: DemoState,
+  hireId: string,
+  spaceId: string,
+) {
+  const hire = prev.hires.find((h) => h.id === hireId);
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
+  if (hire.discoveredSpaces.includes(spaceId)) {
+    return { ok: true, idempotent: true, message: "" };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      hires: prev.hires.map((h) =>
+        h.id === hireId
+          ? { ...h, discoveredSpaces: [...h.discoveredSpaces, spaceId] }
+          : h,
+      ),
+    },
+    message: "",
   };
 }
 
@@ -441,8 +495,7 @@ export function buildSubmitSyntheticDocument(
   const scanState: "passed" | "failed" = simulateScanFail ? "failed" : "passed";
   const reviewStatus: ReviewStatus =
     scanState === "passed" ? "pending_review" : "scan_failed";
-  const cleanFile =
-    fileName.trim() || `synthetic_${doc.id}_v${nextVersion}.pdf`;
+  const cleanFile = fileName.trim() || `${doc.title}_v${nextVersion}.pdf`;
 
   return {
     ok: true,
@@ -476,13 +529,13 @@ export function buildSubmitSyntheticDocument(
         prev,
         "EM",
         actorName,
-        simulateScanFail ? "서류 모의 검사 실패" : "서류 제출·검사 통과",
-        `${doc.title} v${nextVersion} (${cleanFile}) → ${scanState === "passed" ? "검수 대기" : "검사 실패(원문 격리)"}`,
+        simulateScanFail ? "서류 보안 검사 실패" : "서류 제출",
+        `${doc.title} v${nextVersion} (${cleanFile}) → ${scanState === "passed" ? "검수 대기" : "보안 검사 실패(격리)"}`,
       ),
     },
     message: simulateScanFail
-      ? `‘${doc.title}’ v${nextVersion}이 모의 악성코드 검사에서 격리되었습니다(관리자 재제출 안내 가능).`
-      : `‘${doc.title}’ v${nextVersion} 제출 및 모의 검사가 통과되어 HR 검수 대기 중입니다.`,
+      ? `‘${doc.title}’ v${nextVersion} 파일이 보안 검사에서 격리되었습니다. 정상 파일로 다시 제출해 주세요.`
+      : `‘${doc.title}’ v${nextVersion}을(를) 제출했습니다. 담당자 검수 후 승인 결과가 안내됩니다.`,
   };
 }
 
@@ -490,7 +543,8 @@ export function buildSendResubmitNotice(prev: DemoState, docId: string) {
   if (prev.reviewerAccessMode === "unassigned") {
     return {
       ok: false,
-      message: "403 차단: 비지정 관리자는 재제출 안내를 발송할 수 없습니다.",
+      message:
+        "403 접근 제한: 비지정 관리자는 재제출 안내를 발송할 수 없습니다.",
     };
   }
   const doc = prev.documents.find((d) => d.id === docId);
@@ -512,7 +566,7 @@ export function buildSendResubmitNotice(prev: DemoState, docId: string) {
     return {
       ok: true,
       idempotent: true,
-      message: `‘${doc.title}’ v${failedVersion} 재제출 안내가 이미 발송되었습니다(안내 ID: ${existing.noticeId} · 동일 실패본 중복 발송 차단).`,
+      message: `‘${doc.title}’ v${failedVersion} 재제출 안내가 이미 발송되었습니다 (안내 ID: ${existing.noticeId}).`,
     };
   }
 
@@ -541,12 +595,12 @@ export function buildSendResubmitNotice(prev: DemoState, docId: string) {
       auditLogs: appendAudit(
         prev,
         "CA",
-        "지정 서류 검수자 (합성)",
-        "실패본 재제출 안내",
-        `${doc.title} v${failedVersion} 재제출 안내 발송 (안내 ID: ${noticeId} · 기존 승인본·이수 보존)`,
+        "한지민 (서류 검수자)",
+        "재제출 안내 발송",
+        `${doc.title} v${failedVersion} 재제출 안내 발송 (안내 ID: ${noticeId})`,
       ),
     },
-    message: `‘${doc.title}’ v${failedVersion} 검사 실패본 재제출 안내를 발송했습니다(안내 ID: ${noticeId}).`,
+    message: `‘${doc.title}’ v${failedVersion} 재제출 안내를 발송했습니다 (안내 ID: ${noticeId}).`,
   };
 }
 
@@ -555,7 +609,7 @@ export function buildSaveLearningCheckpoint(
   checkpoint: Omit<LearningCheckpoint, "updatedAt">,
 ) {
   const hire = prev.hires.find((h) => h.id === checkpoint.hireId);
-  if (!hire) return { ok: false, message: "대상 입사자를 찾을 수 없습니다." };
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
   const activity = hire.assignedActivities.find(
     (a) => a.id === checkpoint.activityId,
   );
@@ -586,7 +640,7 @@ export function buildCompleteActivity(
   attempts: number,
 ) {
   const hire = prev.hires.find((h) => h.id === hireId);
-  if (!hire) return { ok: false, message: "대상 입사자를 찾을 수 없습니다." };
+  if (!hire) return { ok: false, message: "입사자 정보를 찾을 수 없습니다." };
   const activity = hire.assignedActivities.find((a) => a.id === activityId);
   if (!activity) {
     return { ok: false, message: "배정된 미션을 찾을 수 없습니다." };
@@ -599,13 +653,13 @@ export function buildCompleteActivity(
       return {
         ok: true,
         next: { ...prev, learningCheckpoints: nextCheckpoints },
-        message: `‘${activity.title}’ 복습을 마쳤습니다(기존 완료 이력 1건 유지 · 중복 집계 안 함).`,
+        message: `‘${activity.title}’ 복습을 마쳤습니다 (기존 이수 기록 유지).`,
       };
     }
     return {
       ok: true,
       idempotent: true,
-      message: `‘${activity.title}’ 복습을 마쳤습니다(기존 완료 이력 1건 유지 · 중복 집계 안 함).`,
+      message: `‘${activity.title}’ 복습을 마쳤습니다 (기존 이수 기록 유지).`,
     };
   }
 
@@ -637,11 +691,11 @@ export function buildCompleteActivity(
         prev,
         "EM",
         hire.name,
-        "온보딩 미션 이수",
-        `${activity.title} 완료 (진입 경로: ${channel === "space" ? "2.5D 가상 회사" : "일반 여정"} · 시도 ${attempts}회)`,
+        "학습 이수",
+        `${activity.title} 완료 (${channel === "space" ? "가상 오피스" : "일반 여정"} · 시도 ${attempts}회)`,
       ),
     },
-    message: `‘${activity.title}’ 미션을 완료했습니다(${channel === "space" ? "2.5D 가상 회사" : "일반 여정"}).`,
+    message: `‘${activity.title}’ 활동을 완료했습니다!`,
   };
 }
 
@@ -659,7 +713,7 @@ export function buildAddActivityToDraftJourney(
   if (content.status !== "published") {
     return {
       ok: false,
-      message: "미승인·미게시 콘텐츠는 온보딩 여정에 추가할 수 없습니다.",
+      message: "승인 및 게시가 완료된 콘텐츠만 여정에 추가할 수 있습니다.",
     };
   }
   if (prev.draftJourney.activities.some((a) => a.contentId === contentId)) {

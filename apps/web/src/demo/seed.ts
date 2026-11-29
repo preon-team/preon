@@ -9,21 +9,21 @@ import type {
 export const SYNTHETIC_SOURCES: SyntheticSource[] = [
   {
     id: "src-collab",
-    title: "2026 한빛테크 신규입사자 협업 핸드북 (합성)",
+    title: "2026 한빛테크 신규입사자 협업 핸드북",
     classification: "approved_education",
     excerpt:
       "일정·산출물·결정 사항은 개인 메모가 아닌 팀 공유 보드에 기록하고, 승인된 기준과 미결 항목을 분리해 공유합니다.",
   },
   {
     id: "src-security",
-    title: "사내 문서 공유 및 보안 수칙 가이드 (합성)",
+    title: "사내 문서 공유 및 보안 수칙 가이드",
     classification: "approved_education",
     excerpt:
-      "입사 서류·처우·개인정보는 HR 전용 경로로만 제출하며 교육 콘텐츠나 AI 생성 자료에 고객·직원 개인정보를 포함하지 않습니다.",
+      "입사 서류·처우·개인정보는 HR 전용 경로로만 제출하며 교육 콘텐츠나 외부 도구에 고객·직원 개인정보를 포함하지 않습니다.",
   },
   {
     id: "src-ojt-ops",
-    title: "온보딩 요청 접수 및 업무 인계 표준 (합성)",
+    title: "온보딩 요청 접수 및 업무 인계 표준",
     classification: "approved_education",
     excerpt:
       "모호한 요청은 목적·산출물·기한·담당을 확인한 뒤 착수하고, 인계 시에는 최종본·남은 과제·수신 확인을 함께 남깁니다.",
@@ -207,13 +207,13 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     title: "한빛테크 일하는 방식 핵심 요약",
     kind: "A",
     sourceId: "src-collab",
-    sourceTitle: "2026 한빛테크 신규입사자 협업 핸드북 (합성)",
+    sourceTitle: "2026 한빛테크 신규입사자 협업 핸드북",
     generatedByMockAi: false,
     status: "published",
     version: 1,
     summaryCards: [
       "원칙 1 · 모든 일정 변경과 결정 근거는 개인 메신저가 아닌 팀 공유 보드에 1차 기록합니다.",
-      "원칙 2 · HR 개인정보·서류는 전용 보안 경로로만 제출하며 외부 AI 도구에 입력하지 않습니다.",
+      "원칙 2 · HR 개인정보·서류는 전용 보안 경로로만 제출하며 외부 도구에 입력하지 않습니다.",
       "원칙 3 · 불명확한 요청은 추측으로 시작하지 않고 목적·산출물·기한을 먼저 확인합니다.",
     ],
     steps: [
@@ -221,7 +221,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         id: "welcome-s1",
         prompt: "핵심 온보딩 원칙 3가지를 확인했나요?",
         contextCard:
-          "유형 A(요약 확인형) · 읽기 완료 후 확인 버튼을 저장하면 이수가 기록됩니다.",
+          "유형 A (핵심 요약 확인) · 원칙을 확인하고 저장하면 학습 이수가 기록됩니다.",
         choices: [
           {
             id: "confirm-read",
@@ -240,7 +240,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     title: "팀의 협업 방식",
     kind: "B",
     sourceId: "src-collab",
-    sourceTitle: "2026 한빛테크 신규입사자 협업 핸드북 (합성)",
+    sourceTitle: "2026 한빛테크 신규입사자 협업 핸드북",
     generatedByMockAi: false,
     status: "published",
     version: 1,
@@ -252,7 +252,8 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         id: "collab-s1",
         prompt:
           "일정이 하루 밀렸어요. 관련 팀 모두가 변경 사항을 확인하려면 어디에 남기는 게 좋을까요?",
-        contextCard: "유형 B(상황 선택형) · 디자인/협업 팀 주간 일정 변경 상황",
+        contextCard:
+          "유형 B (실무 상황 선택) · 디자인·개발 팀 주간 일정 변경 상황",
         choices: [
           {
             id: "shared-board",
@@ -279,12 +280,12 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     kind: "C",
     ojtCode: "OJT-01",
     sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준 (합성)",
+    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
     generatedByMockAi: false,
     status: "published",
     version: 1,
     summaryCards: [
-      "가상 운영팀 요청 원문: “다음 주 신규 입사 안내를 정리해 주세요.” (목적·산출물·기한 누락)",
+      "운영팀 요청 메시지: “다음 주 신규 입사 안내를 정리해 주세요.” (목적·산출물·기한 누락)",
     ],
     steps: [
       {
@@ -292,9 +293,9 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         prompt:
           "1단계 · 요청 해석: 목적과 기한이 비어 있는 요청을 받았을 때 첫 행동은 무엇일까요?",
         contextCard:
-          "가상 입력 카드 · 첨부 목록(입사 안내 폴더 v1) 및 다음 주 달력 후보만 표시됨",
+          "업무 카드 · 첨부 목록(입사 안내 폴더 v1)과 다음 주 달력 후보만 전달된 상태",
         requesterReply:
-          "요청자 회신(시뮬레이션): “교육 대상 8명용 체크리스트를 목요일 15시까지 초안으로 부탁드려요.”",
+          "요청자 회신: “교육 대상 8명용 체크리스트를 목요일 15시까지 초안으로 부탁드려요.”",
         choices: [
           {
             id: "ask-clarify",
@@ -302,7 +303,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
               "목적·교육 대상·산출물 형태·목표 기한을 먼저 질문해 확정한다",
             correct: true,
             feedback:
-              "확인 질문이 정확했습니다! 요청자의 구체적 회신을 받았습니다.",
+              "확인 질문이 정확했습니다! 요청자로부터 구체적 조건을 회신받았습니다.",
           },
           {
             id: "start-guess",
@@ -347,12 +348,12 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     kind: "B",
     ojtCode: "OJT-16",
     sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준 (합성)",
+    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
     generatedByMockAi: false,
     status: "published",
     version: 1,
     summaryCards: [
-      "가상 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 검토 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
+      "사내 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 검토 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
     ],
     steps: [
       {
@@ -411,7 +412,7 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     kind: "C",
     ojtCode: "OJT-27",
     sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준 (합성)",
+    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
     generatedByMockAi: false,
     status: "published",
     version: 1,
@@ -422,10 +423,10 @@ export const INITIAL_CONTENTS: LearningContent[] = [
       {
         id: "ojt27-s1",
         prompt:
-          "1단계 · 최종 인계: 교육 운영 역할에게 업무를 넘길 때 무엇을 포함해야 할까요?",
+          "1단계 · 최종 인계: 교육 운영 담당에게 업무를 넘길 때 무엇을 포함해야 할까요?",
         contextCard: "문서 v3 + 남은 업무(장소 확인 · 담당 B · 익일 오전 기한)",
         requesterReply:
-          "수신 역할 회신(시뮬레이션): “v3 최종본과 익일 오전 장소 확인(담당 B) 일정 확인했습니다.”",
+          "수신 담당 회신: “v3 최종본과 익일 오전 장소 확인(담당 B) 일정 확인했습니다.”",
         choices: [
           {
             id: "handoff-full",
@@ -447,12 +448,12 @@ export const INITIAL_CONTENTS: LearningContent[] = [
         id: "ojt27-s2",
         prompt:
           "2단계 · 수신 확인: 전송 완료 표시만 떴을 때 인계를 마무리하는 올바른 기준은?",
-        contextCard: "수신 역할이 남은 책임과 기한을 이해했는지 최종 점검",
+        contextCard: "수신 담당자가 남은 책임과 기한을 이해했는지 최종 점검",
         choices: [
           {
             id: "confirm-ack",
             label:
-              "수신 역할이 담당·기한을 이해했다는 명시적 수신 확인 회신을 확인하고 마친다",
+              "수신 담당자가 담당·기한을 이해했다는 명시적 수신 확인 회신을 확인하고 마친다",
             correct: true,
             feedback:
               "정확합니다! 단순 전송과 수신 확인을 구분해 OJT-27을 완료했습니다.",
@@ -520,7 +521,7 @@ export function createInitialDemoState(): DemoState {
     version: 1,
     revision: 1,
     resetEpoch: 0,
-    companyName: "한빛테크 (합성 기업 A)",
+    companyName: "한빛테크",
     activeHireId: "hire-seoyeon",
     reviewerAccessMode: "assigned",
     sources: SYNTHETIC_SOURCES.map((s) => ({ ...s })),
@@ -552,11 +553,14 @@ export function createInitialDemoState(): DemoState {
     hires: [
       {
         id: "hire-seoyeon",
-        code: "HIRE-SYN-01",
-        name: "김서연 (합성)",
+        code: "EMP-2601",
+        name: "김서연",
         roleTitle: "프로덕트 디자이너",
         department: "프로덕트 디자인팀",
         startDate: "2026-12-01",
+        hrContactName: "한지민 매니저 (피플팀)",
+        offerAccepted: true,
+        offerAcceptedAt: "2026-11-24 14:20",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
@@ -569,22 +573,23 @@ export function createInitialDemoState(): DemoState {
             attempts: 1,
           },
         },
+        discoveredSpaces: ["lobby"],
         checklist: [
           {
             id: "chk-1",
-            label: "오피스 출입 보안 카드 사전 신청(합성)",
+            label: "오피스 출입 보안 카드 사전 신청",
             kind: "prep",
             completed: true,
           },
           {
             id: "chk-2",
-            label: "업무용 노트북·개발계정 초기 점검(합성)",
+            label: "업무용 노트북·계정 초기 점검",
             kind: "prep",
             completed: false,
           },
           {
             id: "chk-3",
-            label: "전자근로계약서 외부 링크 확인(합성)",
+            label: "전자근로계약서 확인",
             kind: "external_contract",
             completed: false,
             contractVisited: false,
@@ -594,11 +599,14 @@ export function createInitialDemoState(): DemoState {
       },
       {
         id: "hire-junho",
-        code: "HIRE-SYN-02",
-        name: "이준호 (합성)",
+        code: "EMP-2602",
+        name: "이준호",
         roleTitle: "백엔드 엔지니어",
         department: "플랫폼 개발팀",
         startDate: "2026-12-01",
+        hrContactName: "한지민 매니저 (피플팀)",
+        offerAccepted: true,
+        offerAcceptedAt: "2026-11-25 11:00",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-29 09:40",
         spaceEnabled: true,
@@ -617,16 +625,17 @@ export function createInitialDemoState(): DemoState {
             attempts: 1,
           },
         },
+        discoveredSpaces: ["lobby", "team-library"],
         checklist: [
           {
             id: "chk-j1",
-            label: "오피스 출입 보안 카드 사전 신청(합성)",
+            label: "오피스 출입 보안 카드 사전 신청",
             kind: "prep",
             completed: true,
           },
           {
             id: "chk-j2",
-            label: "전자근로계약서 외부 링크 확인(합성)",
+            label: "전자근로계약서 확인",
             kind: "external_contract",
             completed: true,
             contractVisited: true,
@@ -636,11 +645,14 @@ export function createInitialDemoState(): DemoState {
       },
       {
         id: "hire-haeun",
-        code: "HIRE-SYN-03",
-        name: "박하은 (합성)",
+        code: "EMP-2603",
+        name: "박하은",
         roleTitle: "오퍼레이션 매니저",
         department: "피플·운영팀",
         startDate: "2026-11-25",
+        hrContactName: "한지민 매니저 (피플팀)",
+        offerAccepted: true,
+        offerAcceptedAt: "2026-11-20 10:15",
         assignedJourneyVersion: 1,
         assignedAt: "2026-11-25 09:00",
         spaceEnabled: false,
@@ -665,16 +677,17 @@ export function createInitialDemoState(): DemoState {
             attempts: 2,
           },
         },
+        discoveredSpaces: ["lobby"],
         checklist: [
           {
             id: "chk-h1",
-            label: "오피스 출입 보안 카드 사전 신청(합성)",
+            label: "오피스 출입 보안 카드 사전 신청",
             kind: "prep",
             completed: true,
           },
           {
             id: "chk-h2",
-            label: "전자근로계약서 외부 링크 확인(합성)",
+            label: "전자근로계약서 확인",
             kind: "external_contract",
             completed: true,
             contractVisited: true,
@@ -684,26 +697,30 @@ export function createInitialDemoState(): DemoState {
       },
       {
         id: "hire-minsu",
-        code: "HIRE-SYN-04",
-        name: "최민수 (합성)",
+        code: "EMP-2604",
+        name: "최민수",
         roleTitle: "데이터 분석가",
         department: "비즈니스 분석팀",
         startDate: "2026-12-08",
+        hrContactName: "한지민 매니저 (피플팀)",
+        offerAccepted: false,
+        offerAcceptedAt: null,
         assignedJourneyVersion: null,
         assignedAt: null,
         spaceEnabled: true,
         assignedActivities: [],
         completions: {},
+        discoveredSpaces: ["lobby"],
         checklist: [
           {
             id: "chk-m1",
-            label: "오피스 출입 보안 카드 사전 신청(합성)",
+            label: "오피스 출입 보안 카드 사전 신청",
             kind: "prep",
             completed: false,
           },
           {
             id: "chk-m2",
-            label: "전자근로계약서 외부 링크 확인(합성)",
+            label: "전자근로계약서 확인",
             kind: "external_contract",
             completed: false,
             contractVisited: false,
@@ -716,7 +733,7 @@ export function createInitialDemoState(): DemoState {
       {
         id: "doc-seoyeon-security",
         hireId: "hire-seoyeon",
-        title: "정보보안 서약서 (합성)",
+        title: "정보보안 서약서",
         required: true,
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 1,
@@ -729,7 +746,7 @@ export function createInitialDemoState(): DemoState {
         submissions: [
           {
             version: 1,
-            fileName: "synthetic_security_pledge_v1.pdf",
+            fileName: "김서연_정보보안서약서_v1.pdf",
             scanState: "passed",
             submittedAt: "2026-11-29 10:15",
           },
@@ -740,7 +757,7 @@ export function createInitialDemoState(): DemoState {
       {
         id: "doc-seoyeon-bank",
         hireId: "hire-seoyeon",
-        title: "급여계좌 확인서 (합성)",
+        title: "급여계좌 확인서",
         required: true,
         dueLabel: "입사일 +3일 내",
         latestReceivedVersion: 0,
@@ -757,7 +774,7 @@ export function createInitialDemoState(): DemoState {
       {
         id: "doc-junho-degree",
         hireId: "hire-junho",
-        title: "경력·학위 확인서 (합성)",
+        title: "경력·학위 확인서",
         required: true,
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 1,
@@ -770,7 +787,7 @@ export function createInitialDemoState(): DemoState {
         submissions: [
           {
             version: 1,
-            fileName: "synthetic_career_cert_v1.pdf",
+            fileName: "이준호_경력학위확인서_v1.pdf",
             scanState: "passed",
             submittedAt: "2026-11-29 09:40",
           },
@@ -781,9 +798,9 @@ export function createInitialDemoState(): DemoState {
       {
         id: "doc-haeun-pledge",
         hireId: "hire-haeun",
-        title: "정보보안 서약서 (합성)",
+        title: "정보보안 서약서",
         required: true,
-        dueLabel: "완료",
+        dueLabel: "제출 완료",
         latestReceivedVersion: 1,
         latestReviewableVersion: 1,
         latestApprovedVersion: 1,
@@ -794,7 +811,7 @@ export function createInitialDemoState(): DemoState {
         submissions: [
           {
             version: 1,
-            fileName: "synthetic_ops_pledge_v1.pdf",
+            fileName: "박하은_정보보안서약서_v1.pdf",
             scanState: "passed",
             submittedAt: "2026-11-28 09:30",
           },
@@ -805,7 +822,7 @@ export function createInitialDemoState(): DemoState {
       {
         id: "doc-minsu-pledge",
         hireId: "hire-minsu",
-        title: "정보보안 서약서 (합성)",
+        title: "정보보안 서약서",
         required: true,
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 0,
@@ -826,7 +843,7 @@ export function createInitialDemoState(): DemoState {
         id: "aud-1",
         timestamp: "09:35",
         actorRole: "CA",
-        actorName: "HR 운영자 (합성)",
+        actorName: "한지민 (HR)",
         action: "여정 게시",
         detail: "신규 입사자 표준 온보딩 v1 게시 (필수 3개 · 선택 1개)",
       },
@@ -834,25 +851,25 @@ export function createInitialDemoState(): DemoState {
         id: "aud-2",
         timestamp: "10:05",
         actorRole: "EM",
-        actorName: "김서연 (합성)",
-        action: "미션 이수",
-        detail: "한빛테크 일하는 방식 핵심 요약 완료 (경로: 일반 여정)",
+        actorName: "김서연",
+        action: "학습 이수",
+        detail: "한빛테크 일하는 방식 핵심 요약 완료 (일반 여정)",
       },
       {
         id: "aud-3",
         timestamp: "10:15",
         actorRole: "EM",
-        actorName: "김서연 (합성)",
-        action: "서류 접수",
-        detail: "정보보안 서약서 (합성) v1 업로드 · 모의 검사 통과",
+        actorName: "김서연",
+        action: "서류 제출",
+        detail: "정보보안 서약서 v1 업로드 · 보안 검사 통과",
       },
       {
         id: "aud-4",
         timestamp: "10:20",
         actorRole: "EM",
-        actorName: "이준호 (합성)",
-        action: "미션 이수",
-        detail: "팀의 협업 방식 완료 (경로: 2.5D 가상 회사)",
+        actorName: "이준호",
+        action: "학습 이수",
+        detail: "팀의 협업 방식 완료 (가상 오피스)",
       },
     ],
   };

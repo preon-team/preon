@@ -1,20 +1,26 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import type { ReviewStatus } from "../demo/contracts";
 import { reviewStatusLabel, scanStateLabel } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function AdminDocumentsView() {
-  const { state, setReviewerAccessMode, reviewDocument, sendResubmitNotice } =
-    useDemo();
+  const { state, reviewDocument, sendResubmitNotice } = useDemo();
   const [selectedDocId, setSelectedDocId] = useState(
     state.documents[0]?.id ?? "",
   );
+  const [statusFilter, setStatusFilter] = useState<"all" | ReviewStatus>("all");
   const [reason, setReason] = useState(
     "서명란 누락으로 인해 최신본 재제출이 필요합니다.",
   );
 
+  const filteredDocs = state.documents.filter((d) =>
+    statusFilter === "all" ? true : d.reviewStatus === statusFilter,
+  );
+
   const selectedDoc =
-    state.documents.find((d) => d.id === selectedDocId) ??
+    filteredDocs.find((d) => d.id === selectedDocId) ??
+    filteredDocs[0] ??
     state.documents[0] ??
     null;
   const ownerHire = state.hires.find((h) => h.id === selectedDoc?.hireId);
@@ -38,61 +44,59 @@ export function AdminDocumentsView() {
       : undefined;
 
   return (
-    <div className="view-stack">
-      <section className="hero-banner hero-ca">
+    <div className="biz-stack">
+      <section className="biz-page-header">
         <div>
-          <p className="eyebrow">HR 서류 검수 데스크 · 권한 경계 관리</p>
-          <h1>제출 서류 3포인터 검수 및 권한 경계</h1>
+          <h1>입사 서류 검수</h1>
           <p className="muted">
-            최신 접수본 · 검수 가능본 · 승인본 3포인터를 분리 관리하고, 비지정
-            관리자는 보호 원문 0바이트만 조회할 수 있습니다.
+            최신 접수본 · 검수 가능본 · 승인본 3포인터 기준으로 제출 서류를
+            안전하게 검수합니다.
           </p>
         </div>
         <div className="hero-actions">
-          <button
-            type="button"
-            className={`btn btn-sm ${
-              state.reviewerAccessMode === "assigned"
-                ? "btn-primary"
-                : "btn-secondary"
-            }`}
-            onClick={() => setReviewerAccessMode("assigned")}
-          >
-            지정 검수자 모드
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${
-              state.reviewerAccessMode === "unassigned"
-                ? "btn-danger"
-                : "btn-secondary"
-            }`}
-            onClick={() => setReviewerAccessMode("unassigned")}
-          >
-            비지정 관리자 모드 (권한 차단 시연)
-          </button>
-          <Link className="btn btn-secondary btn-sm" to="/admin">
-            대시보드 결과 확인 →
+          <Link className="btn btn-secondary btn-sm" to="/admin/settings">
+            검수 권한 설정
           </Link>
         </div>
       </section>
 
       {state.reviewerAccessMode === "unassigned" ? (
-        <section className="card alert-warn" role="alert">
-          <h2>403 접근 차단 · 비지정 관리자 (보호 원문 0바이트)</h2>
+        <section className="biz-card alert-warn" role="alert">
+          <h2>403 접근 제한 · 지정되지 않은 서류 검수자</h2>
           <p>
-            현재 세션은 같은 기업의 관리자이지만 서류 검수 담당 범위(
-            <code>document_reviewer_scope</code>)에 지정되지 않아 제출 서류
-            목록·미리보기 원문·승인·보완 권한이 전면 차단됩니다. 상단 ‘지정
-            검수자 모드’로 전환하면 검수 데스크가 복원됩니다.
+            현재 계정은 서류 검수 담당 범위(<code>document_reviewer_scope</code>
+            )에 지정되지 않아 제출 서류 목록·미리보기 원문·승인·보완 권한이
+            차단됩니다(보호 원문 0바이트). 권한 설정은{" "}
+            <Link to="/admin/settings">설정 화면</Link>에서 확인할 수 있습니다.
           </p>
         </section>
       ) : (
-        <div className="two-col-grid">
-          <section className="card">
-            <h2>검수 대상 서류 목록 ({state.documents.length}건)</h2>
+        <div className="biz-master-detail">
+          <section className="biz-card biz-master-pane">
+            <div className="biz-filter-chips" style={{ marginBottom: 12 }}>
+              {(
+                [
+                  ["all", "전체"],
+                  ["pending_review", "검수 대기"],
+                  ["scan_failed", "검사 실패"],
+                  ["changes_requested", "보완 요청"],
+                  ["approved", "승인 완료"],
+                  ["not_submitted", "미제출"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`btn btn-sm ${statusFilter === key ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setStatusFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <ul className="content-card-list">
-              {state.documents.map((doc) => {
+              {filteredDocs.map((doc) => {
                 const hire = state.hires.find((h) => h.id === doc.hireId);
                 return (
                   <li
@@ -140,10 +144,13 @@ export function AdminDocumentsView() {
                   </li>
                 );
               })}
+              {filteredDocs.length === 0 && (
+                <li className="muted">해당 상태의 서류가 없습니다.</li>
+              )}
             </ul>
           </section>
 
-          <section className="card">
+          <section className="biz-card biz-detail-pane">
             {selectedDoc ? (
               <>
                 <div className="card-header">
@@ -188,14 +195,11 @@ export function AdminDocumentsView() {
 
                 {selectedDoc.submissions.length === 0 ? (
                   <p className="muted" style={{ marginTop: 14 }}>
-                    아직 제출된 파일이 없습니다. 입사자(입사 준비·서류) 화면에서
-                    합성 파일을 제출해 보세요.
+                    아직 입사자가 파일을 제출하지 않았습니다.
                   </p>
                 ) : (
                   <div className="sub-panel" style={{ marginTop: 14 }}>
-                    <strong>
-                      모의 서버 중계 미리보기 (no-store · 합성 파일)
-                    </strong>
+                    <strong>보안 중계 서류 미리보기 (no-store)</strong>
                     <p className="muted">
                       최신 파일:{" "}
                       {
@@ -207,14 +211,14 @@ export function AdminDocumentsView() {
                     </p>
                     {selectedDoc.scanState === "passed" ? (
                       <div className="mock-preview-paper">
-                        [합성 서류 미리보기] {ownerHire?.name} —{" "}
-                        {selectedDoc.title} v{selectedDoc.latestReceivedVersion}{" "}
-                        서명 확인용 합성 이미지 영역 (실제 개인정보 없음)
+                        [서류 미리보기] {ownerHire?.name} — {selectedDoc.title}{" "}
+                        v{selectedDoc.latestReceivedVersion} · 보안 검사 통과 및
+                        서명란 확인 완료 영역
                       </div>
                     ) : (
                       <div className="alert-banner alert-warn">
-                        모의 악성코드 검사 실패(격리됨) — 원문 중계 바이트 0.
-                        아래 ‘검사 실패본 재제출 안내’만 발송 가능합니다.
+                        보안 검사 실패로 원문이 격리되었습니다(전송 바이트 0).
+                        아래 ‘검사 실패본 재제출 안내’만 발송할 수 있습니다.
                       </div>
                     )}
                   </div>
@@ -280,7 +284,7 @@ export function AdminDocumentsView() {
                 </div>
               </>
             ) : (
-              <p className="muted">서류를 선택해 주세요.</p>
+              <p className="muted">검수할 서류를 선택해 주세요.</p>
             )}
           </section>
         </div>

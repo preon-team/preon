@@ -417,4 +417,32 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       false,
     );
   });
+
+  it("v2 onboarding: persists offer acceptance and discovered virtual office spaces cleanly", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const acceptRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAcceptOffer(prev, "hire-minsu"),
+    );
+    assert.equal(acceptRes.ok, true);
+    const minsu = acceptRes.state.hires.find((h) => h.id === "hire-minsu");
+    assert.equal(minsu.offerAccepted, true);
+    assert.ok(minsu.offerAcceptedAt);
+
+    const discRes = engineMod.commitDemoMutation(
+      storage,
+      acceptRes.state,
+      (prev) => engineMod.buildDiscoverSpace(prev, "hire-seoyeon", "hr-office"),
+    );
+    assert.equal(discRes.ok, true);
+    const reloaded = engineMod.loadPersistedDemoState(storage);
+    assert.equal(reloaded.recoveredFromCorruption, false);
+    assert.equal(
+      reloaded.state.hires
+        .find((h) => h.id === "hire-seoyeon")
+        .discoveredSpaces.includes("hr-office"),
+      true,
+    );
+  });
 });

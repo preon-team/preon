@@ -22,13 +22,13 @@ export function stageLabel(stageId: StageId): string {
 export function zoneLabel(zoneId: ZoneId): string {
   switch (zoneId) {
     case "lobby":
-      return "웰컴 로비";
+      return "웰컴 로비 · 리셉션";
     case "team-library":
-      return "팀 자료실";
+      return "소속팀 업무 공간";
     case "ops-board":
-      return "운영 요청 게시판";
+      return "프로젝트룸 · 요청 보드";
     case "handoff-lounge":
-      return "인계 라운지";
+      return "교육 라운지 · 회의실";
   }
 }
 
@@ -63,7 +63,7 @@ export function contentStatusLabel(status: ContentStatus): string {
     case "draft":
       return "초안 (검수 대기)";
     case "approved":
-      return "기업 승인 (게시 대기)";
+      return "승인 완료 (게시 대기)";
     case "published":
       return "게시 완료";
   }
@@ -108,4 +108,12 @@ export function nextRecommendedActivity(
   );
   if (pendingRequired) return pendingRequired;
   return hire.assignedActivities.find((a) => !hire.completions[a.id]) ?? null;
+}
+
+export function currentStageLabel(hire: SyntheticHire): string {
+  if (!hire.offerAccepted) return "입사 제안 확인";
+  if (!isHireAssigned(hire)) return "여정 배정 대기";
+  const next = nextRecommendedActivity(hire);
+  if (!next) return "온보딩 완료";
+  return stageLabel(next.stageId);
 }

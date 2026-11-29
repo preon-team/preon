@@ -226,8 +226,13 @@ function isValidHire(
     isString(value.roleTitle) &&
     isString(value.department) &&
     isString(value.startDate) &&
+    isString(value.hrContactName) &&
+    typeof value.offerAccepted === "boolean" &&
+    (value.offerAcceptedAt === null || isString(value.offerAcceptedAt)) &&
     (value.assignedAt === null || isString(value.assignedAt)) &&
     typeof value.spaceEnabled === "boolean" &&
+    Array.isArray(value.discoveredSpaces) &&
+    value.discoveredSpaces.every(isNonEmptyString) &&
     Array.isArray(value.checklist) &&
     value.checklist.every(isValidChecklistItem)
   );

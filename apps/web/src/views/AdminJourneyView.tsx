@@ -44,15 +44,13 @@ export function AdminJourneyView() {
   ).length;
 
   return (
-    <div className="view-stack">
-      <section className="hero-banner hero-ca">
+    <div className="biz-stack">
+      <section className="biz-page-header">
         <div>
-          <p className="eyebrow">HR 온보딩 여정 편집기 · 버전 관리</p>
-          <h1>여정 구성 및 버전 게시</h1>
+          <h1>온보딩 여정 관리</h1>
           <p className="muted">
-            게시된 교육·OJT 콘텐츠만 여정에 연결할 수 있습니다. 유효 필수 활동이
-            0개이면 게시는 자동 차단되며, 새 버전 게시는 기존 입사자 배정에
-            영향을 주지 않습니다.
+            게시 완료된 교육·OJT 콘텐츠를 단계별로 배치하고 새 버전을
+            게시합니다. 새 버전 게시는 기존 입사자 배정에 영향을 주지 않습니다.
           </p>
         </div>
         <div className="hero-actions">
@@ -61,7 +59,7 @@ export function AdminJourneyView() {
             className="btn btn-primary"
             onClick={() => publishDraftJourney(journeyTitle)}
           >
-            새 여정 버전 게시 (현재 필수 {requiredCount}개)
+            새 여정 버전 게시 (필수 {requiredCount}개)
           </button>
           <Link className="btn btn-secondary" to="/admin/hires">
             입사자 배정으로 이동 →
@@ -71,15 +69,14 @@ export function AdminJourneyView() {
 
       {requiredCount === 0 && (
         <div className="alert-banner alert-warn" role="alert">
-          <strong>게시 차단 상태 (필수 활동 정책):</strong> 필수 활동이
-          0개입니다. 최소 1개 이상의 활동을 ‘필수’로 지정해야 여정을 게시할 수
-          있습니다.
+          <strong>게시 차단 상태:</strong> 필수 활동이 0개입니다. 최소 1개
+          이상의 활동을 ‘필수’로 지정해야 여정을 게시할 수 있습니다.
         </div>
       )}
 
       <div className="two-col-grid">
-        <section className="card">
-          <h2>게시된 콘텐츠를 여정에 추가</h2>
+        <section className="biz-card">
+          <h2>게시 완료 콘텐츠 추가</h2>
           <form
             className="form-stack"
             onSubmit={(e) => {
@@ -93,7 +90,7 @@ export function AdminJourneyView() {
             }}
           >
             <label className="field">
-              <span>게시 완료 콘텐츠 선택 ({publishedContents.length}개)</span>
+              <span>게시 완료 콘텐츠 ({publishedContents.length}개)</span>
               <select
                 value={selectedContentId}
                 onChange={(e) => setSelectedContentId(e.target.value)}
@@ -118,15 +115,15 @@ export function AdminJourneyView() {
                 </select>
               </label>
               <label className="field">
-                <span>2.5D 가상 회사 구역</span>
+                <span>2.5D 가상 오피스 구역</span>
                 <select
                   value={zoneId}
                   onChange={(e) => setZoneId(e.target.value as ZoneId)}
                 >
-                  <option value="lobby">웰컴 로비</option>
-                  <option value="team-library">팀 자료실</option>
-                  <option value="ops-board">운영 요청 게시판</option>
-                  <option value="handoff-lounge">인계 라운지</option>
+                  <option value="lobby">웰컴 로비 · 리셉션</option>
+                  <option value="team-library">소속팀 업무 공간</option>
+                  <option value="ops-board">프로젝트룸 · 요청 보드</option>
+                  <option value="handoff-lounge">교육 라운지 · 회의실</option>
                 </select>
               </label>
             </div>
@@ -146,16 +143,16 @@ export function AdminJourneyView() {
           {unpublishedContents.length > 0 && (
             <div className="sub-panel" style={{ marginTop: 16 }}>
               <strong>
-                미게시 콘텐츠 연결 차단 ({unpublishedContents.length}건):
+                미게시 콘텐츠 연결 불가 ({unpublishedContents.length}건):
               </strong>
-              <ul className="simple-list">
+              <ul className="simple-list" style={{ marginTop: 8 }}>
                 {unpublishedContents.map((c) => (
                   <li key={c.id}>
                     {c.title} —{" "}
                     <span className="pill pill-warn">
                       {contentStatusLabel(c.status)}
                     </span>{" "}
-                    (스튜디오에서 승인·게시 필요)
+                    (교육 스튜디오에서 승인·게시 필요)
                   </li>
                 ))}
               </ul>
@@ -163,9 +160,9 @@ export function AdminJourneyView() {
           )}
         </section>
 
-        <section className="card">
+        <section className="biz-card">
           <h2>
-            현재 여정 초안 ({state.draftJourney.activities.length}개 활동)
+            편집 중인 여정 ({state.draftJourney.activities.length}개 활동)
           </h2>
           <label className="field" style={{ marginBottom: 12 }}>
             <span>게시될 여정 이름</span>
@@ -199,9 +196,9 @@ export function AdminJourneyView() {
                     }
                   >
                     <option value="lobby">웰컴 로비</option>
-                    <option value="team-library">팀 자료실</option>
-                    <option value="ops-board">운영 요청 게시판</option>
-                    <option value="handoff-lounge">인계 라운지</option>
+                    <option value="team-library">소속팀 공간</option>
+                    <option value="ops-board">프로젝트룸</option>
+                    <option value="handoff-lounge">교육 라운지</option>
                   </select>
                   <button
                     type="button"
@@ -224,7 +221,7 @@ export function AdminJourneyView() {
         </section>
       </div>
 
-      <section className="card">
+      <section className="biz-card">
         <h2>게시된 여정 버전 이력</h2>
         <div className="version-cards">
           {state.publishedJourneys.map((j) => (
@@ -232,7 +229,7 @@ export function AdminJourneyView() {
               <strong>
                 v{j.version} · {j.title}
               </strong>
-              <p className="muted">
+              <p className="muted" style={{ margin: "4px 0 8px" }}>
                 게시 시각: {j.publishedAt ?? "—"} · 활동 {j.activities.length}개
                 (필수 {j.activities.filter((a) => a.required).length}개)
               </p>
