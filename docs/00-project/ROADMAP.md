@@ -1,5 +1,24 @@
 # 제품 로드맵
 
+## AI 에이전트의 단계별 주도
+
+2026-11-29 사용자 요청에 따라 기본 주도만 조정한다. 기존 W0~W7 업무·순서·기간·W2/W5 검증 기준과 사람의 역할은 변경하지 않는다. [확정 요청 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7250552701) · [협업 프로토콜](GITHUB_WORKFLOW.md#codexantigravity-협업-프로토콜)
+
+| 단계 | 개발 내용 | 주도 | 보조·독립 검토 |
+| --- | --- | --- | --- |
+| W0 | 개발 환경 및 공통 기반 | Codex | Antigravity |
+| W1 | 기업·입사자 계정 및 인증 | Codex | Antigravity |
+| W2 | 온보딩 핵심 기능 | Antigravity | Codex |
+| W3 | 프리보딩 및 행정 | Antigravity | Codex |
+| W4 | AI 콘텐츠 및 OJT | Antigravity | Codex |
+| W5 | 2.5D 가상 회사 및 몰입형 경험 | Antigravity | Codex |
+| W6 | 통합 QA 및 스테이징 | Codex | Antigravity |
+| W7 | 파일럿 운영 준비 | 팀원 | Antigravity·Codex·ChatGPT |
+
+실제 Issue 담당·진행 상태·의존성을 우선한다. Codex의 직접 개발은 Antigravity가 검토하며, 독립적인 Antigravity 작업은 W0/W1에서도 경로 분리 후 병렬 진행할 수 있다. 에이전트의 사용량 제한/장애 때 담당 전환을 기록하고 기존 작업을 이어간다. 단계명에 배포/파일럿이 있어도 해당 승인은 별도로 받아야 한다.
+
+현재 기준 main `5d5067cb2c7116f07bce5d5c83d50c2ec7f5a092`: #66 병합 완료. #34는 [로컬/CI GO](https://github.com/preon-team/preon/issues/34#issuecomment-7250591124)이며 W0 단일 공유 파일 작업은 현재 Antigravity 작성·Codex 독립 검토 [PR #68](https://github.com/preon-team/preon/pull/68)로 진행 중이다. #3의 미수락 초대·계정 매핑과 별도 호스팅/파일럿 관문을 유지한다. 아래 이전 현황은 시점별 이력이다.
+
 ## 2026-11-29 회의 확정 및 현재 작업 기준
 
 - 사용자 전달에 근거한 회의안 확정: [Issue #36 확정 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7250323968). 개별 팀원의 전자 승인이나 실제 GitHub 권한 확인을 대신하지 않는다.
