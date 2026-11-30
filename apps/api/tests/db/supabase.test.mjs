@@ -119,6 +119,18 @@ test("W0-2 · local Supabase PostgreSQL & PostgREST Data API isolation", async (
     return createPool(roleName, credential);
   };
 
+  // Fail-closed parent preflight: reject non-fresh DB before any role/fixture writes (AUD71-04).
+  const existingSchema = await one(
+    admin,
+    "select to_regnamespace('preon') is not null as exists",
+  );
+  assert.equal(
+    existingSchema.exists,
+    false,
+    "Expected a fresh isolated local database without preon schema",
+  );
+
+  let bootstrapVerified = false;
   await t.test(
     "fresh Supabase DB bootstrap, serialized rerun, FORCE RLS and NOBYPASSRLS roles",
     async () => {
@@ -154,7 +166,13 @@ test("W0-2 · local Supabase PostgreSQL & PostgREST Data API isolation", async (
         ).rows,
         [],
       );
+      bootstrapVerified = true;
     },
+  );
+  assert.equal(
+    bootstrapVerified,
+    true,
+    "Bootstrap failed; refusing fixture writes",
   );
 
   const auth = await login("preon_auth");

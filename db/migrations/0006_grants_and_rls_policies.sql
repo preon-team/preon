@@ -225,7 +225,10 @@ grant select, insert on content_approval to preon_portal;
 create policy portal_select on content_approval for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on content_approval for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check (
+    (select member_role = 'company_admin' from preon_private.actor())
+    and approved_by = (select membership_id from preon_private.actor())
+  );
 
 grant select, insert on content_publication to preon_portal;
 create policy portal_select on content_publication for select to preon_portal
@@ -245,29 +248,52 @@ create policy portal_select on journey for select to preon_portal
 create policy portal_insert on journey for insert to preon_portal
   with check ((select member_role = 'company_admin' from preon_private.actor()));
 
-grant select, insert on journey_version to preon_portal;
+-- Draft creation only; publishing is deferred to a later guarded command that validates required activities and approvals.
+grant select on journey_version to preon_portal;
+grant insert (tenant_id, journey_id, version, space_id, space_version) on journey_version to preon_portal;
 create policy portal_select on journey_version for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on journey_version for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check ((select member_role = 'company_admin' from preon_private.actor()) and published_at is null);
 
 grant select, insert on journey_stage to preon_portal;
 create policy portal_select on journey_stage for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on journey_stage for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check (
+    (select member_role = 'company_admin' from preon_private.actor())
+    and exists (
+      select from journey_version v
+      where (v.tenant_id, v.journey_id, v.version) = (journey_stage.tenant_id, journey_stage.journey_id, journey_stage.journey_version)
+        and v.published_at is null
+    )
+  );
 
 grant select, insert on journey_activity to preon_portal;
 create policy portal_select on journey_activity for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on journey_activity for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check (
+    (select member_role = 'company_admin' from preon_private.actor())
+    and exists (
+      select from journey_version v
+      where (v.tenant_id, v.journey_id, v.version) = (journey_activity.tenant_id, journey_activity.journey_id, journey_activity.journey_version)
+        and v.published_at is null
+    )
+  );
 
 grant select, insert on activity_prerequisite to preon_portal;
 create policy portal_select on activity_prerequisite for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on activity_prerequisite for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check (
+    (select member_role = 'company_admin' from preon_private.actor())
+    and exists (
+      select from journey_version v
+      where (v.tenant_id, v.journey_id, v.version) = (activity_prerequisite.tenant_id, activity_prerequisite.journey_id, activity_prerequisite.journey_version)
+        and v.published_at is null
+    )
+  );
 
 grant select, insert on space_version to preon_portal;
 create policy portal_select on space_version for select to preon_portal
@@ -291,7 +317,14 @@ grant select, insert on space_activity_link to preon_portal;
 create policy portal_select on space_activity_link for select to preon_portal
   using ((select member_role = 'company_admin' from preon_private.actor()));
 create policy portal_insert on space_activity_link for insert to preon_portal
-  with check ((select member_role = 'company_admin' from preon_private.actor()));
+  with check (
+    (select member_role = 'company_admin' from preon_private.actor())
+    and exists (
+      select from journey_version v
+      where (v.tenant_id, v.journey_id, v.version) = (space_activity_link.tenant_id, space_activity_link.journey_id, space_activity_link.journey_version)
+        and v.published_at is null
+    )
+  );
 
 grant select, insert on guide_config to preon_portal;
 create policy portal_select on guide_config for select to preon_portal
@@ -362,15 +395,16 @@ create policy portal_insert on idempotency_record for insert to preon_portal
   with check (actor_id = (select identity_id from preon_private.actor()));
 
 -- Trusted job dispatch binds the assigned job id with transaction-local scope.
+-- Workers cannot self-extend lease_until and lose access once lease_until <= statement_timestamp().
 
 grant select on job to preon_scan;
 create policy scan_select on job for select to preon_scan
-  using (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
-grant update (state, lease_until) on job to preon_scan;
+grant update (state) on job to preon_scan;
 create policy scan_update on job for update to preon_scan
-  using (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid)
-  with check (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp())
+  with check (purpose = 'scan' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
 grant insert on job_attempt to preon_scan;
 create policy scan_insert on job_attempt for insert to preon_scan
@@ -382,12 +416,12 @@ create policy scan_select on outbox for select to preon_scan
 
 grant select on job to preon_mail;
 create policy mail_select on job for select to preon_mail
-  using (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
-grant update (state, lease_until) on job to preon_mail;
+grant update (state) on job to preon_mail;
 create policy mail_update on job for update to preon_mail
-  using (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid)
-  with check (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp())
+  with check (purpose = 'mail' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
 grant insert on job_attempt to preon_mail;
 create policy mail_insert on job_attempt for insert to preon_mail
@@ -399,12 +433,12 @@ create policy mail_select on outbox for select to preon_mail
 
 grant select on job to preon_ai;
 create policy ai_select on job for select to preon_ai
-  using (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
-grant update (state, lease_until) on job to preon_ai;
+grant update (state) on job to preon_ai;
 create policy ai_update on job for update to preon_ai
-  using (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid)
-  with check (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid);
+  using (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp())
+  with check (purpose = 'ai' and id = nullif(current_setting('preon.job',true),'')::uuid and lease_until > statement_timestamp());
 
 grant insert on job_attempt to preon_ai;
 create policy ai_insert on job_attempt for insert to preon_ai

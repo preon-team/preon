@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomBytes, randomUUID as uuid } from "node:crypto";
+import process from "node:process";
 import test from "node:test";
+import { URL, fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { migrate } from "../../dist/db/migrate.js";
 import { withTenantSession } from "../../dist/db/transaction.js";
-import { startDatabase } from "./local-postgres.mjs";
+import { freePort, startDatabase } from "./local-postgres.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const one = async (db, sql, args) => (await db.query(sql, args)).rows[0];
 const denied = (run, code = "42501") => assert.rejects(run, { code });
@@ -165,7 +171,10 @@ test("W0-2 · isolated PostgreSQL", async (t) => {
   );
   const auth = await login("preon_auth"),
     portal = await login("preon_portal"),
-    platform = await login("preon_platform");
+    platform = await login("preon_platform"),
+    ai = await login("preon_ai"),
+    scan = await login("preon_scan"),
+    mail = await login("preon_mail");
   const a = await tenant(admin, "synthetic-a"),
     b = await tenant(admin, "synthetic-b");
   const run = (digest, tId, fn) =>
@@ -533,9 +542,6 @@ test("W0-2 · isolated PostgreSQL", async (t) => {
   await t.test(
     "workers, leased positive/revocation paths, audit separation and direct Data API database roles",
     async () => {
-      const ai = await login("preon_ai"),
-        scan = await login("preon_scan"),
-        mail = await login("preon_mail");
       for (const worker of [ai, scan, mail]) {
         for (const sql of [
           "select * from preon.offer",
@@ -849,6 +855,392 @@ test("W0-2 · isolated PostgreSQL", async (t) => {
           actor_exec: false,
         });
       }
+    },
+  );
+  await t.test(
+    "AUD71-01: expired worker leases block reads/writes and workers cannot self-extend lease_until",
+    async () => {
+      // AI job: active lease succeeds for read/draft/state update, but lease_until update is denied
+      const aiSource = uuid(),
+        aiOutbox = uuid(),
+        aiJob = uuid();
+      await admin.query(
+        "insert into preon.education_source values ($1,$2,1,'education',$3)",
+        [a.tenantId, aiSource, uuid()],
+      );
+      await admin.query(
+        "insert into preon.source_approval values ($1,$2,1,1,'generate_education','content_draft',null)",
+        [a.tenantId, aiSource],
+      );
+      await admin.query(
+        "insert into preon.outbox (tenant_id,id,purpose,target_ref) values ($1,$2,'ai',$3)",
+        [a.tenantId, aiOutbox, aiSource],
+      );
+      await admin.query(
+        "insert into preon.job (tenant_id,id,outbox_id,purpose,target_ref,state,lease_until) values ($1,$2,$3,'ai',$4,'leased',now()+interval '5 minutes')",
+        [a.tenantId, aiJob, aiOutbox, aiSource],
+      );
+      await admin.query(
+        "insert into preon.ai_job_source values ($1,$2,'ai',$3,1,1)",
+        [a.tenantId, aiJob, aiSource],
+      );
+      await ai.query("begin");
+      try {
+        await ai.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, aiJob],
+        );
+        assert.equal(
+          (await ai.query("select id from preon.education_source")).rowCount,
+          1,
+        );
+        await ai.query("insert into preon.ai_job_draft values ($1,$2,$3)", [
+          a.tenantId,
+          aiJob,
+          uuid(),
+        ]);
+        assert.equal(
+          (
+            await ai.query("update preon.job set state='success' where id=$1", [
+              aiJob,
+            ])
+          ).rowCount,
+          1,
+        );
+      } finally {
+        await ai.query("rollback");
+      }
+      await ai.query("begin");
+      try {
+        await ai.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, aiJob],
+        );
+        await denied(
+          ai.query(
+            "update preon.job set lease_until=now()+interval '1 year' where id=$1",
+            [aiJob],
+          ),
+        );
+      } finally {
+        await ai.query("rollback");
+      }
+
+      // Expire AI lease -> source SELECT, draft INSERT, job_attempt INSERT, and bare/filtered job UPDATE blocked
+      await admin.query(
+        "update preon.job set lease_until=now()-interval '1 hour' where tenant_id=$1 and id=$2",
+        [a.tenantId, aiJob],
+      );
+      await ai.query("begin");
+      try {
+        await ai.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, aiJob],
+        );
+        assert.equal((await ai.query("select id from preon.job")).rowCount, 0);
+        assert.equal(
+          (await ai.query("select id from preon.education_source")).rowCount,
+          0,
+        );
+        assert.equal(
+          (await ai.query("update preon.job set state='success'")).rowCount,
+          0,
+        );
+        await denied(
+          ai.query("insert into preon.ai_job_draft values ($1,$2,$3)", [
+            a.tenantId,
+            aiJob,
+            uuid(),
+          ]),
+        );
+      } finally {
+        await ai.query("rollback");
+      }
+      await ai.query("begin");
+      try {
+        await ai.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, aiJob],
+        );
+        await denied(
+          ai.query(
+            "insert into preon.job_attempt (tenant_id,job_id,attempt,state) values ($1,$2,1,'failed')",
+            [a.tenantId, aiJob],
+          ),
+        );
+      } finally {
+        await ai.query("rollback");
+      }
+
+      // Expired scan & mail jobs + self-renewal denial
+      const scanOutbox = uuid(),
+        scanJob = uuid(),
+        mailTarget = uuid(),
+        mailOutbox = uuid(),
+        mailJob = uuid();
+      await admin.query(
+        "insert into preon.outbox (tenant_id,id,purpose,target_ref) values ($1,$2,'scan',$3),($1,$4,'mail',$5)",
+        [a.tenantId, scanOutbox, a.v2Object, mailOutbox, mailTarget],
+      );
+      await admin.query(
+        "insert into preon.job (tenant_id,id,outbox_id,purpose,target_ref,state,lease_until) values ($1,$2,$3,'scan',$4,'leased',now()-interval '1 hour'),($1,$5,$6,'mail',$7,'leased',now()-interval '1 hour')",
+        [
+          a.tenantId,
+          scanJob,
+          scanOutbox,
+          a.v2Object,
+          mailJob,
+          mailOutbox,
+          mailTarget,
+        ],
+      );
+      await scan.query("begin");
+      try {
+        await scan.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, scanJob],
+        );
+        assert.equal(
+          (
+            await scan.query(
+              "select object_id from preon.document_submission where object_id=$1",
+              [a.v2Object],
+            )
+          ).rowCount,
+          0,
+        );
+        assert.equal(
+          (
+            await scan.query(
+              "update preon.document_submission set scan_state='passed' where object_id=$1",
+              [a.v2Object],
+            )
+          ).rowCount,
+          0,
+        );
+        assert.equal(
+          (await scan.query("update preon.job set state='success'")).rowCount,
+          0,
+        );
+        await denied(
+          scan.query(
+            "update preon.job set lease_until=now()+interval '1 year' where id=$1",
+            [scanJob],
+          ),
+        );
+      } finally {
+        await scan.query("rollback");
+      }
+      await mail.query("begin");
+      try {
+        await mail.query(
+          "select set_config('preon.tenant',$1,true), set_config('preon.job',$2,true)",
+          [a.tenantId, mailJob],
+        );
+        assert.equal(
+          (await mail.query("select id from preon.outbox")).rowCount,
+          0,
+        );
+        assert.equal(
+          (await mail.query("update preon.job set state='success'")).rowCount,
+          0,
+        );
+        await denied(
+          mail.query(
+            "update preon.job set lease_until=now()+interval '1 year' where id=$1",
+            [mailJob],
+          ),
+        );
+      } finally {
+        await mail.query("rollback");
+      }
+    },
+  );
+  await t.test(
+    "AUD71-02 & AUD71-03: draft-only journey_version writes, immutable published children and actor-bound content_approval",
+    async () => {
+      const journeyId = uuid(),
+        spaceId = uuid(),
+        zoneId = uuid(),
+        objId = uuid(),
+        stage1 = uuid(),
+        act1 = uuid(),
+        act2 = uuid(),
+        contentId = uuid();
+      await run(a.reviewer.digest, a.tenantId, async (c) => {
+        await c.query("insert into preon.space_version values ($1,$2,1,'HQ')", [
+          a.tenantId,
+          spaceId,
+        ]);
+        await c.query(
+          "insert into preon.space_zone values ($1,$2,1,$3,'Lobby')",
+          [a.tenantId, spaceId, zoneId],
+        );
+        await c.query(
+          "insert into preon.space_object values ($1,$2,1,$3,$4,'Desk')",
+          [a.tenantId, spaceId, objId, zoneId],
+        );
+        await c.query("insert into preon.journey values ($1,$2,'Draftable')", [
+          a.tenantId,
+          journeyId,
+        ]);
+        // Draft version creation and child authoring succeed while published_at is null
+        await c.query(
+          "insert into preon.journey_version (tenant_id,journey_id,version,space_id,space_version) values ($1,$2,1,$3,1)",
+          [a.tenantId, journeyId, spaceId],
+        );
+        await c.query(
+          "insert into preon.journey_stage values ($1,$2,1,$3,'Day 1')",
+          [a.tenantId, journeyId, stage1],
+        );
+        await c.query(
+          "insert into preon.journey_activity (tenant_id,journey_id,journey_version,activity_id,stage_id,required,release_rule,completion_rule) values ($1,$2,1,$3,$4,true,'immediate','manual'),($1,$2,1,$5,$4,false,'immediate','manual')",
+          [a.tenantId, journeyId, act1, stage1, act2],
+        );
+        await c.query(
+          "insert into preon.activity_prerequisite values ($1,$2,1,$3,$4)",
+          [a.tenantId, journeyId, act2, act1],
+        );
+        await c.query(
+          "insert into preon.space_activity_link values ($1,$2,1,$3,$4,1,$5)",
+          [a.tenantId, spaceId, objId, journeyId, act1],
+        );
+        // Content setup for AUD71-03
+        await c.query("insert into preon.content values ($1,$2,'Guide')", [
+          a.tenantId,
+          contentId,
+        ]);
+        await c.query(
+          "insert into preon.content_version values ($1,$2,1,'A',$3)",
+          [a.tenantId, contentId, uuid()],
+        );
+      });
+
+      // AUD71-02: direct published_at insert is denied (column privilege)
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.journey_version (tenant_id,journey_id,version,published_at) values ($1,$2,2,now())",
+            [a.tenantId, journeyId],
+          ),
+        ),
+      );
+
+      // Publish v1 via privileged migrator/admin path -> post-publish child inserts are denied
+      await admin.query(
+        "update preon.journey_version set published_at=now() where tenant_id=$1 and journey_id=$2 and version=1",
+        [a.tenantId, journeyId],
+      );
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.journey_stage values ($1,$2,1,$3,'Post-publish stage')",
+            [a.tenantId, journeyId, uuid()],
+          ),
+        ),
+      );
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.journey_activity (tenant_id,journey_id,journey_version,activity_id,stage_id,required,release_rule,completion_rule) values ($1,$2,1,$3,$4,true,'immediate','manual')",
+            [a.tenantId, journeyId, uuid(), stage1],
+          ),
+        ),
+      );
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.activity_prerequisite values ($1,$2,1,$3,$4)",
+            [a.tenantId, journeyId, act1, act2],
+          ),
+        ),
+      );
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.space_activity_link values ($1,$2,1,$3,$4,1,$5)",
+            [a.tenantId, spaceId, objId, journeyId, act2],
+          ),
+        ),
+      );
+
+      // AUD71-03: forged approved_by (employee or other admin) is denied; own membership_id succeeds
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.content_approval values ($1,$2,1,$3,now())",
+            [a.tenantId, contentId, a.owner.id],
+          ),
+        ),
+      );
+      await denied(
+        run(a.reviewer.digest, a.tenantId, (c) =>
+          c.query(
+            "insert into preon.content_approval values ($1,$2,1,$3,now())",
+            [a.tenantId, contentId, a.other.id],
+          ),
+        ),
+      );
+      await run(a.reviewer.digest, a.tenantId, (c) =>
+        c.query(
+          "insert into preon.content_approval values ($1,$2,1,$3,now())",
+          [a.tenantId, contentId, a.reviewer.id],
+        ),
+      );
+    },
+  );
+  await t.test(
+    "AUD71-04: supabase.test.mjs parent preflight aborts on existing preon schema with zero mutations",
+    async () => {
+      const existing = await startDatabase(t);
+      await migrate(existing.admin);
+      const dbUrl = new URL(
+        `postgresql://postgres@127.0.0.1:${existing.port}/postgres`,
+      );
+      dbUrl.password = existing.admin.options.password;
+      const supabaseTestPath = fileURLToPath(
+        new URL("./supabase.test.mjs", import.meta.url),
+      );
+      const closedPort = await freePort();
+      const childEnv = {
+        ...process.env,
+        PREON_DB: dbUrl.href,
+        PREON_URL: `http://127.0.0.1:${closedPort}`,
+        PREON_ANON: "SYNTHETIC_PLACEHOLDER",
+        PREON_SERVICE: "SYNTHETIC_PLACEHOLDER",
+      };
+      delete childEnv.NODE_TEST_CONTEXT;
+      await assert.rejects(
+        execFileAsync(process.execPath, ["--test", supabaseTestPath], {
+          env: childEnv,
+          timeout: 45000,
+        }),
+        (err) => {
+          assert.match(
+            `${err.stdout ?? ""}${err.stderr ?? ""}`,
+            /Expected a fresh isolated local database/,
+          );
+          return true;
+        },
+      );
+      assert.equal(
+        (
+          await one(
+            existing.admin,
+            "select count(*)::int as n from preon.tenant",
+          )
+        ).n,
+        0,
+      );
+      assert.equal(
+        (
+          await one(
+            existing.admin,
+            "select count(*)::int as n from pg_roles where rolname like 'synthetic_%'",
+          )
+        ).n,
+        0,
+      );
     },
   );
 });
