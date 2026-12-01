@@ -10,6 +10,7 @@ import { SpaceMissionModal } from "../components/SpaceMissionModal";
 import {
   buildAuditoriumSessions,
   encodeAuditoriumCheckpoint,
+  evaluateAuditoriumCompletionGate,
   findAuditoriumPath,
   getAssignedSeatForHire,
   getAuditoriumSeat,
@@ -465,16 +466,30 @@ export function EmployeeAuditoriumView() {
     [persistCheckpoint, sessionIndex, visitedIndices],
   );
 
-  const hasMissionSession = sessions.some((s) => s.format === "mission");
-  const missingRequiredSessions = useMemo(() => {
-    if (auditoriumCourse?.completionRule === "practice_only") return [];
-    return sessions.filter(
-      (s) =>
-        s.required !== false &&
-        s.format !== "summary" &&
-        !visitedIndices.includes(s.index),
-    );
-  }, [auditoriumCourse?.completionRule, sessions, visitedIndices]);
+  const isCompleted = Boolean(existingCompletion) || justCompleted;
+  const completionGate = useMemo(
+    () =>
+      evaluateAuditoriumCompletionGate({
+        sessions,
+        sessionIndex,
+        visitedIndices,
+        completionRule: auditoriumCourse?.completionRule,
+        practiceDone: persistedPracticeDone,
+        hasAssignedActivity: Boolean(auditoriumActivity && auditoriumContent),
+        isContentPublished: auditoriumContent?.status === "published",
+        isCompleted,
+      }),
+    [
+      auditoriumActivity,
+      auditoriumContent,
+      auditoriumCourse?.completionRule,
+      isCompleted,
+      persistedPracticeDone,
+      sessionIndex,
+      sessions,
+      visitedIndices,
+    ],
+  );
 
   const handleRetryCheckpointSave = useCallback(async () => {
     if (retryingSave) return;
@@ -511,10 +526,7 @@ export function EmployeeAuditoriumView() {
 
   const handleCompleteEducation = useCallback(async () => {
     if (!isPublishedAndAssigned || !auditoriumActivity) return;
-    if (hasMissionSession && !persistedPracticeDone && !existingCompletion) {
-      return;
-    }
-    if (missingRequiredSessions.length > 0 && !existingCompletion) return;
+    if (!completionGate.canComplete && !existingCompletion) return;
     setCompleteError(null);
     const res = await completeActivity(
       activeHire.id,
@@ -536,11 +548,9 @@ export function EmployeeAuditoriumView() {
     activeHire.id,
     auditoriumActivity,
     completeActivity,
+    completionGate.canComplete,
     existingCompletion,
-    hasMissionSession,
     isPublishedAndAssigned,
-    missingRequiredSessions.length,
-    persistedPracticeDone,
     practiceAttempts,
     triggerCelebration,
   ]);
@@ -560,24 +570,10 @@ export function EmployeeAuditoriumView() {
 
   const arrivedAtSeat =
     currentNodeId === assignedSeat.id && activeRoute.length === 0;
-  const isCompleted = Boolean(existingCompletion) || justCompleted;
   const currentSession = sessions[sessionIndex] ?? sessions[0]!;
   const persistedSession =
     sessions[persistedCheckpoint.sessionIndex] ?? sessions[0]!;
-
-  let canCompleteReason: string | null = null;
-  if (!auditoriumActivity || !auditoriumContent) {
-    canCompleteReason =
-      "현재 배정된 대강의장 공통교육이 없습니다. 관리자 여정에서 대강의장 교육을 배정해 주세요.";
-  } else if (auditoriumContent.status !== "published") {
-    canCompleteReason =
-      "아직 게시되지 않은 교육 콘텐츠는 완료 처리할 수 없습니다.";
-  } else if (missingRequiredSessions.length > 0 && !isCompleted) {
-    canCompleteReason = `필수 세션(${missingRequiredSessions.map((s) => s.code).join(", ")})을 모두 확인해야 수료 기록이 활성화됩니다.`;
-  } else if (hasMissionSession && !persistedPracticeDone && !isCompleted) {
-    const missionSess = sessions.find((s) => s.format === "mission");
-    canCompleteReason = `${missionSess?.code ?? "실무 판단"} ‘${missionSess?.title ?? "실무 판단"}’ 활동을 완료해야 최종 수료 기록이 활성화됩니다.`;
-  }
+  const canCompleteReason = completionGate.blockedReason;
 
   // Synchronize contextual PreOn Guide for all 6 auditorium phases
   useEffect(() => {
@@ -877,8 +873,11 @@ export function EmployeeAuditoriumView() {
             sessions={sessions}
             sessionIndex={sessionIndex}
             content={auditoriumContent}
-            canComplete={canCompleteReason === null}
+            canComplete={completionGate.canComplete}
             canCompleteReason={canCompleteReason}
+            showCompletionControl={completionGate.showCompletionControl}
+            firstMissingRequiredIndex={completionGate.firstMissingRequiredIndex}
+            missionSessionIndex={completionGate.missionSessionIndex}
             practiceDone={persistedPracticeDone}
             isCompleted={isCompleted}
             completedAt={existingCompletion?.completedAt ?? null}

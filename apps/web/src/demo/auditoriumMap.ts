@@ -414,6 +414,98 @@ export function resolveAuditoriumCheckpointSync(
   };
 }
 
+export interface AuditoriumCompletionGateResult {
+  hasMissionSession: boolean;
+  missingRequiredIndices: number[];
+  missingRequiredCodes: string[];
+  firstMissingRequiredIndex: number | null;
+  missionSessionIndex: number | null;
+  showCompletionControl: boolean;
+  canComplete: boolean;
+  blockedReason: string | null;
+}
+
+/**
+ * Evaluates whether the auditorium completion control should render on the current session
+ * and whether all completion criteria are satisfied.
+ * Always exposes the completion control on ANY last session (regardless of format:
+ * slides, video, mission, or summary) as well as any summary session so deleting,
+ * changing format of, or reordering summary sessions can never strand a hire.
+ */
+export function evaluateAuditoriumCompletionGate(params: {
+  sessions: AuditoriumSession[];
+  sessionIndex: number;
+  visitedIndices: number[];
+  completionRule?: AuditoriumCourseConfig["completionRule"] | undefined;
+  practiceDone: boolean;
+  hasAssignedActivity: boolean;
+  isContentPublished: boolean;
+  isCompleted: boolean;
+}): AuditoriumCompletionGateResult {
+  const {
+    sessions,
+    sessionIndex,
+    visitedIndices,
+    completionRule,
+    practiceDone,
+    hasAssignedActivity,
+    isContentPublished,
+    isCompleted,
+  } = params;
+
+  const currentSession = sessions[sessionIndex] ?? null;
+  const isLastSession =
+    sessions.length > 0 && sessionIndex === sessions.length - 1;
+  const showCompletionControl = Boolean(
+    sessions.length > 0 &&
+    (isLastSession || currentSession?.format === "summary"),
+  );
+
+  const effectiveVisited = visitedIndices.includes(sessionIndex)
+    ? visitedIndices
+    : [...visitedIndices, sessionIndex];
+
+  const missionIdx = sessions.findIndex((s) => s.format === "mission");
+  const hasMissionSession = missionIdx >= 0;
+
+  const missingRequired =
+    completionRule === "practice_only"
+      ? []
+      : sessions.filter(
+          (s) =>
+            s.required !== false &&
+            s.format !== "summary" &&
+            !effectiveVisited.includes(s.index),
+        );
+
+  let blockedReason: string | null = null;
+  if (!hasAssignedActivity) {
+    blockedReason =
+      "현재 배정된 대강의장 공통교육이 없습니다. 관리자 여정에서 대강의장 교육을 배정해 주세요.";
+  } else if (!isContentPublished) {
+    blockedReason = "아직 게시되지 않은 교육 콘텐츠는 완료 처리할 수 없습니다.";
+  } else if (sessions.length === 0) {
+    blockedReason =
+      "구성된 대강의장 교육 세션이 없습니다. 관리자에게 세션 구성을 문의해 주세요.";
+  } else if (missingRequired.length > 0 && !isCompleted) {
+    blockedReason = `필수 세션(${missingRequired.map((s) => s.code).join(", ")})을 모두 확인해야 수료 기록이 활성화됩니다.`;
+  } else if (hasMissionSession && !practiceDone && !isCompleted) {
+    const missionSess = sessions[missionIdx];
+    blockedReason = `${missionSess?.code ?? "실무 판단"} ‘${missionSess?.title ?? "실무 판단"}’ 활동을 완료해야 최종 수료 기록이 활성화됩니다.`;
+  }
+
+  return {
+    hasMissionSession,
+    missingRequiredIndices: missingRequired.map((s) => s.index),
+    missingRequiredCodes: missingRequired.map((s) => s.code),
+    firstMissingRequiredIndex: missingRequired[0]?.index ?? null,
+    missionSessionIndex: missionIdx >= 0 ? missionIdx : null,
+    showCompletionControl,
+    canComplete: blockedReason === null,
+    blockedReason,
+  };
+}
+
 /**
  * Build the Auditorium Onboarding Curriculum dynamically from either:
  * 1) Admin-configured AuditoriumCourseConfig (snapshotted per published program version), OR

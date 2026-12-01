@@ -14,6 +14,9 @@ interface AuditoriumSeatedViewProps {
   content: LearningContent | null;
   canComplete: boolean;
   canCompleteReason: string | null;
+  showCompletionControl?: boolean | undefined;
+  firstMissingRequiredIndex?: number | null | undefined;
+  missionSessionIndex?: number | null | undefined;
   practiceDone: boolean;
   isCompleted: boolean;
   completedAt: string | null;
@@ -34,6 +37,9 @@ export function AuditoriumSeatedView({
   content,
   canComplete,
   canCompleteReason,
+  showCompletionControl,
+  firstMissingRequiredIndex = null,
+  missionSessionIndex = null,
   practiceDone,
   isCompleted,
   completedAt,
@@ -110,8 +116,82 @@ export function AuditoriumSeatedView({
     }
   }
 
+  function renderCompletionControl() {
+    const resolvedMissionIdx =
+      missionSessionIndex ??
+      (() => {
+        const idx = sessions.findIndex((item) => item.format === "mission");
+        return idx >= 0 ? idx : null;
+      })();
+
+    return (
+      <div className="aud-led-complete-bar" data-aud-complete-bar="true">
+        {isCompleted ? (
+          <>
+            <span className="aud-led-done-pill">
+              <IconCheck size={13} />{" "}
+              {isReviewMode
+                ? `이수 완료됨 (${completedAt ?? "기록 유지"})`
+                : "공통교육 이수 완료"}
+            </span>
+            <div className="aud-led-complete-btns">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={onGoToVirtualOffice}
+              >
+                가상 오피스로 이동 →
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onGoToJourney}
+              >
+                여정 지도 보기
+              </button>
+            </div>
+          </>
+        ) : !canComplete ? (
+          <div className="aud-led-blocked-box">
+            <span>{canCompleteReason}</span>
+            {firstMissingRequiredIndex !== null ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onSelectSession(firstMissingRequiredIndex)}
+              >
+                미확인 필수 세션으로 이동 →
+              </button>
+            ) : !practiceDone && resolvedMissionIdx !== null ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onSelectSession(resolvedMissionIdx)}
+              >
+                실무 판단 세션으로 이동 →
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm aud-led-cta"
+            data-aud-complete-btn="true"
+            onClick={onCompleteEducation}
+          >
+            공통교육 완료 기록하기 ✓
+          </button>
+        )}
+      </div>
+    );
+  }
+
   function renderLedContent(isLarge: boolean) {
     const s = currentSession;
+    const shouldShowCompletion =
+      showCompletionControl ??
+      (sessionIndex === sessions.length - 1 || s.format === "summary");
+
     return (
       <div
         className={`aud-led-inner ${isLarge ? "aud-led-large" : "aud-led-in-bezel"}`}
@@ -162,6 +242,7 @@ export function AuditoriumSeatedView({
               <h3>{s.headline}</h3>
               {isLarge && <p>{s.leadCopy}</p>}
             </div>
+            {shouldShowCompletion && renderCompletionControl()}
           </div>
         ) : s.format === "mission" ? (
           <div className="aud-led-slide-layout">
@@ -193,6 +274,7 @@ export function AuditoriumSeatedView({
                   : "실무 판단 미션 시작 →"}
               </button>
             </div>
+            {shouldShowCompletion && renderCompletionControl()}
           </div>
         ) : s.format === "summary" ? (
           <div className="aud-led-slide-layout">
@@ -203,61 +285,7 @@ export function AuditoriumSeatedView({
                 <li key={i}>{b}</li>
               ))}
             </ul>
-            <div className="aud-led-complete-bar">
-              {isCompleted ? (
-                <>
-                  <span className="aud-led-done-pill">
-                    <IconCheck size={13} />{" "}
-                    {isReviewMode
-                      ? `이수 완료됨 (${completedAt ?? "기록 유지"})`
-                      : "공통교육 이수 완료"}
-                  </span>
-                  <div className="aud-led-complete-btns">
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={onGoToVirtualOffice}
-                    >
-                      가상 오피스로 이동 →
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={onGoToJourney}
-                    >
-                      여정 지도 보기
-                    </button>
-                  </div>
-                </>
-              ) : !canComplete ? (
-                <div className="aud-led-blocked-box">
-                  <span>{canCompleteReason}</span>
-                  {!practiceDone &&
-                    sessions.some((s) => s.format === "mission") && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const mIdx = sessions.findIndex(
-                            (s) => s.format === "mission",
-                          );
-                          if (mIdx >= 0) onSelectSession(mIdx);
-                        }}
-                      >
-                        실무 판단 세션으로 이동 →
-                      </button>
-                    )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm aud-led-cta"
-                  onClick={onCompleteEducation}
-                >
-                  공통교육 완료 기록하기 ✓
-                </button>
-              )}
-            </div>
+            {shouldShowCompletion && renderCompletionControl()}
           </div>
         ) : (
           <div className="aud-led-slide-layout">
@@ -279,6 +307,7 @@ export function AuditoriumSeatedView({
                 ))}
               </ul>
             )}
+            {shouldShowCompletion && renderCompletionControl()}
           </div>
         )}
       </div>

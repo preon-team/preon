@@ -2276,4 +2276,177 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       false,
     );
   });
+
+  it("ADM75-02: exposes completion control on any last auditorium session after deleting/retyping/reordering summary and on slides-only courses", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+    const hire = s0.hires.find((h) => h.id === "hire-minsu");
+    const welcomeContent = s0.contents.find((c) => c.id === "cnt-welcome");
+    const baseCourse = s0.virtualSpaces.draftCourses["course-welcome"];
+
+    // Case 1: Single slides-only required session (no summary, no mission)
+    const slidesOnlyCourse = {
+      ...baseCourse,
+      sessions: [
+        {
+          id: "sess-slide-only-1",
+          code: "SESSION 01",
+          title: "핵심 오리엔테이션 슬라이드",
+          headline: "단일 슬라이드 과정 테스트",
+          leadCopy: "슬라이드 1장만으로 구성된 과정입니다.",
+          format: "slides",
+          durationMinutes: 15,
+          required: true,
+          bullets: ["핵심 안내 1", "핵심 안내 2"],
+        },
+      ],
+    };
+    const editSlidesOnly = engineMod.buildUpdateAuditoriumCourseDraft(
+      s0,
+      slidesOnlyCourse,
+    );
+    assert.equal(editSlidesOnly.ok, true);
+    const pubSlidesOnly = engineMod.buildPublishActiveProgram(
+      editSlidesOnly.next,
+      "슬라이드 전용 과정 v2",
+    );
+    assert.equal(pubSlidesOnly.ok, true);
+    const v2Ver = pubSlidesOnly.next.publishedJourneys[0].version;
+    const assignSlidesOnly = engineMod.buildAssignJourneyToHire(
+      pubSlidesOnly.next,
+      "hire-minsu",
+      v2Ver,
+      true,
+    );
+    assert.equal(assignSlidesOnly.ok, true);
+
+    const minsuAssigned = assignSlidesOnly.state
+      ? assignSlidesOnly.state.hires.find((h) => h.id === "hire-minsu")
+      : assignSlidesOnly.next.hires.find((h) => h.id === "hire-minsu");
+    const minsuCourse = helpersMod.resolveHireAuditoriumCourse(
+      minsuAssigned,
+      minsuAssigned.assignedActivities.find((a) => a.id === "act-1"),
+      assignSlidesOnly.next,
+    );
+    const slidesOnlySessions = auditoriumMapMod.buildAuditoriumSessions(
+      assignSlidesOnly.next.companyName,
+      assignSlidesOnly.next.preboardingConfig,
+      welcomeContent,
+      minsuAssigned,
+      minsuCourse,
+    );
+    assert.equal(slidesOnlySessions.length, 1);
+    const gateSlidesOnly = auditoriumMapMod.evaluateAuditoriumCompletionGate({
+      sessions: slidesOnlySessions,
+      sessionIndex: 0,
+      visitedIndices: [0],
+      completionRule: minsuCourse.completionRule,
+      practiceDone: false,
+      hasAssignedActivity: true,
+      isContentPublished: true,
+      isCompleted: false,
+    });
+    assert.equal(gateSlidesOnly.showCompletionControl, true);
+    assert.equal(gateSlidesOnly.hasMissionSession, false);
+    assert.equal(gateSlidesOnly.canComplete, true);
+    assert.equal(gateSlidesOnly.blockedReason, null);
+
+    // Case 2: Deleting summary session leaves non-summary last session completable once required sessions visited
+    const noSummarySessions = auditoriumMapMod.buildAuditoriumSessions(
+      s0.companyName,
+      s0.preboardingConfig,
+      welcomeContent,
+      hire,
+      {
+        ...baseCourse,
+        sessions: baseCourse.sessions.filter((s) => s.format !== "summary"),
+      },
+    );
+    const lastIdxNoSummary = noSummarySessions.length - 1;
+    assert.notEqual(noSummarySessions[lastIdxNoSummary].format, "summary");
+    // Skipping earlier required sessions still blocks completion
+    const gateSkipped = auditoriumMapMod.evaluateAuditoriumCompletionGate({
+      sessions: noSummarySessions,
+      sessionIndex: lastIdxNoSummary,
+      visitedIndices: [0, lastIdxNoSummary],
+      completionRule: "all_required_and_practice",
+      practiceDone: true,
+      hasAssignedActivity: true,
+      isContentPublished: true,
+      isCompleted: false,
+    });
+    assert.equal(gateSkipped.showCompletionControl, true);
+    assert.equal(gateSkipped.canComplete, false);
+    assert.ok(gateSkipped.firstMissingRequiredIndex !== null);
+
+    // After visiting all required sessions & passing practice, last non-summary session unlocks completion
+    const allVisitedNoSummary = noSummarySessions.map((s) => s.index);
+    const gateReadyNoSummary =
+      auditoriumMapMod.evaluateAuditoriumCompletionGate({
+        sessions: noSummarySessions,
+        sessionIndex: lastIdxNoSummary,
+        visitedIndices: allVisitedNoSummary,
+        completionRule: "all_required_and_practice",
+        practiceDone: true,
+        hasAssignedActivity: true,
+        isContentPublished: true,
+        isCompleted: false,
+      });
+    assert.equal(gateReadyNoSummary.showCompletionControl, true);
+    assert.equal(gateReadyNoSummary.canComplete, true);
+
+    // Case 3: Changing summary session format to slides
+    const retypedSessions = auditoriumMapMod.buildAuditoriumSessions(
+      s0.companyName,
+      s0.preboardingConfig,
+      welcomeContent,
+      hire,
+      {
+        ...baseCourse,
+        sessions: baseCourse.sessions.map((s) =>
+          s.format === "summary" ? { ...s, format: "slides" } : s,
+        ),
+      },
+    );
+    const gateRetyped = auditoriumMapMod.evaluateAuditoriumCompletionGate({
+      sessions: retypedSessions,
+      sessionIndex: retypedSessions.length - 1,
+      visitedIndices: retypedSessions.map((s) => s.index),
+      completionRule: "all_required_and_practice",
+      practiceDone: true,
+      hasAssignedActivity: true,
+      isContentPublished: true,
+      isCompleted: false,
+    });
+    assert.equal(gateRetyped.showCompletionControl, true);
+    assert.equal(gateRetyped.canComplete, true);
+
+    // Case 4: Reordering summary to index 0 so a slides/video session becomes the last session
+    const summaryItem = baseCourse.sessions.find((s) => s.format === "summary");
+    const otherItems = baseCourse.sessions.filter(
+      (s) => s.format !== "summary",
+    );
+    const reorderedSessions = auditoriumMapMod.buildAuditoriumSessions(
+      s0.companyName,
+      s0.preboardingConfig,
+      welcomeContent,
+      hire,
+      {
+        ...baseCourse,
+        sessions: summaryItem ? [summaryItem, ...otherItems] : otherItems,
+      },
+    );
+    const gateReorderedEnd = auditoriumMapMod.evaluateAuditoriumCompletionGate({
+      sessions: reorderedSessions,
+      sessionIndex: reorderedSessions.length - 1,
+      visitedIndices: reorderedSessions.map((s) => s.index),
+      completionRule: "all_required_and_practice",
+      practiceDone: true,
+      hasAssignedActivity: true,
+      isContentPublished: true,
+      isCompleted: false,
+    });
+    assert.equal(gateReorderedEnd.showCompletionControl, true);
+    assert.equal(gateReorderedEnd.canComplete, true);
+  });
 });
