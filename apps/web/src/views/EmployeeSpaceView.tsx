@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { GuideCharacter } from "../components/GuideCharacter";
 import { useGuide } from "../components/GuideContext";
 import { SpaceMap, type SpaceMapHandle } from "../components/SpaceMap";
+import { SpaceMissionModal } from "../components/SpaceMissionModal";
 import {
+  checkpointKey,
   contentKindLabel,
   isHireAssigned,
   nextRecommendedActivity,
@@ -64,6 +66,8 @@ export function EmployeeSpaceView() {
   const [activeRouteIds, setActiveRouteIds] = useState<string[]>([]);
   const [accompanying, setAccompanying] = useState<boolean>(false);
   const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
+  // EMP-007: In-office interactive mission modal (keeps Virtual Office mounted underneath!)
+  const [activeMissionId, setActiveMissionId] = useState<string | null>(null);
 
   const timerRef = useRef<number | null>(null);
   const currentWpRef = useRef<string>(currentWaypointId);
@@ -79,9 +83,10 @@ export function EmployeeSpaceView() {
   useEffect(() => () => stopTimer(), [stopTimer]);
 
   // Escape closes room drawer, quick menu, or consent modal cleanly
+  // (When activeMissionId is open, SpaceMissionModal handles Escape cleanly)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !activeMissionId) {
         if (consentModalOpen) setConsentModalOpen(false);
         else if (quickMenuOpen) setQuickMenuOpen(false);
         else if (drawerOpen) setDrawerOpen(false);
@@ -89,7 +94,7 @@ export function EmployeeSpaceView() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [consentModalOpen, drawerOpen, quickMenuOpen]);
+  }, [activeMissionId, consentModalOpen, drawerOpen, quickMenuOpen]);
 
   const walkToWaypoint = useCallback(
     (
@@ -245,6 +250,41 @@ export function EmployeeSpaceView() {
     setSpaceBridge,
   ]);
 
+  const activeMission = useMemo(
+    () =>
+      activeMissionId
+        ? (activeHire.assignedActivities.find(
+            (a) => a.id === activeMissionId,
+          ) ?? null)
+        : null,
+    [activeHire.assignedActivities, activeMissionId],
+  );
+
+  const activeMissionRoomLabel = useMemo(() => {
+    if (!activeMission) return selectedRoom.label;
+    const room = SPACE_ROOMS.find((r) => r.zoneId === activeMission.zoneId);
+    return room?.label ?? selectedRoom.label;
+  }, [activeMission, selectedRoom.label]);
+
+  const handleNavigateNextFromMission = useCallback(
+    (nextActivityId: string) => {
+      const targetAct = activeHire.assignedActivities.find(
+        (a) => a.id === nextActivityId,
+      );
+      setActiveMissionId(null);
+      if (!targetAct) return;
+      const targetRoom = SPACE_ROOMS.find((r) => r.zoneId === targetAct.zoneId);
+      if (targetRoom) {
+        walkToWaypoint(targetRoom.waypointId, {
+          keepGuide: accompanying,
+          targetRoom,
+          openDrawer: true,
+        });
+      }
+    },
+    [accompanying, activeHire.assignedActivities, walkToWaypoint],
+  );
+
   if (!activeHire.spaceEnabled) {
     return (
       <section className="pb-editorial-section">
@@ -266,33 +306,38 @@ export function EmployeeSpaceView() {
     );
   }
 
+  const visibleDrawer = drawerOpen && !activeMission;
+
   return (
     <div
-      className={`vo-fullscreen-shell ${drawerOpen ? "vo-has-drawer" : ""}`}
-      data-drawer-open={drawerOpen ? "true" : "false"}
+      className={`vo-fullscreen-shell ${visibleDrawer ? "vo-has-drawer" : ""} ${activeMission ? "vo-mission-active" : ""}`}
+      data-drawer-open={visibleDrawer ? "true" : "false"}
+      data-mission-open={activeMission ? "true" : "false"}
     >
-      {/* FULL-VIEWPORT 2.5D VIRTUAL OFFICE CAMERA STAGE */}
-      <SpaceMap
-        ref={mapRef}
-        hire={activeHire}
-        teamMembers={state.preboardingConfig.teamMembers}
-        currentWaypointId={currentWaypointId}
-        selectedRoomId={drawerOpen ? selectedRoomId : null}
-        activeRouteIds={activeRouteIds}
-        accompanying={accompanying}
-        isMoving={activeRouteIds.length > 0}
-        onSelectRoom={(room) =>
-          walkToWaypoint(room.waypointId, {
-            keepGuide: accompanying,
-            targetRoom: room,
-            openDrawer: true,
-          })
-        }
-        onWalkToWaypoint={(wpId) =>
-          walkToWaypoint(wpId, { keepGuide: accompanying, openDrawer: false })
-        }
-        onZoomChange={setZoomLevel}
-      />
+      {/* FULL-VIEWPORT 2.5D VIRTUAL OFFICE CAMERA STAGE (Preserved live beneath mission popup) */}
+      <div className="vo-stage-surface" aria-hidden={Boolean(activeMission)}>
+        <SpaceMap
+          ref={mapRef}
+          hire={activeHire}
+          teamMembers={state.preboardingConfig.teamMembers}
+          currentWaypointId={currentWaypointId}
+          selectedRoomId={drawerOpen ? selectedRoomId : null}
+          activeRouteIds={activeRouteIds}
+          accompanying={accompanying}
+          isMoving={activeRouteIds.length > 0}
+          onSelectRoom={(room) =>
+            walkToWaypoint(room.waypointId, {
+              keepGuide: accompanying,
+              targetRoom: room,
+              openDrawer: true,
+            })
+          }
+          onWalkToWaypoint={(wpId) =>
+            walkToWaypoint(wpId, { keepGuide: accompanying, openDrawer: false })
+          }
+          onZoomChange={setZoomLevel}
+        />
+      </div>
 
       {/* TOP-LEFT FLOATING HUD (Minimal Space Context + Quick Jump + Back to Journey) */}
       <div className="vo-hud-tl" aria-label="가상 오피스 현재 위치 및 이동">
@@ -432,8 +477,8 @@ export function EmployeeSpaceView() {
         드래그로 이동 · 휠로 확대/축소 · 공간 핀을 눌러 상세 보기
       </div>
 
-      {/* ON-DEMAND SLIDE-OVER ROOM DETAIL DRAWER (Closes back to 100% fullscreen office!) */}
-      {drawerOpen && (
+      {/* ON-DEMAND SLIDE-OVER ROOM DETAIL DRAWER (Hidden while in-office mission popup is open!) */}
+      {visibleDrawer && (
         <aside
           className="vo-floating-drawer"
           aria-label="선택된 오피스 공간 상세 정보"
@@ -500,6 +545,16 @@ export function EmployeeSpaceView() {
               <div className="vo-mission-list">
                 {roomActivities.map((act) => {
                   const done = Boolean(activeHire.completions[act.id]);
+                  const cp =
+                    state.learningCheckpoints[
+                      checkpointKey(activeHire.id, act.id)
+                    ];
+                  const hasCheckpoint =
+                    !done &&
+                    Boolean(cp) &&
+                    cp!.assignedJourneyVersion ===
+                      (activeHire.assignedJourneyVersion ?? 0) &&
+                    cp!.stepIndex > 0;
                   return (
                     <div key={act.id} className="vo-mission-item">
                       <div className="pb-doc-title-line">
@@ -511,17 +566,30 @@ export function EmployeeSpaceView() {
                         {done && (
                           <span className="pill pill-success">완료</span>
                         )}
+                        {hasCheckpoint && (
+                          <span className="pill pill-info">
+                            진행 중 ({cp!.stepIndex + 1}단계 이어하기)
+                          </span>
+                        )}
                       </div>
                       <h3>{act.title}</h3>
                       <p>
                         {stageLabel(act.stageId)} · {contentKindLabel(act.kind)}
                       </p>
-                      <Link
-                        to={`/employee/learn/${act.id}?channel=space`}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickMenuOpen(false);
+                          setActiveMissionId(act.id);
+                        }}
                         className={`btn btn-sm ${done ? "btn-secondary" : "btn-primary"}`}
                       >
-                        {done ? "미션 복습하기" : "이 공간에서 미션 시작 →"}
-                      </Link>
+                        {done
+                          ? "미션 복습하기"
+                          : hasCheckpoint
+                            ? "이 공간에서 이어서 진행 →"
+                            : "이 공간에서 미션 시작 →"}
+                      </button>
                     </div>
                   );
                 })}
@@ -529,6 +597,18 @@ export function EmployeeSpaceView() {
             )}
           </div>
         </aside>
+      )}
+
+      {/* EMP-007: In-Office Interactive Mission Popup (Preserves Live Office Background, Zoom & Avatar) */}
+      {activeMission && (
+        <SpaceMissionModal
+          activityId={activeMission.id}
+          contentKind={activeMission.kind}
+          isOjt={Boolean(activeMission.ojtCode)}
+          roomLabel={activeMissionRoomLabel}
+          onClose={() => setActiveMissionId(null)}
+          onNavigateNextActivity={handleNavigateNextFromMission}
+        />
       )}
 
       {/* Explicit Guide Accompaniment Consent Modal */}

@@ -68,6 +68,13 @@ export function PreOnGuide() {
     path.startsWith("/employee/preboarding") ||
     (path === "/employee" && activeHire.onboardingPhase === "preboarding");
 
+  // EMP-007: When an in-office mission popup is open, the popup embeds the single
+  // unified PreOn Guide companion inside itself — hide the external floating dock
+  // so Guide is NEVER duplicated inside and outside the popup.
+  if (learningBridge?.inModal) {
+    return null;
+  }
+
   let mood: GuideMood = "idle";
   let greetingLine: string;
   let promptLine: string;
@@ -103,6 +110,26 @@ export function PreOnGuide() {
         "열린 복도 경로를 따라 함께 이동하고 있어요. 도착 후 공간 미션을 시작할지 직접 선택하시면 됩니다.";
       secondaryLabel = "동행 중단하기";
       secondaryAction = spaceBridge.onStopGuide;
+    } else if (recentCelebrate) {
+      mood = "celebrating";
+      greetingLine = `방금 미션을 멋지게 완료했어요! 필수 진행률 ${prog.completedRequired}/${prog.requiredCount} (${prog.percent}%) 달성!`;
+      promptLine = nextAct
+        ? `다음 추천 활동 ‘${nextAct.title}’이 있는 ‘${spaceBridge?.recommendedRoomLabel ?? zoneLabel(nextAct.zoneId)}’로 안내해 드릴까요?`
+        : "모든 배정 온보딩 활동을 완주했어요! 오피스를 자유롭게 둘러보세요.";
+      detailTitle = "가상 오피스 미션 완료 축하";
+      detailBody =
+        "방금 완료한 미션 기록이 여정 지도와 담당자 현황에 즉시 반영되었어요.";
+      if (
+        nextAct &&
+        spaceBridge?.canRequestGuide &&
+        spaceBridge.onRequestConsent
+      ) {
+        ctaLabel = "다음 미션 공간 동행 요청";
+        ctaAction = () => {
+          setExpanded(false);
+          spaceBridge.onRequestConsent?.();
+        };
+      }
     } else if (spaceBridge?.isFirstVisit && spaceBridge.canRequestGuide) {
       greetingLine = `${firstName}님, ${state.companyName} 가상 오피스에 오신 걸 환영해요!`;
       promptLine = `지금 진행할 ‘${spaceBridge.recommendedMissionTitle ?? "첫 활동"}’이 있는 ‘${spaceBridge.recommendedRoomLabel}’로 안내해 드릴까요?`;
