@@ -39,6 +39,19 @@ export interface JourneyGuideBridge {
   onEnterVirtualOffice: (() => void) | null;
 }
 
+export interface AuditoriumGuideBridge {
+  phase: "entry" | "moving" | "arrived" | "seated" | "practice" | "completed";
+  seatId: string;
+  programTitle: string;
+  sessionCode: string;
+  sessionTitle: string;
+  sessionGuideMessage: string;
+  onWalkWithGuide: (() => void) | null;
+  onSitDown: (() => void) | null;
+  onOpenPractice: (() => void) | null;
+  onGoToVirtualOffice: (() => void) | null;
+}
+
 interface GuideContextValue {
   minimized: boolean;
   expanded: boolean;
@@ -52,6 +65,8 @@ interface GuideContextValue {
   setLearningBridge: (bridge: LearningGuideBridge | null) => void;
   journeyBridge: JourneyGuideBridge | null;
   setJourneyBridge: (bridge: JourneyGuideBridge | null) => void;
+  auditoriumBridge: AuditoriumGuideBridge | null;
+  setAuditoriumBridge: (bridge: AuditoriumGuideBridge | null) => void;
   moodOverride: GuideMood | null;
   setMoodOverride: (mood: GuideMood | null) => void;
 }
@@ -82,6 +97,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const [journeyBridge, setJourneyBridge] = useState<JourneyGuideBridge | null>(
     null,
   );
+  const [auditoriumBridge, setAuditoriumBridge] =
+    useState<AuditoriumGuideBridge | null>(null);
   const [moodOverride, setMoodOverride] = useState<GuideMood | null>(null);
 
   const setMinimized = useCallback((val: boolean) => {
@@ -117,6 +134,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         setLearningBridge,
         journeyBridge,
         setJourneyBridge,
+        auditoriumBridge,
+        setAuditoriumBridge,
         moodOverride,
         setMoodOverride,
       }}

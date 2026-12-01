@@ -32,6 +32,8 @@ export function zoneLabel(zoneId: ZoneId): string {
       return "프로젝트룸 · 요청 보드";
     case "handoff-lounge":
       return "교육 라운지 · 회의실";
+    case "auditorium":
+      return "가상 대강의장 · 한빛홀";
   }
 }
 

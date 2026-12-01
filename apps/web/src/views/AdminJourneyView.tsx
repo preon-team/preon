@@ -115,11 +115,12 @@ export function AdminJourneyView() {
                 </select>
               </label>
               <label className="field">
-                <span>2.5D 가상 오피스 구역</span>
+                <span>2.5D 가상 공간 구역</span>
                 <select
                   value={zoneId}
                   onChange={(e) => setZoneId(e.target.value as ZoneId)}
                 >
+                  <option value="auditorium">가상 대강의장 · 한빛홀</option>
                   <option value="lobby">웰컴 로비 · 리셉션</option>
                   <option value="team-library">소속팀 업무 공간</option>
                   <option value="ops-board">프로젝트룸 · 요청 보드</option>
@@ -195,6 +196,7 @@ export function AdminJourneyView() {
                       updateDraftActivityZone(act.id, e.target.value as ZoneId)
                     }
                   >
+                    <option value="auditorium">가상 대강의장</option>
                     <option value="lobby">웰컴 로비</option>
                     <option value="team-library">소속팀 공간</option>
                     <option value="ops-board">프로젝트룸</option>

@@ -359,6 +359,14 @@ export function EmployeeSpaceView() {
           탐험 <strong>{activeHire.discoveredSpaces.length}/6</strong>
         </div>
 
+        <Link
+          to="/employee/space/auditorium"
+          className="vo-hud-pill vo-hud-auditorium"
+          aria-label="가상 대강의장 한빛홀로 이동"
+        >
+          대강의장 · 한빛홀 ↗
+        </Link>
+
         <div className="vo-quick-wrap">
           <button
             type="button"
@@ -372,6 +380,15 @@ export function EmployeeSpaceView() {
 
           {quickMenuOpen && (
             <div className="vo-quick-dropdown" role="menu">
+              <Link
+                to="/employee/space/auditorium"
+                role="menuitem"
+                className="vo-quick-item vo-quick-auditorium"
+                onClick={() => setQuickMenuOpen(false)}
+              >
+                <span>가상 대강의장 · 한빛홀</span>
+                <span className="pill pill-brand">이동 ↗</span>
+              </Link>
               {SPACE_ROOMS.map((room) => {
                 const pendingCount = room.zoneId
                   ? activeHire.assignedActivities.filter(

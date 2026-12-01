@@ -450,7 +450,7 @@ export const INITIAL_OJT_CATALOG: OjtCatalogEntry[] = [
 export const INITIAL_CONTENTS: LearningContent[] = [
   {
     id: "cnt-welcome",
-    title: "한빛테크 일하는 방식 핵심 요약",
+    title: "한빛테크 신규 입사자 환영식 · 공통교육",
     kind: "A",
     sourceId: "src-collab",
     sourceTitle: "2026 한빛테크 신규입사자 협업 핸드북",
@@ -466,16 +466,34 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     steps: [
       {
         id: "welcome-s1",
-        prompt: "핵심 온보딩 원칙 3가지를 확인했나요?",
+        prompt:
+          "업무 진행 중 중요한 의사결정 사항이 변경되었습니다. 한빛테크의 협업 방식에 따르면 어떻게 행동하는 것이 좋을까요?",
         contextCard:
-          "핵심 가이드 확인 · 원칙을 읽고 확인을 저장하면 첫 번째 온보딩 학습이 완료됩니다.",
+          "신규 입사자 환영식 · SESSION 04 우리가 일하는 방식 — 사내 협업 및 정보 공유 기준 적용",
         choices: [
           {
             id: "confirm-read",
             label:
-              "핵심 원칙 3가지를 모두 확인했고 업무에 적용할 준비가 되었습니다.",
+              "변경된 의사결정 배경과 최신 기준을 팀 공유 보드에 1차 기록하고 관련 동료와 공유한다.",
             correct: true,
-            feedback: "확인 완료! 첫 번째 필수 온보딩 활동이 기록되었습니다.",
+            feedback:
+              "정확합니다! 팀 공유 보드에 1차 기록해야 모든 협업 구성원이 동일한 맥락으로 일할 수 있습니다.",
+          },
+          {
+            id: "personal-chat-only",
+            label:
+              "내 개인 메모에만 적어 두고, 나중에 물어보는 동료에게만 구두로 전달한다.",
+            correct: false,
+            feedback:
+              "개인 메모나 구두 전달만 남기면 다른 팀원이 이전 기준으로 작업할 위험이 있어요. 공유 보드 기록 원칙을 떠올려 보세요.",
+          },
+          {
+            id: "external-paste",
+            label:
+              "사내 문서와 관련자 연락처를 외부 개인 메신저 방에 복사해 빠르게 공유한다.",
+            correct: false,
+            feedback:
+              "사내 문서 및 개인정보는 승인된 사내 협업 공간과 전용 보안 경로에서만 다루어야 해요.",
           },
         ],
       },
@@ -733,10 +751,10 @@ export const INITIAL_JOURNEY_V1_ACTIVITIES: JourneyActivity[] = [
     id: "act-1",
     stageId: "day1",
     contentId: "cnt-welcome",
-    title: "한빛테크 일하는 방식 핵심 요약",
+    title: "신규 입사자 환영식 · 공통교육",
     kind: "A",
     required: true,
-    zoneId: "lobby",
+    zoneId: "auditorium",
   },
   {
     id: "act-2",

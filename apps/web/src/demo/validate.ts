@@ -45,6 +45,7 @@ const ZONE_IDS = new Set<ZoneId>([
   "team-library",
   "ops-board",
   "handoff-lounge",
+  "auditorium",
 ]);
 const OFFICE_SPOTS = new Set<TeamMemberProfile["officeSpotId"]>([
   "lobby",

@@ -65,10 +65,12 @@ function EmployeeShellInner() {
         activeHire.onboardingPhase === "preboarding")) &&
     activeHire.preboardingStep === 0;
   const isFullscreenSpace =
-    location.pathname === "/employee/space" && activeHire.spaceEnabled;
+    (location.pathname === "/employee/space" ||
+      location.pathname.startsWith("/employee/space/auditorium")) &&
+    activeHire.spaceEnabled;
   const isFullBleedRoute =
     location.pathname === "/employee/preboarding" ||
-    location.pathname === "/employee/space" ||
+    location.pathname.startsWith("/employee/space") ||
     location.pathname === "/employee/journey" ||
     (location.pathname === "/employee" &&
       activeHire.onboardingPhase === "preboarding");

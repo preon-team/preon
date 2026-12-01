@@ -12,6 +12,7 @@ import { AdminOjtView } from "./views/AdminOjtView";
 import { AdminPreboardingView } from "./views/AdminPreboardingView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminStudioView } from "./views/AdminStudioView";
+import { EmployeeAuditoriumView } from "./views/EmployeeAuditoriumView";
 import { EmployeeHomeView } from "./views/EmployeeHomeView";
 import { EmployeeJourneyView } from "./views/EmployeeJourneyView";
 import { EmployeeLearningView } from "./views/EmployeeLearningView";
@@ -41,6 +42,10 @@ export function App() {
             <Route path="preboarding" element={<EmployeePreboardingView />} />
             <Route path="journey" element={<EmployeeJourneyView />} />
             <Route path="space" element={<EmployeeSpaceView />} />
+            <Route
+              path="space/auditorium"
+              element={<EmployeeAuditoriumView />}
+            />
             <Route
               path="learn/:activityId"
               element={<EmployeeLearningView />}

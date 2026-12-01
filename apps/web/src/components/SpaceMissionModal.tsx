@@ -9,6 +9,9 @@ interface SpaceMissionModalProps {
   roomLabel: string;
   onClose: () => void;
   onNavigateNextActivity: (nextActivityId: string) => void;
+  deferCompletion?: boolean | undefined;
+  onDeferredPass?: ((attempts: number) => void) | undefined;
+  returnLabel?: string | undefined;
 }
 
 export function SpaceMissionModal({
@@ -18,6 +21,9 @@ export function SpaceMissionModal({
   roomLabel,
   onClose,
   onNavigateNextActivity,
+  deferCompletion = false,
+  onDeferredPass,
+  returnLabel,
 }: SpaceMissionModalProps) {
   const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -73,6 +79,9 @@ export function SpaceMissionModal({
           onToggleExpand={() => setExpanded((prev) => !prev)}
           onClose={onClose}
           onNavigateActivity={onNavigateNextActivity}
+          deferCompletion={deferCompletion}
+          onDeferredPass={onDeferredPass}
+          returnLabel={returnLabel}
         />
       </div>
     </div>

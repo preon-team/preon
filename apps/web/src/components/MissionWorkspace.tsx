@@ -26,6 +26,10 @@ export interface MissionWorkspaceProps {
   onToggleExpand?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
   onNavigateActivity?: ((activityId: string) => void) | undefined;
+  /** When used as an in-session practice check inside the Virtual Auditorium, defer final completion until Session 06. */
+  deferCompletion?: boolean | undefined;
+  onDeferredPass?: ((attempts: number) => void) | undefined;
+  returnLabel?: string | undefined;
 }
 
 interface ChatMessage {
@@ -267,6 +271,9 @@ export function MissionWorkspace({
   onToggleExpand,
   onClose,
   onNavigateActivity,
+  deferCompletion = false,
+  onDeferredPass,
+  returnLabel,
 }: MissionWorkspaceProps) {
   const { state, activeHire, saveLearningCheckpoint, completeActivity } =
     useDemo();
@@ -570,17 +577,22 @@ export function MissionWorkspace({
       return;
     }
 
-    // Final step -> complete activity (idempotent if already completed!)
+    // Final step -> either defer completion to Auditorium Session 06 or complete activity immediately
     const wasAlreadyDone = Boolean(existingCompletion);
-    const res = await completeActivity(
-      activeHire.id,
-      activity.id,
-      channel,
-      nextAttempts,
-    );
-    if (!res.ok) {
-      setFeedback({ ok: false, text: res.message });
-      return;
+    if (deferCompletion && !wasAlreadyDone) {
+      onDeferredPass?.(nextAttempts);
+    } else {
+      const res = await completeActivity(
+        activeHire.id,
+        activity.id,
+        channel,
+        nextAttempts,
+      );
+      if (!res.ok) {
+        setFeedback({ ok: false, text: res.message });
+        return;
+      }
+      triggerCelebration();
     }
 
     if (isMessengerSimulation) {
@@ -603,7 +615,6 @@ export function MissionWorkspace({
     setJustCompleted(true);
     setFeedback({ ok: true, text: chosen.feedback });
     setGuideIntervention(null);
-    triggerCelebration();
   }
 
   function handleRestartReview() {
@@ -815,14 +826,18 @@ export function MissionWorkspace({
                     {wasReviewRun ? "REVIEW COMPLETE" : "MISSION COMPLETED"}
                   </span>
                   <h3>
-                    {wasReviewRun
-                      ? "미션 복습을 마쳤어요!"
-                      : "실무 미션을 완료했어요!"}
+                    {deferCompletion && !wasReviewRun
+                      ? "실무 판단 활동을 마쳤어요!"
+                      : wasReviewRun
+                        ? "미션 복습을 마쳤어요!"
+                        : "실무 미션을 완료했어요!"}
                   </h3>
                   <p>
-                    {wasReviewRun
-                      ? "기존 완료 기록을 그대로 유지하며 업무 흐름을 다시 확인했습니다 (중복 집계 없음)."
-                      : "방금 완료한 기록이 온보딩 여정 지도와 담당자 현황에 즉시 반영되었습니다."}
+                    {deferCompletion && !wasReviewRun
+                      ? "대강의장 강의 화면으로 돌아가 남은 세션과 최종 수료 기록을 완료해 주세요."
+                      : wasReviewRun
+                        ? "기존 완료 기록을 그대로 유지하며 업무 흐름을 다시 확인했습니다 (중복 집계 없음)."
+                        : "방금 완료한 기록이 온보딩 여정 지도와 담당자 현황에 즉시 반영되었습니다."}
                   </p>
                 </div>
               </div>
@@ -866,7 +881,7 @@ export function MissionWorkspace({
                     className="btn btn-primary"
                     onClick={onClose}
                   >
-                    가상 오피스로 돌아가기
+                    {returnLabel ?? "가상 오피스로 돌아가기"}
                   </button>
                 ) : (
                   <Link
