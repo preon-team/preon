@@ -14,10 +14,12 @@ import {
   getAssignedSeatForHire,
   getAuditoriumWaypoint,
   parseAuditoriumCheckpoint,
+  resolveAuditoriumCheckpointSync,
+  type AuditoriumCheckpointState,
   type AuditoriumHotspot,
 } from "../demo/auditoriumMap";
 import { checkpointKey } from "../demo/helpers";
-import { useDemo } from "../demo/store";
+import { useDemo, type ActionFeedback } from "../demo/store";
 
 export function EmployeeAuditoriumView() {
   const { state, activeHire, saveLearningCheckpoint, completeActivity } =
@@ -25,8 +27,10 @@ export function EmployeeAuditoriumView() {
   const { setAuditoriumBridge, triggerCelebration } = useGuide();
   const navigate = useNavigate();
 
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const isoMapRef = useRef<AuditoriumIsoMapHandle | null>(null);
   const walkTimerRef = useRef<number | null>(null);
+  const saveSeqRef = useRef<number>(0);
 
   const assignedSeat = useMemo(
     () => getAssignedSeatForHire(activeHire),
@@ -93,8 +97,20 @@ export function EmployeeAuditoriumView() {
   ]);
 
   const entranceWp = getAuditoriumWaypoint("wp-entrance");
+  const persistedCheckpoint: AuditoriumCheckpointState = useMemo(
+    () =>
+      savedAudState ?? {
+        sessionIndex: 0,
+        practiceDone: Boolean(existingCompletion),
+        seated: false,
+      },
+    [existingCompletion, savedAudState],
+  );
+  const persistedPracticeDone =
+    persistedCheckpoint.practiceDone || Boolean(existingCompletion);
   const initialAtSeat = Boolean(savedAudState?.seated);
 
+  // Transient UI navigation state (separated from confirmed persistedCheckpoint)
   const [viewMode, setViewMode] = useState<"iso" | "seated">(
     savedAudState?.seated ? "seated" : "iso",
   );
@@ -117,14 +133,18 @@ export function EmployeeAuditoriumView() {
   const [sessionIndex, setSessionIndex] = useState<number>(
     savedAudState?.sessionIndex ?? 0,
   );
-  const [practiceDone, setPracticeDone] = useState<boolean>(
-    Boolean(savedAudState?.practiceDone || existingCompletion),
-  );
   const [practiceAttempts, setPracticeAttempts] = useState<number>(
     rawCheckpoint?.attempts ?? 1,
   );
   const [practiceModalOpen, setPracticeModalOpen] = useState<boolean>(false);
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
+  const [checkpointSaveError, setCheckpointSaveError] = useState<{
+    message: string;
+    pending: AuditoriumCheckpointState;
+    attempts?: number | undefined;
+  } | null>(null);
+  const [retryingSave, setRetryingSave] = useState<boolean>(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const [resumedBanner, setResumedBanner] = useState<boolean>(
     Boolean(
       savedAudState &&
@@ -134,6 +154,8 @@ export function EmployeeAuditoriumView() {
 
   const currentNodeRef = useRef(currentNodeId);
   currentNodeRef.current = currentNodeId;
+  const persistedCheckpointRef = useRef(persistedCheckpoint);
+  persistedCheckpointRef.current = persistedCheckpoint;
 
   const stopWalk = useCallback(() => {
     if (walkTimerRef.current !== null) {
@@ -152,11 +174,10 @@ export function EmployeeAuditoriumView() {
     setActiveHotspot(null);
     setPracticeModalOpen(false);
     setJustCompleted(false);
+    setCheckpointSaveError(null);
+    setCompleteError(null);
     if (savedAudState) {
       setSessionIndex(savedAudState.sessionIndex);
-      setPracticeDone(
-        savedAudState.practiceDone || Boolean(existingCompletion),
-      );
       setResumedBanner(
         savedAudState.sessionIndex > 0 || savedAudState.practiceDone,
       );
@@ -171,7 +192,6 @@ export function EmployeeAuditoriumView() {
       }
     } else {
       setSessionIndex(0);
-      setPracticeDone(Boolean(existingCompletion));
       setResumedBanner(false);
       setViewMode("iso");
       setCurrentNodeId(entranceWp.id);
@@ -180,22 +200,41 @@ export function EmployeeAuditoriumView() {
   }, [scopeKey]);
 
   const persistCheckpoint = useCallback(
-    (
+    async (
       nextSession: number,
       nextPractice: boolean,
       nextSeated: boolean,
       attemptsCount?: number,
-    ) => {
+    ): Promise<ActionFeedback> => {
+      if (existingCompletion) {
+        return {
+          ok: true,
+          message: "이미 이수 완료된 활동입니다.",
+          kind: "committed",
+        };
+      }
       if (
         !isPublishedAndAssigned ||
         !auditoriumActivity ||
         !auditoriumContent ||
-        existingCompletion ||
         activeHire.assignedJourneyVersion === null
       ) {
-        return;
+        return {
+          ok: false,
+          message:
+            "게시 및 배정된 대강의장 교육이 아니어서 진행 상태를 저장할 수 없습니다.",
+          kind: "rejected",
+        };
       }
-      void saveLearningCheckpoint({
+
+      const attempted: AuditoriumCheckpointState = {
+        sessionIndex: nextSession,
+        practiceDone: nextPractice,
+        seated: nextSeated,
+      };
+      const seq = ++saveSeqRef.current;
+
+      const res = await saveLearningCheckpoint({
         hireId: activeHire.id,
         activityId: auditoriumActivity.id,
         assignedJourneyVersion: activeHire.assignedJourneyVersion,
@@ -203,12 +242,28 @@ export function EmployeeAuditoriumView() {
         contentVersion: auditoriumContent.version,
         stepIndex: 0,
         attempts: attemptsCount ?? practiceAttempts,
-        replyBox: encodeAuditoriumCheckpoint({
-          sessionIndex: nextSession,
-          practiceDone: nextPractice,
-          seated: nextSeated,
-        }),
+        replyBox: encodeAuditoriumCheckpoint(attempted),
       });
+
+      const outcome = resolveAuditoriumCheckpointSync(
+        persistedCheckpointRef.current,
+        attempted,
+        res,
+      );
+
+      if (seq === saveSeqRef.current) {
+        if (res.ok) {
+          setCheckpointSaveError(null);
+        } else {
+          setCheckpointSaveError({
+            message: outcome.error!,
+            pending: attempted,
+            attempts: attemptsCount,
+          });
+        }
+      }
+
+      return res;
     },
     [
       activeHire.assignedJourneyVersion,
@@ -314,13 +369,13 @@ export function EmployeeAuditoriumView() {
     setCurrentNodeId(assignedSeat.id);
     setAvatarPos({ x: assignedSeat.x, y: assignedSeat.y });
     setViewMode("seated");
-    persistCheckpoint(sessionIndex, practiceDone, true);
+    void persistCheckpoint(sessionIndex, persistedPracticeDone, true);
   }, [
     assignedSeat.id,
     assignedSeat.x,
     assignedSeat.y,
     persistCheckpoint,
-    practiceDone,
+    persistedPracticeDone,
     sessionIndex,
     stopWalk,
   ]);
@@ -330,23 +385,61 @@ export function EmployeeAuditoriumView() {
       const clamped = Math.max(0, Math.min(sessions.length - 1, nextIdx));
       setSessionIndex(clamped);
       setResumedBanner(false);
-      persistCheckpoint(clamped, practiceDone, true);
+      void persistCheckpoint(clamped, persistedPracticeDone, true);
     },
-    [persistCheckpoint, practiceDone, sessions.length],
+    [persistCheckpoint, persistedPracticeDone, sessions.length],
   );
 
   const handleDeferredPracticePass = useCallback(
-    (attemptsCount: number) => {
-      setPracticeDone(true);
-      setPracticeAttempts(attemptsCount);
-      persistCheckpoint(sessionIndex, true, true, attemptsCount);
+    async (attemptsCount: number): Promise<ActionFeedback> => {
+      const res = await persistCheckpoint(
+        sessionIndex,
+        true,
+        true,
+        attemptsCount,
+      );
+      if (res.ok) {
+        setPracticeAttempts(attemptsCount);
+      }
+      return res;
     },
     [persistCheckpoint, sessionIndex],
   );
 
+  const handleRetryCheckpointSave = useCallback(async () => {
+    if (retryingSave) return;
+    const pending = checkpointSaveError?.pending ?? {
+      sessionIndex,
+      practiceDone: persistedPracticeDone,
+      seated: viewMode === "seated",
+    };
+    setRetryingSave(true);
+    try {
+      const res = await persistCheckpoint(
+        pending.sessionIndex,
+        pending.practiceDone,
+        pending.seated,
+        checkpointSaveError?.attempts,
+      );
+      if (res.ok && checkpointSaveError?.attempts !== undefined) {
+        setPracticeAttempts(checkpointSaveError.attempts);
+      }
+    } finally {
+      setRetryingSave(false);
+    }
+  }, [
+    checkpointSaveError,
+    persistCheckpoint,
+    persistedPracticeDone,
+    retryingSave,
+    sessionIndex,
+    viewMode,
+  ]);
+
   const handleCompleteEducation = useCallback(async () => {
     if (!isPublishedAndAssigned || !auditoriumActivity) return;
-    if (!practiceDone && !existingCompletion) return;
+    if (!persistedPracticeDone && !existingCompletion) return;
+    setCompleteError(null);
     const res = await completeActivity(
       activeHire.id,
       auditoriumActivity.id,
@@ -355,7 +448,13 @@ export function EmployeeAuditoriumView() {
     );
     if (res.ok) {
       setJustCompleted(true);
+      setCheckpointSaveError(null);
       triggerCelebration();
+    } else {
+      setCompleteError(
+        res.message ||
+          "최종 수료 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
     }
   }, [
     activeHire.id,
@@ -363,15 +462,30 @@ export function EmployeeAuditoriumView() {
     completeActivity,
     existingCompletion,
     isPublishedAndAssigned,
+    persistedPracticeDone,
     practiceAttempts,
-    practiceDone,
     triggerCelebration,
   ]);
+
+  const restoreAuditoriumFocusAfterModal = useCallback((): boolean => {
+    const shell = shellRef.current;
+    if (!shell) return false;
+    const target =
+      shell.querySelector<HTMLElement>('[data-aud-practice-trigger="true"]') ??
+      shell.querySelector<HTMLElement>(".aud-ctrl-btn");
+    if (target && typeof target.focus === "function") {
+      target.focus({ preventScroll: true });
+      return true;
+    }
+    return false;
+  }, []);
 
   const arrivedAtSeat =
     currentNodeId === assignedSeat.id && activeRoute.length === 0;
   const isCompleted = Boolean(existingCompletion) || justCompleted;
   const currentSession = sessions[sessionIndex] ?? sessions[0]!;
+  const persistedSession =
+    sessions[persistedCheckpoint.sessionIndex] ?? sessions[0]!;
 
   let canCompleteReason: string | null = null;
   if (!auditoriumActivity || !auditoriumContent) {
@@ -380,7 +494,7 @@ export function EmployeeAuditoriumView() {
   } else if (auditoriumContent.status !== "published") {
     canCompleteReason =
       "아직 게시되지 않은 교육 콘텐츠는 완료 처리할 수 없습니다.";
-  } else if (!practiceDone && !isCompleted) {
+  } else if (!persistedPracticeDone && !isCompleted) {
     canCompleteReason =
       "SESSION 04 ‘우리가 일하는 방식’의 실무 판단 활동을 완료해야 최종 수료 기록이 활성화됩니다.";
   }
@@ -396,7 +510,9 @@ export function EmployeeAuditoriumView() {
             : arrivedAtSeat
               ? "arrived"
               : "entry"
-          : currentSession.format === "mission" && !practiceDone && !isCompleted
+          : currentSession.format === "mission" &&
+              !persistedPracticeDone &&
+              !isCompleted
             ? "practice"
             : "seated";
 
@@ -428,7 +544,7 @@ export function EmployeeAuditoriumView() {
     handleWalkToSeat,
     isCompleted,
     navigate,
-    practiceDone,
+    persistedPracticeDone,
     programTitle,
     sessionIndex,
     setAuditoriumBridge,
@@ -437,16 +553,21 @@ export function EmployeeAuditoriumView() {
 
   return (
     <div
+      ref={shellRef}
       className={`vo-fullscreen-shell aud-fullscreen-shell ${
         viewMode === "seated" ? "aud-mode-seated" : "aud-mode-iso"
       }`}
       data-auditorium-mode={viewMode}
       data-mission-open={practiceModalOpen ? "true" : "false"}
+      data-saved-session={persistedCheckpoint.sessionIndex}
+      data-saved-practice={persistedPracticeDone ? "true" : "false"}
     >
       {/* TOP-LEFT MINIMAL FLOATING HUD */}
       <div
         className="vo-hud-tl aud-hud-tl"
         aria-label="가상 대강의장 위치 및 이동"
+        aria-hidden={practiceModalOpen}
+        inert={practiceModalOpen}
       >
         <Link
           to="/employee/space"
@@ -477,7 +598,12 @@ export function EmployeeAuditoriumView() {
       </div>
 
       {/* TOP-RIGHT FLOATING VIEW & MAP CONTROLS */}
-      <div className="vo-hud-tr aud-hud-tr" aria-label="대강의장 화면 조작">
+      <div
+        className="vo-hud-tr aud-hud-tr"
+        aria-label="대강의장 화면 조작"
+        aria-hidden={practiceModalOpen}
+        inert={practiceModalOpen}
+      >
         {viewMode === "iso" ? (
           <>
             <div className="vo-map-toolbar">
@@ -546,29 +672,73 @@ export function EmployeeAuditoriumView() {
         )}
       </div>
 
-      {/* Resume Notice Banner when returning to an in-progress auditorium education */}
-      {resumedBanner && viewMode === "seated" && !isCompleted && (
-        <div className="aud-resume-toast" role="status">
+      {/* Storage / Checkpoint Save Error Banner (Preserves Last Confirmed Resume Position + Retry) */}
+      {(checkpointSaveError || completeError) && !isCompleted && (
+        <div
+          className="aud-resume-toast aud-save-error-toast"
+          role="alert"
+          data-aud-save-error="true"
+        >
           <span>
-            저장된 진행 상태(
+            <strong>저장 실패:</strong>{" "}
+            {completeError ?? checkpointSaveError?.message} · 마지막 저장 위치:{" "}
             <strong>
-              {currentSession.code} · {currentSession.title}
+              {persistedSession.code} {persistedSession.title}
             </strong>
-            {practiceDone ? " · 실무 판단 완료" : ""})에서 이어서 진행해요.
+            {persistedPracticeDone
+              ? " (실무 판단 저장됨)"
+              : " (실무 판단 미저장)"}
           </span>
           <button
             type="button"
-            className="guide-icon-btn guide-icon-btn-sm"
-            onClick={() => setResumedBanner(false)}
-            aria-label="안내 닫기"
+            className="btn btn-secondary btn-sm aud-retry-btn"
+            data-aud-retry-save="true"
+            disabled={retryingSave}
+            onClick={() => {
+              if (completeError) {
+                void handleCompleteEducation();
+              } else {
+                void handleRetryCheckpointSave();
+              }
+            }}
           >
-            ×
+            {retryingSave ? "재시도 중..." : "진행 저장 재시도"}
           </button>
         </div>
       )}
 
+      {/* Resume Notice Banner when returning to an in-progress auditorium education */}
+      {resumedBanner &&
+        !checkpointSaveError &&
+        !completeError &&
+        viewMode === "seated" &&
+        !isCompleted && (
+          <div className="aud-resume-toast" role="status">
+            <span>
+              저장된 진행 상태(
+              <strong>
+                {persistedSession.code} · {persistedSession.title}
+              </strong>
+              {persistedPracticeDone ? " · 실무 판단 완료" : ""})에서 이어서
+              진행해요.
+            </span>
+            <button
+              type="button"
+              className="guide-icon-btn guide-icon-btn-sm"
+              onClick={() => setResumedBanner(false)}
+              aria-label="안내 닫기"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
       {/* MAIN STAGE: 2.5D Isometric View OR Seated First-Person View */}
-      <div className="vo-stage-surface" aria-hidden={practiceModalOpen}>
+      <div
+        className="vo-stage-surface"
+        aria-hidden={practiceModalOpen}
+        inert={practiceModalOpen}
+      >
         {viewMode === "iso" ? (
           <AuditoriumIsoMap
             ref={isoMapRef}
@@ -603,7 +773,7 @@ export function EmployeeAuditoriumView() {
             content={auditoriumContent}
             canComplete={canCompleteReason === null}
             canCompleteReason={canCompleteReason}
-            practiceDone={practiceDone}
+            practiceDone={persistedPracticeDone}
             isCompleted={isCompleted}
             completedAt={existingCompletion?.completedAt ?? null}
             isReviewMode={Boolean(existingCompletion)}
@@ -702,6 +872,7 @@ export function EmployeeAuditoriumView() {
             setPracticeModalOpen(false);
             handleSelectSession(4);
           }}
+          onRestoreFocus={restoreAuditoriumFocusAfterModal}
         />
       )}
     </div>

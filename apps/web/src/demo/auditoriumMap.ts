@@ -363,6 +363,34 @@ export function parseAuditoriumCheckpoint(
   };
 }
 
+export interface AuditoriumCheckpointSyncOutcome {
+  persisted: AuditoriumCheckpointState;
+  error: string | null;
+}
+
+/**
+ * Pure transition helper separating transient viewing state from confirmed persisted state:
+ * only advances `persisted` when the storage commit returned `ok: true`.
+ */
+export function resolveAuditoriumCheckpointSync(
+  previousPersisted: AuditoriumCheckpointState,
+  attempted: AuditoriumCheckpointState,
+  saveResult: { ok: boolean; message: string },
+): AuditoriumCheckpointSyncOutcome {
+  if (saveResult.ok) {
+    return {
+      persisted: { ...attempted },
+      error: null,
+    };
+  }
+  return {
+    persisted: { ...previousPersisted },
+    error:
+      saveResult.message ||
+      "진행 상태를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  };
+}
+
 /**
  * Build the 6-session Hanbit Tech Auditorium Onboarding Curriculum dynamically
  * from existing company PreboardingConfig + admin-assigned LearningContent.
