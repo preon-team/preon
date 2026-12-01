@@ -2166,7 +2166,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       dayOffset: 0,
       startTime: "09:30",
       durationMinutes: 45,
-      completionPolicy: "quiz_or_confirm",
+      completionPolicy: "learning_pass",
     });
     assert.equal(draftV2.ok, true);
     const pubV2 = engineMod.buildPublishActiveProgram(
@@ -2259,7 +2259,8 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.notEqual(v2Item.id, v3Item.id);
     assert.equal(v2Item.dateIso, "2026-12-08");
     assert.equal(v2Item.meta.startTime, "09:30");
-    assert.equal(v2Item.meta.completionPolicy, "quiz_or_confirm");
+    assert.equal(v2Item.meta.completionPolicy, "learning_pass");
+    assert.equal(validateMod.isValidDemoState(assignV3.next), true);
     assert.equal(v3Item.dateIso, "2026-12-12");
     assert.equal(v3Item.meta.startTime, "16:00");
     assert.equal(v3Item.meta.completionPolicy, "admin_attendance");
@@ -2289,15 +2290,17 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       ...baseCourse,
       sessions: [
         {
+          ...baseCourse.sessions[1],
           id: "sess-slide-only-1",
           code: "SESSION 01",
           title: "핵심 오리엔테이션 슬라이드",
+          subtitle: "슬라이드 전용 과정",
           headline: "단일 슬라이드 과정 테스트",
           leadCopy: "슬라이드 1장만으로 구성된 과정입니다.",
           format: "slides",
-          durationMinutes: 15,
           required: true,
           bullets: ["핵심 안내 1", "핵심 안내 2"],
+          guideMessage: "단일 슬라이드 확인 후 이수 완료를 눌러 주세요.",
         },
       ],
     };
