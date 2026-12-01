@@ -34,6 +34,7 @@ export interface SpaceMapHandle {
 interface SpaceMapProps {
   hire: SyntheticHire;
   teamMembers: TeamMemberProfile[];
+  rooms?: ReadonlyArray<SpaceRoom>;
   currentWaypointId: string;
   selectedRoomId: SpaceRoom["id"] | null;
   activeRouteIds: string[];
@@ -56,6 +57,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
     {
       hire,
       teamMembers,
+      rooms = SPACE_ROOMS,
       currentWaypointId,
       selectedRoomId,
       activeRouteIds,
@@ -367,7 +369,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
           )}
 
           {/* LAYER 3A: Resident Team NPCs */}
-          {SPACE_ROOMS.map((room) => {
+          {rooms.map((room) => {
             if (
               !room.npcId ||
               room.npcX === undefined ||
@@ -450,7 +452,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
           )}
 
           {/* LAYER 4: Frosted Room Hotspot Pins */}
-          {SPACE_ROOMS.map((room) => {
+          {rooms.map((room) => {
             const stats = getRoomMissionStats(room);
             const isSelected = selectedRoomId === room.id;
             const isHere = avatarWp.roomId === room.id;

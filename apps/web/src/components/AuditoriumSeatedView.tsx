@@ -231,15 +231,21 @@ export function AuditoriumSeatedView({
               ) : !canComplete ? (
                 <div className="aud-led-blocked-box">
                   <span>{canCompleteReason}</span>
-                  {!practiceDone && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onSelectSession(3)}
-                    >
-                      SESSION 04 실무 판단으로 이동 →
-                    </button>
-                  )}
+                  {!practiceDone &&
+                    sessions.some((s) => s.format === "mission") && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          const mIdx = sessions.findIndex(
+                            (s) => s.format === "mission",
+                          );
+                          if (mIdx >= 0) onSelectSession(mIdx);
+                        }}
+                      >
+                        실무 판단 세션으로 이동 →
+                      </button>
+                    )}
                 </div>
               ) : (
                 <button

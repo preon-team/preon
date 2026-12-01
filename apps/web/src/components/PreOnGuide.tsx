@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  addDaysToIsoDate,
+  formatKoreanDate,
+  isAdminConfirmedPolicy,
   isHireAssigned,
   nextRecommendedActivity,
+  resolveActivityMeta,
   summarizePreboardingDocs,
   summarizeProgress,
   zoneLabel,
@@ -435,13 +439,22 @@ export function PreOnGuide() {
       detailBody =
         "인사 담당자가 온보딩 여정을 배정하면 첫날부터 첫 달까지의 활동 경로가 자동으로 표시됩니다.";
     } else if (journeyBridge?.spaceEnabled && activeHire.spaceEnabled) {
+      const nextMeta = nextAct ? resolveActivityMeta(nextAct) : null;
+      const nextIsOffline =
+        nextMeta && isAdminConfirmedPolicy(nextMeta.completionPolicy);
+      const nextDateLabel =
+        nextMeta && nextAct
+          ? `${formatKoreanDate(addDaysToIsoDate(activeHire.startDate, nextMeta.dayOffset))} ${nextMeta.startTime}`
+          : "";
       greetingLine = journeyBridge.hasViewedDetail
         ? "앞으로 어떤 경험을 하게 될지 확인했어요. 이제 우리가 함께 일할 회사로 들어가 볼까요?"
         : `${firstName}님의 온보딩 여정 지도예요! 각 단계를 눌러 세부 내용을 먼저 살펴보세요.`;
       promptLine = journeyBridge.hasViewedDetail
         ? "가상 오피스에서 동료와 미션을 직접 체험할 수 있어요."
         : nextAct
-          ? `지금 진행할 추천 활동은 ‘${nextAct.title}’이에요.`
+          ? nextIsOffline && nextMeta
+            ? `다음 예정 일정은 ‘${nextAct.title}’(${nextDateLabel} · ${nextMeta.locationLabel})이에요.`
+            : `지금 진행할 추천 활동은 ‘${nextAct.title}’이에요.`
           : "모든 필수 활동을 완주했어요! 가상 오피스도 자유롭게 둘러보세요.";
       detailTitle = "온보딩 여정 → 가상 오피스 안내";
       detailBody = `여정 지도에서 앞으로의 단계를 한눈에 확인하고, 준비되면 가상 오피스에 입장해 직접 경험을 이어가실 수 있어요.${nextAct ? ` 현재 연결 공간은 ‘${zoneLabel(nextAct.zoneId)}’입니다.` : ""}`;

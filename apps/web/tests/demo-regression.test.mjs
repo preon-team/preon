@@ -1410,4 +1410,347 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       true,
     );
   });
+
+  it("DEMO72-V4-01: blocks unpublished/unassigned/self-completed offline activities and separates Admin attendance confirmation from online learning", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // 1. Unassigned hire (최민수) CANNOT complete any activity
+    const unassignedComplete = engineMod.commitDemoMutation(
+      storage,
+      s0,
+      (prev) =>
+        engineMod.buildCompleteActivity(
+          prev,
+          "hire-minsu",
+          "act-1",
+          "journey",
+          1,
+        ),
+    );
+    assert.equal(unassignedComplete.ok, false);
+    assert.equal(unassignedComplete.kind, "rejected");
+
+    // 2. Employee CANNOT self-complete offline team meeting (act-5: admin_attendance)
+    const selfOffline = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildCompleteActivity(
+        prev,
+        "hire-seoyeon",
+        "act-5",
+        "journey",
+        1,
+      ),
+    );
+    assert.equal(selfOffline.ok, false);
+    assert.equal(selfOffline.kind, "rejected");
+    assert.equal(
+      selfOffline.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-5"
+      ],
+      undefined,
+    );
+
+    // 3. Admin CANNOT use offline attendance confirmation on online self-paced activity (act-2)
+    const wrongOnlineAttend = engineMod.commitDemoMutation(
+      storage,
+      s0,
+      (prev) =>
+        engineMod.buildConfirmActivityAttendance(prev, {
+          hireId: "hire-seoyeon",
+          activityId: "act-2",
+          status: "attended",
+          confirmedBy: "정민호 (HR)",
+        }),
+    );
+    assert.equal(wrongOnlineAttend.ok, false);
+
+    // 4. Admin confirms offline attendance for act-5 -> records attendance, completion, and audit log
+    const auditBefore = s0.auditLogs.length;
+    const confirmed = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildConfirmActivityAttendance(prev, {
+        hireId: "hire-seoyeon",
+        activityId: "act-5",
+        status: "attended",
+        confirmedBy: "서유진 팀장",
+      }),
+    );
+    assert.equal(confirmed.ok, true);
+    const seoyeon = confirmed.state.hires.find((h) => h.id === "hire-seoyeon");
+    assert.equal(seoyeon.completions["act-5"].channel, "admin_attendance");
+    assert.equal(seoyeon.completions["act-5"].confirmedBy, "서유진 팀장");
+    const attKey = helpersMod.attendanceKey("hire-seoyeon", 1, "act-5");
+    assert.equal(confirmed.state.attendanceRecords[attKey].status, "attended");
+    assert.equal(confirmed.state.auditLogs.length, auditBefore + 1);
+
+    // 5. Unpublished content CANNOT be added to builder or completed
+    const draftContent = {
+      ...confirmed.state.contents[0],
+      id: "cnt-unpub-test",
+      title: "미게시 테스트 콘텐츠",
+      status: "draft",
+      version: 1,
+      editRevision: 1,
+    };
+    const withDraft = engineMod.commitDemoMutation(
+      storage,
+      confirmed.state,
+      (prev) =>
+        engineMod.buildAiDraftAppend(
+          prev,
+          draftContent,
+          "A",
+          prev.resetEpoch,
+          "local",
+        ),
+    );
+    const blockedAddUnpub = engineMod.commitDemoMutation(
+      storage,
+      withDraft.state,
+      (prev) =>
+        engineMod.buildAddBuilderActivity(prev, {
+          activityType: "online_learning",
+          stageKey: prev.programs[0].stages[0].id,
+          contentId: "cnt-unpub-test",
+        }),
+    );
+    assert.equal(blockedAddUnpub.ok, false);
+  });
+
+  it("DEMO72-V4-02: snapshots edited auditorium sessions on program publish so v1 hires keep v1 sessions while v2 hires see custom sessions", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    const originalV1Headline = helpersMod.resolveHireAuditoriumCourse(
+      s0.hires.find((h) => h.id === "hire-seoyeon"),
+      s0.hires
+        .find((h) => h.id === "hire-seoyeon")
+        .assignedActivities.find((a) => a.id === "act-1"),
+      s0,
+    ).sessions[0].headline;
+
+    // Edit auditorium course draft headline
+    const baseCourse = s0.virtualSpaces.draftCourses["course-welcome"];
+    const editedCourse = {
+      ...baseCourse,
+      sessions: baseCourse.sessions.map((s, idx) =>
+        idx === 0 ? { ...s, headline: "V2_CUSTOM_AUDITORIUM_HEADLINE" } : s,
+      ),
+    };
+    const editRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildUpdateAuditoriumCourseDraft(prev, editedCourse),
+    );
+    assert.equal(editRes.ok, true);
+
+    // Publish v2 program -> snapshots custom auditorium sessions into v2
+    const pubRes = engineMod.commitDemoMutation(
+      storage,
+      editRes.state,
+      (prev) => engineMod.buildPublishActiveProgram(prev, "맞춤형 온보딩 v2"),
+    );
+    assert.equal(pubRes.ok, true);
+
+    // Assign v2 to unassigned hire (최민수)
+    const assignRes = engineMod.commitDemoMutation(
+      storage,
+      pubRes.state,
+      (prev) => engineMod.buildAssignJourneyToHire(prev, "hire-minsu", 2, true),
+    );
+    assert.equal(assignRes.ok, true);
+
+    const seoyeon = assignRes.state.hires.find((h) => h.id === "hire-seoyeon");
+    const minsu = assignRes.state.hires.find((h) => h.id === "hire-minsu");
+    const seoyeonCourse = helpersMod.resolveHireAuditoriumCourse(
+      seoyeon,
+      seoyeon.assignedActivities.find((a) => a.id === "act-1"),
+      assignRes.state,
+    );
+    const minsuCourse = helpersMod.resolveHireAuditoriumCourse(
+      minsu,
+      minsu.assignedActivities.find((a) => a.id === "act-1"),
+      assignRes.state,
+    );
+
+    assert.equal(seoyeonCourse.sessions[0].headline, originalV1Headline);
+    assert.equal(
+      minsuCourse.sessions[0].headline,
+      "V2_CUSTOM_AUDITORIUM_HEADLINE",
+    );
+  });
+
+  it("DEMO72-V4-03: isolates checkpoints & completion records across multiple auditorium activities and prevents duplicate completion counting", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Add a 2nd auditorium activity to active program & publish v2
+    const addAud2 = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildAddBuilderActivity(prev, {
+        activityType: "auditorium",
+        stageKey: prev.programs[0].stages[1].id,
+        title: "협업·보안 심화 대강의장",
+        auditoriumCourseId: "course-collab-townhall",
+      }),
+    );
+    assert.equal(addAud2.ok, true);
+
+    const pubV2 = engineMod.commitDemoMutation(storage, addAud2.state, (prev) =>
+      engineMod.buildPublishActiveProgram(prev, "멀티 대강의장 v2"),
+    );
+    assert.equal(pubV2.ok, true);
+
+    const assignMinsu = engineMod.commitDemoMutation(
+      storage,
+      pubV2.state,
+      (prev) => engineMod.buildAssignJourneyToHire(prev, "hire-minsu", 2, true),
+    );
+    assert.equal(assignMinsu.ok, true);
+
+    const minsu = assignMinsu.state.hires.find((h) => h.id === "hire-minsu");
+    const audActs = minsu.assignedActivities.filter(
+      (a) => a.zoneId === "auditorium",
+    );
+    assert.equal(audActs.length, 2);
+
+    // Save distinct checkpoints for audActs[0] and audActs[1]
+    const cp1 = engineMod.commitDemoMutation(
+      storage,
+      assignMinsu.state,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: "hire-minsu",
+          activityId: audActs[0].id,
+          assignedJourneyVersion: 2,
+          contentId: audActs[0].contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox: "auditorium:session=2|practice=0|seated=1|visited=0,1,2",
+        }),
+    );
+    const cp2 = engineMod.commitDemoMutation(storage, cp1.state, (prev) =>
+      engineMod.buildSaveLearningCheckpoint(prev, {
+        hireId: "hire-minsu",
+        activityId: audActs[1].id,
+        assignedJourneyVersion: 2,
+        contentId: audActs[1].contentId,
+        contentVersion: 1,
+        stepIndex: 0,
+        attempts: 1,
+        replyBox: "auditorium:session=1|practice=1|seated=1|visited=0,1",
+      }),
+    );
+    assert.equal(cp2.ok, true);
+
+    // Completing audActs[0] clears ONLY audActs[0]'s checkpoint & keeps audActs[1]'s checkpoint intact
+    const done1 = engineMod.commitDemoMutation(storage, cp2.state, (prev) =>
+      engineMod.buildCompleteActivity(
+        prev,
+        "hire-minsu",
+        audActs[0].id,
+        "space",
+        1,
+      ),
+    );
+    assert.equal(done1.ok, true);
+    assert.equal(
+      done1.state.learningCheckpoints[
+        helpersMod.checkpointKey("hire-minsu", audActs[0].id)
+      ],
+      undefined,
+    );
+    assert.ok(
+      done1.state.learningCheckpoints[
+        helpersMod.checkpointKey("hire-minsu", audActs[1].id)
+      ],
+    );
+
+    // Duplicate completion attempt on audActs[0] is idempotent and never double-counts
+    const dupDone = engineMod.commitDemoMutation(storage, done1.state, (prev) =>
+      engineMod.buildCompleteActivity(
+        prev,
+        "hire-minsu",
+        audActs[0].id,
+        "space",
+        2,
+      ),
+    );
+    assert.equal(dupDone.ok, true);
+    assert.equal(dupDone.idempotent, true);
+    assert.equal(
+      helpersMod.summarizeProgress(
+        dupDone.state.hires.find((h) => h.id === "hire-minsu"),
+      ).completedRequired,
+      1,
+    );
+  });
+
+  it("DEMO72-V4-04: handles CSV validation/duplicates, bulk assign partial skips preserving snapshots, and collision-free 96-seat allocation", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // CSV import with 1 valid row, 1 duplicate of existing 김서연, and 1 empty name
+    const csvRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+      engineMod.buildBulkImportHiresCsv(prev, "cohort-2026-12", [
+        {
+          name: "정다은",
+          roleTitle: "프론트엔드 개발자",
+          department: "플랫폼 개발팀",
+          startDate: "2026-12-08",
+        },
+        {
+          name: "김서연",
+          roleTitle: "프로덕트 디자이너",
+          department: "프로덕트 디자인팀",
+          startDate: "2026-12-01",
+        },
+        {
+          name: "   ",
+          roleTitle: "오류 행",
+          department: "피플·운영팀",
+          startDate: "2026-12-08",
+        },
+      ]),
+    );
+    assert.equal(csvRes.ok, true);
+    assert.equal(csvRes.state.hires.length, s0.hires.length + 1);
+    const daeun = csvRes.state.hires.find((h) => h.name === "정다은");
+    assert.ok(daeun);
+
+    // Bulk assign mixed list: 김서연 (already assigned v1), 최민수 (unassigned), 정다은 (unassigned), ghost-id (invalid)
+    const bulkRes = engineMod.commitDemoMutation(
+      storage,
+      csvRes.state,
+      (prev) =>
+        engineMod.buildBulkAssignCohortProgram(prev, {
+          cohortId: "cohort-2026-12",
+          hireIds: ["hire-seoyeon", "hire-minsu", daeun.id, "ghost-hire-id"],
+          journeyVersion: 1,
+          spaceEnabled: true,
+          includeRoleAddons: true,
+        }),
+    );
+    assert.equal(bulkRes.ok, true);
+    assert.equal(
+      bulkRes.state.hires.find((h) => h.id === "hire-minsu")
+        .assignedJourneyVersion,
+      1,
+    );
+    assert.equal(
+      bulkRes.state.hires.find((h) => h.id === daeun.id).assignedJourneyVersion,
+      1,
+    );
+    // Existing 김서연 completions strictly preserved
+    assert.ok(
+      bulkRes.state.hires.find((h) => h.id === "hire-seoyeon").completions[
+        "act-1"
+      ],
+    );
+
+    // Seat allocation uniqueness & 96-seat overflow cap test
+    const fake100 = Array.from({ length: 100 }, (_, i) => `hire-bulk-${i + 1}`);
+    const alloc = helpersMod.allocateSynchronousSeats(fake100, {});
+    const assignedSeatValues = Object.values(alloc.seats);
+    assert.equal(assignedSeatValues.length, 96);
+    assert.equal(new Set(assignedSeatValues).size, 96);
+    assert.equal(alloc.overflowHireIds.length, 4);
+  });
 });

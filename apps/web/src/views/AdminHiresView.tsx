@@ -1,12 +1,42 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import type { ZoneId } from "../demo/contracts";
+import type { CsvImportRowInput } from "../demo/engine";
 import {
+  AUDITORIUM_SEAT_CAPACITY,
   isHireAssigned,
   reviewStatusLabel,
   stageLabel,
+  summarizeCohort,
   summarizeProgress,
   zoneLabel,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
+
+const DEPT_COLORS = ["#397bc6", "#429481", "#7c67bf", "#d39c4e", "#5b7c99"];
+
+const SAMPLE_CSV_TEXT = `이름,직무,부서,입사예정일
+정다은,프론트엔드 개발자,플랫폼 개발팀,2026-12-08
+한도윤,프로덕트 디자이너,프로덕트 디자인팀,2026-12-08
+오지민,데이터 분석가,비즈니스 분석팀,2026-12-08`;
+
+function parseCsvRows(text: string): CsvImportRowInput[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+  const startIdx = lines[0]!.includes("이름") ? 1 : 0;
+  return lines.slice(startIdx).map((line) => {
+    const cols = line.split(",").map((c) => c.trim());
+    return {
+      name: cols[0] ?? "",
+      roleTitle: cols[1] ?? "신규 입사자",
+      department: cols[2] ?? "프로덕트 디자인팀",
+      startDate: cols[3] ?? "2026-12-08",
+    };
+  });
+}
 
 export function AdminHiresView() {
   const {
@@ -17,200 +47,839 @@ export function AdminHiresView() {
     assignJourneyToHire,
     setHireSpaceEnabled,
     confirmExternalContractByHr,
+    createCohort,
+    updateCohort,
+    addHiresToCohort,
+    setCohortRoleAddon,
+    bulkImportHiresCsv,
+    bulkAssignCohortProgram,
   } = useDemo();
 
   const latestPublishedVersion = state.publishedJourneys[0]?.version ?? 1;
 
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "assigned" | "unassigned">(
-    "all",
+  const [selectedCohortId, setSelectedCohortId] = useState<string>(
+    state.cohorts[0]?.id ?? "",
   );
+  const [activeTab, setActiveTab] = useState<"overview" | "hires" | "assign">(
+    "overview",
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [deptFilter, setDeptFilter] = useState("all");
+  const [assignStatusFilter, setAssignStatusFilter] = useState<
+    "all" | "assigned" | "unassigned"
+  >("all");
+  const [selectedHireIds, setSelectedHireIds] = useState<string[]>([]);
+  const [detailHireId, setDetailHireId] = useState<string | null>(null);
+
+  // Bulk assignment controls
+  const [assignVersion, setAssignVersion] = useState<number>(
+    latestPublishedVersion,
+  );
+  const [assignSpace, setAssignSpace] = useState<boolean>(true);
+  const [includeRoleAddons, setIncludeRoleAddons] = useState<boolean>(true);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+
+  // Create/Edit cohort modal
+  const [cohortModal, setCohortModal] = useState<"create" | "edit" | null>(
+    null,
+  );
+  const [cohortNameInput, setCohortNameInput] = useState("");
+  const [cohortDateInput, setCohortDateInput] = useState("2026-12-15");
+  const [cohortProgInput, setCohortProgInput] = useState(state.activeProgramId);
+  const [cohortStatusInput, setCohortStatusInput] = useState<
+    "active" | "completed"
+  >("active");
+  const [cohortInitHireIds, setCohortInitHireIds] = useState<string[]>([]);
+
+  // CSV Bulk Import modal
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvText, setCsvText] = useState(SAMPLE_CSV_TEXT);
+
+  // Single Hire Register modal
+  const [singleModalOpen, setSingleModalOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState("프론트엔드 개발자");
   const [newDept, setNewDept] = useState("플랫폼 개발팀");
-  const [newJourneyMode, setNewJourneyMode] = useState<string>(
-    String(latestPublishedVersion),
-  );
+  const [newJourneyMode, setNewJourneyMode] = useState<string>("unassigned");
   const [newSpaceEnabled, setNewSpaceEnabled] = useState(true);
 
-  const [assignVersion, setAssignVersion] = useState(latestPublishedVersion);
-  const [assignSpace, setAssignSpace] = useState(activeHire.spaceEnabled);
+  // Add Existing Hire to Cohort modal
+  const [addExistingOpen, setAddExistingOpen] = useState(false);
+  const [existingPickIds, setExistingPickIds] = useState<string[]>([]);
+
+  // Role Addon modal
+  const [addonDept, setAddonDept] = useState<string | null>(null);
+  const [addonContentId, setAddonContentId] = useState<string>("");
+  const [addonTitle, setAddonTitle] = useState<string>("");
+  const [addonZone, setAddonZone] = useState<ZoneId>("team-library");
 
   useEffect(() => {
-    setNewJourneyMode(String(latestPublishedVersion));
+    if (!state.cohorts.some((c) => c.id === selectedCohortId)) {
+      setSelectedCohortId(state.cohorts[0]?.id ?? "");
+    }
+  }, [selectedCohortId, state.cohorts]);
+
+  useEffect(() => {
     setAssignVersion(latestPublishedVersion);
   }, [latestPublishedVersion]);
 
-  useEffect(() => {
-    setAssignSpace(activeHire.spaceEnabled);
-    if (!isHireAssigned(activeHire)) {
-      setAssignVersion(latestPublishedVersion);
-    } else if (activeHire.assignedJourneyVersion !== null) {
-      setAssignVersion(activeHire.assignedJourneyVersion);
-    }
-  }, [activeHire, latestPublishedVersion]);
+  const activeCohort =
+    state.cohorts.find((c) => c.id === selectedCohortId) ?? state.cohorts[0];
 
-  const filteredHires = state.hires.filter((h) => {
-    const q = query.trim().toLowerCase();
-    const matchesQ =
-      !q ||
-      h.name.toLowerCase().includes(q) ||
-      h.department.toLowerCase().includes(q) ||
-      h.code.toLowerCase().includes(q);
-    if (!matchesQ) return false;
-    if (filter === "assigned") return isHireAssigned(h);
-    if (filter === "unassigned") return !isHireAssigned(h);
-    return true;
-  });
+  const cohortSummary = useMemo(
+    () =>
+      activeCohort
+        ? summarizeCohort(activeCohort, state.hires)
+        : {
+            members: state.hires,
+            total: state.hires.length,
+            assignedCount: state.hires.filter(isHireAssigned).length,
+            pendingCount: state.hires.filter((h) => !isHireAssigned(h)).length,
+            assignmentRate: state.hires.length
+              ? Math.round(
+                  (state.hires.filter(isHireAssigned).length /
+                    state.hires.length) *
+                    100,
+                )
+              : 0,
+            avgProgress: 0,
+            departments: [],
+            versionBreakdown: [],
+            exceedsAuditoriumCapacity: false,
+            recommendedSessionsCount: 1,
+          },
+    [activeCohort, state.hires],
+  );
 
-  const prog = summarizeProgress(activeHire);
-  const hireDocs = state.documents.filter((d) => d.hireId === activeHire.id);
-  const assigned = isHireAssigned(activeHire);
+  const cohortProgram = useMemo(
+    () =>
+      activeCohort
+        ? (state.programs.find((p) => p.id === activeCohort.programId) ??
+          state.programs[0])
+        : state.programs[0],
+    [activeCohort, state.programs],
+  );
+
+  const publishedContents = useMemo(
+    () => state.contents.filter((c) => c.status === "published"),
+    [state.contents],
+  );
+
+  const allDepartments = useMemo(() => {
+    const set = new Set<string>(cohortSummary.members.map((h) => h.department));
+    return [...set];
+  }, [cohortSummary.members]);
+
+  const filteredMembers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return cohortSummary.members.filter((h) => {
+      if (deptFilter !== "all" && h.department !== deptFilter) return false;
+      if (assignStatusFilter === "assigned" && !isHireAssigned(h)) return false;
+      if (assignStatusFilter === "unassigned" && isHireAssigned(h))
+        return false;
+      if (!q) return true;
+      return (
+        h.name.toLowerCase().includes(q) ||
+        h.department.toLowerCase().includes(q) ||
+        h.roleTitle.toLowerCase().includes(q) ||
+        h.code.toLowerCase().includes(q)
+      );
+    });
+  }, [assignStatusFilter, cohortSummary.members, deptFilter, searchQuery]);
+
+  // Pre-assignment impact calculation
+  const targetAssignIds = useMemo(() => {
+    if (selectedHireIds.length > 0) return selectedHireIds;
+    return cohortSummary.members.map((h) => h.id);
+  }, [cohortSummary.members, selectedHireIds]);
+
+  const impactPreview = useMemo(() => {
+    const eligible = targetAssignIds
+      .map((id) => state.hires.find((h) => h.id === id))
+      .filter((h): h is NonNullable<typeof h> =>
+        Boolean(h && !isHireAssigned(h)),
+      );
+    const skipped = targetAssignIds
+      .map((id) => state.hires.find((h) => h.id === id))
+      .filter((h): h is NonNullable<typeof h> =>
+        Boolean(h && isHireAssigned(h)),
+      );
+    return { eligible, skipped };
+  }, [state.hires, targetAssignIds]);
+
+  // CSV preview validation
+  const csvPreview = useMemo(() => {
+    const rows = parseCsvRows(csvText);
+    const existingKeys = new Set(
+      state.hires.map((h) => `${h.name.trim()}::${h.department.trim()}`),
+    );
+    const seen = new Set<string>();
+    return rows.map((row, idx) => {
+      const key = `${row.name.trim()}::${row.department.trim()}`;
+      if (!row.name.trim()) {
+        return { row, idx, status: "error" as const, reason: "이름 누락" };
+      }
+      if (existingKeys.has(key) || seen.has(key)) {
+        return {
+          row,
+          idx,
+          status: "duplicate" as const,
+          reason: "동일 부서 중복",
+        };
+      }
+      seen.add(key);
+      return { row, idx, status: "valid" as const, reason: "등록 가능" };
+    });
+  }, [csvText, state.hires]);
+
+  const detailHire =
+    (detailHireId
+      ? state.hires.find((h) => h.id === detailHireId)
+      : undefined) ?? null;
+
+  const hiresOutsideCohort = useMemo(() => {
+    if (!activeCohort) return [];
+    const inSet = new Set(activeCohort.hireIds);
+    return state.hires.filter((h) => !inSet.has(h.id));
+  }, [activeCohort, state.hires]);
+
+  function toggleHireSelection(hireId: string) {
+    setSelectedHireIds((prev) =>
+      prev.includes(hireId)
+        ? prev.filter((id) => id !== hireId)
+        : [...prev, hireId],
+    );
+  }
+
+  function openCreateCohortModal() {
+    setCohortNameInput("");
+    setCohortDateInput("2026-12-15");
+    setCohortProgInput(state.activeProgramId);
+    setCohortStatusInput("active");
+    // Pre-select unassigned hires so user can add them in 1 click
+    setCohortInitHireIds(
+      state.hires.filter((h) => !isHireAssigned(h)).map((h) => h.id),
+    );
+    setCohortModal("create");
+  }
+
+  function openEditCohortModal() {
+    if (!activeCohort) return;
+    setCohortNameInput(activeCohort.name);
+    setCohortDateInput(activeCohort.startDate);
+    setCohortProgInput(activeCohort.programId);
+    setCohortStatusInput(activeCohort.status);
+    setCohortModal("edit");
+  }
+
+  function openAddonModal(department: string) {
+    const existing = activeCohort?.roleAddons.find(
+      (r) => r.department === department,
+    );
+    setAddonDept(department);
+    setAddonContentId(existing?.extraContentId ?? "");
+    setAddonTitle(existing?.extraActivityTitle ?? "");
+    setAddonZone(existing?.extraZoneId ?? "team-library");
+  }
 
   return (
-    <div className="biz-stack">
-      <section className="biz-page-header">
+    <div>
+      {/* Header matching Codex cohort.png */}
+      <div className="v4-pagehead">
         <div>
-          <h1>입사자 관리 및 여정 배정</h1>
-          <p className="muted">
-            미배정 입사자에게 최신 게시 여정(v{latestPublishedVersion})을 최초
-            배정하고, 입사자별 진행률과 서류·계약 상태를 관리합니다.
-          </p>
-        </div>
-        <span className="pill pill-info">
-          최신 게시 여정: v{latestPublishedVersion}
-        </span>
-      </section>
-
-      <div className="biz-master-detail">
-        <section className="biz-card biz-master-pane">
-          <div className="form-stack" style={{ marginBottom: 12 }}>
-            <input
-              type="search"
-              className="biz-search-input"
-              placeholder="입사자 이름·부서 검색..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="입사자 목록 검색"
-            />
-            <div className="biz-filter-chips">
-              {(
-                [
-                  ["all", `전체 (${state.hires.length})`],
-                  [
-                    "assigned",
-                    `배정 완료 (${state.hires.filter(isHireAssigned).length})`,
-                  ],
-                  [
-                    "unassigned",
-                    `배정 대기 (${state.hires.filter((h) => !isHireAssigned(h)).length})`,
-                  ],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`btn btn-sm ${filter === key ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <ul className="biz-list-stack">
-            {filteredHires.map((h) => {
-              const hAssigned = isHireAssigned(h);
-              const hProg = summarizeProgress(h);
-              return (
-                <li key={h.id}>
-                  <button
-                    type="button"
-                    className={`biz-list-row ${h.id === activeHire.id ? "biz-list-row-active" : ""}`}
-                    onClick={() => setActiveHire(h.id)}
-                  >
-                    <div>
-                      <strong>{h.name}</strong>
-                      <div className="table-sub">
-                        {h.department} · {h.roleTitle}
-                      </div>
-                    </div>
-                    <span
-                      className={`pill ${hAssigned ? "pill-brand" : "pill-warn"}`}
-                    >
-                      {hAssigned
-                        ? `v${h.assignedJourneyVersion} · ${hProg.percent}%`
-                        : "배정 대기"}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section className="biz-card biz-detail-pane">
-          <div className="card-header">
-            <div>
-              <h2>
-                {activeHire.name} ({activeHire.code})
-              </h2>
-              <p className="muted">
-                {activeHire.department} · {activeHire.roleTitle} · 입사일{" "}
-                {activeHire.startDate}
-              </p>
-            </div>
-            {assigned ? (
-              <span className="pill pill-brand">
-                배정 스냅샷 고정 (v{activeHire.assignedJourneyVersion})
-              </span>
-            ) : (
-              <span className="pill pill-success">
-                최신 여정 v{latestPublishedVersion} 최초 배정 가능
+          <div className="v4-pagehead-title">
+            <h1>{activeCohort?.name ?? "입사자 및 기수 관리"}</h1>
+            {activeCohort && (
+              <span
+                className={`v4-badge ${activeCohort.status === "active" ? "v4-badge-blue" : "v4-badge-green"}`}
+              >
+                {activeCohort.status === "active"
+                  ? "진행 중 기수"
+                  : "종료 기수"}
               </span>
             )}
           </div>
+          <p className="v4-pagehead-sub">
+            입사 예정일 {activeCohort?.startDate ?? "-"} ·{" "}
+            {cohortSummary.departments.length}개 부서 · 전체{" "}
+            {cohortSummary.total}명 · 평균 필수 진도 {cohortSummary.avgProgress}
+            %
+          </p>
+        </div>
 
-          <div className="sub-panel" style={{ marginBottom: 16 }}>
-            {assigned ? (
-              <div>
-                <p className="muted">
-                  <strong>배정 버전 보호 정책:</strong> 이미 여정 v
-                  {activeHire.assignedJourneyVersion}이 배정된 입사자는 예외
-                  승인 없이 기존 배정 버전이나 필수 활동 분모를 교체할 수
-                  없습니다. 새 여정 v{latestPublishedVersion}은 배정 대기 중인
-                  입사자나 신규 등록 대상에게 배정해 주세요.
-                </p>
-                <div className="hero-actions" style={{ marginTop: 10 }}>
+        <div className="v4-actions-bar">
+          <Link to="/admin/journey" className="v4-btn">
+            프로그램 보기
+          </Link>
+          <button
+            type="button"
+            className="v4-btn"
+            onClick={() => {
+              setCsvText(SAMPLE_CSV_TEXT);
+              setCsvModalOpen(true);
+            }}
+          >
+            입사자 일괄 등록
+          </button>
+          <button
+            type="button"
+            className="v4-btn v4-btn-primary"
+            onClick={() => setAssignModalOpen(true)}
+          >
+            기수 배정 검토
+          </button>
+        </div>
+      </div>
+
+      {/* Main Split: Left Cohort Rail + Right Cohort Workspace */}
+      <div className="v4-cohort-layout">
+        {/* LEFT COHORT RAIL */}
+        <aside className="v4-panel" aria-label="입사 기수 목록">
+          <header className="v4-panelhead">
+            <div>
+              <div className="v4-eyebrow">Cohorts</div>
+              <h2>기수 목록</h2>
+            </div>
+            <button
+              type="button"
+              className="v4-btn v4-btn-compact"
+              onClick={openCreateCohortModal}
+            >
+              + 기수 생성
+            </button>
+          </header>
+
+          <div className="v4-pad">
+            <div className="v4-eyebrow" style={{ marginBottom: 6 }}>
+              진행 중 기수
+            </div>
+            {state.cohorts
+              .filter((c) => c.status === "active")
+              .map((cohort) => {
+                const sum = summarizeCohort(cohort, state.hires);
+                const isSel = cohort.id === activeCohort?.id;
+                return (
                   <button
+                    key={cohort.id}
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled
+                    className={`v4-cohort-rail-item ${isSel ? "v4-cohort-rail-active" : ""}`}
+                    onClick={() => {
+                      setSelectedCohortId(cohort.id);
+                      setSelectedHireIds([]);
+                    }}
                   >
-                    기존 배정 교체 비활성화됨 (v
-                    {activeHire.assignedJourneyVersion} 고정)
+                    <strong>{cohort.name}</strong>
+                    <small>
+                      {cohort.startDate} · {sum.total}명 (배정{" "}
+                      {sum.assignedCount}
+                      /대기 {sum.pendingCount})
+                    </small>
                   </button>
+                );
+              })}
+
+            <div className="v4-eyebrow" style={{ margin: "14px 0 6px" }}>
+              종료 기수
+            </div>
+            {state.cohorts
+              .filter((c) => c.status === "completed")
+              .map((cohort) => {
+                const sum = summarizeCohort(cohort, state.hires);
+                const isSel = cohort.id === activeCohort?.id;
+                return (
                   <button
+                    key={cohort.id}
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() =>
-                      setHireSpaceEnabled(
-                        activeHire.id,
-                        !activeHire.spaceEnabled,
+                    className={`v4-cohort-rail-item ${isSel ? "v4-cohort-rail-active" : ""}`}
+                    onClick={() => {
+                      setSelectedCohortId(cohort.id);
+                      setSelectedHireIds([]);
+                    }}
+                  >
+                    <strong>{cohort.name}</strong>
+                    <small>
+                      {cohort.startDate} · {sum.total}명 (평균 진도{" "}
+                      {sum.avgProgress}%)
+                    </small>
+                  </button>
+                );
+              })}
+
+            {activeCohort && (
+              <div
+                style={{
+                  marginTop: 14,
+                  paddingTop: 12,
+                  borderTop: "1px solid #e6ebf0",
+                  display: "flex",
+                  gap: 6,
+                }}
+              >
+                <button
+                  type="button"
+                  className="v4-btn v4-btn-compact v4-btn-full"
+                  onClick={openEditCohortModal}
+                >
+                  선택 기수 설정 편집
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* RIGHT COHORT CONTENT */}
+        <div>
+          {/* Top 3 Dynamic KPI Cards (Navy Center Highlight matching Codex cohort.png) */}
+          <div className="v4-kpi-3">
+            <div className="v4-kpi-tile">
+              <small>전체 입사자</small>
+              <div className="v4-kpi-metric">
+                {cohortSummary.total}
+                <span>명</span>
+              </div>
+            </div>
+            <div className="v4-kpi-tile v4-kpi-tile-accent">
+              <small>공통 프로그램 배정</small>
+              <div className="v4-kpi-metric">
+                {cohortSummary.assignedCount}
+                <span>명</span>
+              </div>
+            </div>
+            <div className="v4-kpi-tile">
+              <small>배정 대기</small>
+              <div className="v4-kpi-metric">
+                {cohortSummary.pendingCount}
+                <span>명</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3-Tab Switcher (기수 개요 | 입사자 목록 | 교육 배정) */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              marginBottom: 14,
+              flexWrap: "wrap",
+            }}
+          >
+            <div className="v4-seg" role="tablist" aria-label="기수 관리 탭">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "overview"}
+                className={`v4-seg-btn ${activeTab === "overview" ? "v4-seg-btn-active" : ""}`}
+                onClick={() => setActiveTab("overview")}
+              >
+                기수 개요
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "hires"}
+                className={`v4-seg-btn ${activeTab === "hires" ? "v4-seg-btn-active" : ""}`}
+                onClick={() => setActiveTab("hires")}
+              >
+                입사자 목록 ({cohortSummary.total})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "assign"}
+                className={`v4-seg-btn ${activeTab === "assign" ? "v4-seg-btn-active" : ""}`}
+                onClick={() => setActiveTab("assign")}
+              >
+                교육 배정 (대기 {cohortSummary.pendingCount})
+              </button>
+            </div>
+
+            <div className="v4-actions-bar">
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact"
+                onClick={() => setSingleModalOpen(true)}
+              >
+                + 개별 입사자 등록
+              </button>
+              {hiresOutsideCohort.length > 0 && activeCohort && (
+                <button
+                  type="button"
+                  className="v4-btn v4-btn-compact"
+                  onClick={() => {
+                    setExistingPickIds([]);
+                    setAddExistingOpen(true);
+                  }}
+                >
+                  + 기존 입사자 기수 추가 ({hiresOutsideCohort.length})
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* TAB 1: 기수 개요 (Matching Codex cohort.png) */}
+          {activeTab === "overview" && (
+            <div className="v4-ops-grid">
+              <section className="v4-panel" aria-label="직무별 교육 배정">
+                <header className="v4-panelhead">
+                  <div>
+                    <div className="v4-eyebrow">Program Assignment</div>
+                    <h2>직무·부서별 교육 배정</h2>
+                  </div>
+                  <span className="v4-badge v4-badge-blue">
+                    공통교육 + 직무별 추가 교육
+                  </span>
+                </header>
+
+                <div className="v4-pad">
+                  <div className="v4-program-banner">
+                    <small>공통 온보딩 프로그램</small>
+                    <h3>{cohortProgram?.name ?? "신규 입사자 표준 온보딩"}</h3>
+                    <div style={{ fontSize: 12.5, color: "#4b647b" }}>
+                      {cohortSummary.versionBreakdown.length > 0
+                        ? `현재 배정 버전: ${cohortSummary.versionBreakdown
+                            .map(([v, c]) => `v${v} · ${c}명`)
+                            .join(" / ")}`
+                        : "아직 배정된 입사자가 없습니다."}
+                    </div>
+                  </div>
+
+                  <div className="table-scroll">
+                    <table className="v4-table">
+                      <thead>
+                        <tr>
+                          <th>부서 · 직무 그룹</th>
+                          <th>전체</th>
+                          <th>배정 / 대기</th>
+                          <th>직무별 추가 교육</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cohortSummary.departments.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="muted">
+                              이 기수에 등록된 입사자가 없습니다.
+                            </td>
+                          </tr>
+                        ) : (
+                          cohortSummary.departments.map((dept) => {
+                            const addon = activeCohort?.roleAddons.find(
+                              (r) => r.department === dept.department,
+                            );
+                            return (
+                              <tr key={dept.department}>
+                                <td>
+                                  <strong>{dept.department}</strong>
+                                </td>
+                                <td>{dept.total}명</td>
+                                <td>
+                                  {dept.assigned} / {dept.pending}명
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="v4-btn v4-btn-compact"
+                                    onClick={() =>
+                                      openAddonModal(dept.department)
+                                    }
+                                  >
+                                    {addon?.extraActivityTitle ??
+                                      "추가 교육 설정"}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ marginTop: 16 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 13,
+                      }}
+                    >
+                      <span style={{ color: "#586c7d" }}>
+                        공통 프로그램 배정률
+                      </span>
+                      <strong>{cohortSummary.assignmentRate}%</strong>
+                    </div>
+                    <div className="v4-progress-track">
+                      <div
+                        className="v4-progress-fill"
+                        style={{ width: `${cohortSummary.assignmentRate}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <aside className="v4-panel" aria-label="직무별 구성 및 좌석 정책">
+                <header className="v4-panelhead">
+                  <div>
+                    <div className="v4-eyebrow">Cohort Profile</div>
+                    <h2>부서별 구성</h2>
+                  </div>
+                </header>
+                <div className="v4-pad">
+                  <div className="v4-bar-chart" aria-label="부서별 비율 막대">
+                    {cohortSummary.departments.map((d, idx) => (
+                      <div
+                        key={d.department}
+                        style={{
+                          width: `${cohortSummary.total ? (d.total / cohortSummary.total) * 100 : 0}%`,
+                          background: DEPT_COLORS[idx % DEPT_COLORS.length],
+                        }}
+                        title={`${d.department}: ${d.total}명`}
+                      />
+                    ))}
+                  </div>
+
+                  {cohortSummary.departments.map((d, idx) => (
+                    <div key={d.department} className="v4-list-row">
+                      <span>
+                        <i
+                          className="v4-swatch"
+                          style={{
+                            background: DEPT_COLORS[idx % DEPT_COLORS.length],
+                          }}
+                        />
+                        {d.department}
+                      </span>
+                      <strong>{d.total}명</strong>
+                    </div>
+                  ))}
+
+                  <div
+                    className={`v4-hint-box ${cohortSummary.exceedsAuditoriumCapacity ? "v4-hint-warn" : ""}`}
+                  >
+                    <strong>
+                      대강의장 좌석 정책 (정원 {AUDITORIUM_SEAT_CAPACITY}석)
+                    </strong>
+                    <br />
+                    {cohortSummary.exceedsAuditoriumCapacity
+                      ? `현재 기수 인원(${cohortSummary.total}명)이 1회차 동시 지정 좌석 정원(${AUDITORIUM_SEAT_CAPACITY}석)을 초과합니다. 동시 진행 회차는 ${cohortSummary.recommendedSessionsCount}개 회차로 분할 운영을 권장합니다.`
+                      : `현재 기수 대상은 ${cohortSummary.total}명으로, 한빛홀 ${AUDITORIUM_SEAT_CAPACITY}석 내에서 중복 없이 지정 좌석을 배정할 수 있습니다. 자기주도형 비동기 온라인 학습은 정원 제한 없이 운영됩니다.`}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          )}
+
+          {/* TAB 2: 입사자 목록 */}
+          {activeTab === "hires" && (
+            <section className="v4-panel" aria-label="기수 입사자 목록">
+              <header className="v4-panelhead" style={{ flexWrap: "wrap" }}>
+                <div>
+                  <div className="v4-eyebrow">Hire Roster</div>
+                  <h2>기수 소속 입사자 ({filteredMembers.length}명)</h2>
+                </div>
+                <div className="v4-actions-bar">
+                  <input
+                    type="search"
+                    className="v4-input"
+                    style={{ width: 200 }}
+                    placeholder="이름·부서·사번 검색..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="입사자 검색"
+                  />
+                  <select
+                    aria-label="부서 필터"
+                    className="v4-select"
+                    style={{ width: 160 }}
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                  >
+                    <option value="all">전체 부서</option>
+                    {allDepartments.map((dep) => (
+                      <option key={dep} value={dep}>
+                        {dep}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="배정 상태 필터"
+                    className="v4-select"
+                    style={{ width: 130 }}
+                    value={assignStatusFilter}
+                    onChange={(e) =>
+                      setAssignStatusFilter(
+                        e.target.value as "all" | "assigned" | "unassigned",
                       )
                     }
                   >
-                    2.5D 가상 오피스 {activeHire.spaceEnabled ? "끄기" : "켜기"}
-                  </button>
+                    <option value="all">전체 상태</option>
+                    <option value="assigned">배정 완료</option>
+                    <option value="unassigned">배정 대기</option>
+                  </select>
                 </div>
+              </header>
+
+              {selectedHireIds.length > 0 && (
+                <div
+                  style={{
+                    padding: "10px 18px",
+                    background: "#eef4ff",
+                    borderBottom: "1px solid #c9dcf9",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <strong style={{ fontSize: 13.5, color: "#164e9c" }}>
+                    {selectedHireIds.length}명 선택됨
+                  </strong>
+                  <div className="v4-actions-bar">
+                    <button
+                      type="button"
+                      className="v4-btn v4-btn-compact v4-btn-primary"
+                      onClick={() => setAssignModalOpen(true)}
+                    >
+                      선택 인원 프로그램 일괄 배정
+                    </button>
+                    <button
+                      type="button"
+                      className="v4-btn v4-btn-compact"
+                      onClick={() => setSelectedHireIds([])}
+                    >
+                      선택 해제
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="table-scroll">
+                <table className="v4-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 38 }}>
+                        <input
+                          type="checkbox"
+                          aria-label="현재 목록 전체 선택"
+                          checked={
+                            filteredMembers.length > 0 &&
+                            filteredMembers.every((h) =>
+                              selectedHireIds.includes(h.id),
+                            )
+                          }
+                          onChange={(e) =>
+                            setSelectedHireIds(
+                              e.target.checked
+                                ? filteredMembers.map((h) => h.id)
+                                : [],
+                            )
+                          }
+                        />
+                      </th>
+                      <th>입사자</th>
+                      <th>부서 · 직무</th>
+                      <th>입사일</th>
+                      <th>배정 버전</th>
+                      <th>필수 진도</th>
+                      <th>상세 · 관리</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredMembers.map((hire) => {
+                      const assigned = isHireAssigned(hire);
+                      const prog = summarizeProgress(hire);
+                      const checked = selectedHireIds.includes(hire.id);
+                      return (
+                        <tr key={hire.id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={`${hire.name} 선택`}
+                              checked={checked}
+                              onChange={() => toggleHireSelection(hire.id)}
+                            />
+                          </td>
+                          <td>
+                            <strong>{hire.name}</strong>
+                            <div style={{ fontSize: 11.5, color: "#586c7d" }}>
+                              {hire.code}
+                            </div>
+                          </td>
+                          <td>
+                            {hire.department}
+                            <div style={{ fontSize: 11.5, color: "#586c7d" }}>
+                              {hire.roleTitle}
+                            </div>
+                          </td>
+                          <td>{hire.startDate}</td>
+                          <td>
+                            {assigned ? (
+                              <span className="v4-badge v4-badge-blue">
+                                v{hire.assignedJourneyVersion} 고정
+                              </span>
+                            ) : (
+                              <span className="v4-badge v4-badge-amber">
+                                배정 대기
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {assigned ? (
+                              <span className="tabular-num">
+                                {prog.completedRequired}/{prog.requiredCount} (
+                                {prog.percent}%)
+                              </span>
+                            ) : (
+                              <span style={{ color: "#6c7f92" }}>-</span>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button
+                                type="button"
+                                className="v4-btn v4-btn-compact"
+                                onClick={() => {
+                                  void setActiveHire(hire.id);
+                                  setDetailHireId(hire.id);
+                                }}
+                              >
+                                상세 보기
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            ) : (
-              <div className="form-stack">
-                <div className="two-col-inline">
-                  <label className="field">
-                    <span>최초 배정할 게시 여정 (최신 버전 자동 선택)</span>
+            </section>
+          )}
+
+          {/* TAB 3: 교육 배정 */}
+          {activeTab === "assign" && (
+            <section className="v4-panel" aria-label="기수 프로그램 일괄 배정">
+              <header className="v4-panelhead">
+                <div>
+                  <div className="v4-eyebrow">Bulk Assignment</div>
+                  <h2>공통 프로그램 및 직무별 추가 교육 일괄 배정</h2>
+                </div>
+                <span className="v4-badge v4-badge-blue">
+                  기존 배정 스냅샷 자동 보호
+                </span>
+              </header>
+
+              <div className="v4-pad">
+                <div className="v4-form-row-2">
+                  <div>
+                    <label className="v4-field-label" htmlFor="bulk-ver-sel">
+                      배정할 게시 프로그램 버전
+                    </label>
                     <select
+                      id="bulk-ver-sel"
+                      className="v4-select"
                       value={assignVersion}
                       onChange={(e) => setAssignVersion(Number(e.target.value))}
                     >
@@ -222,245 +891,1058 @@ export function AdminHiresView() {
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label className="checkbox-field">
-                    <input
-                      type="checkbox"
-                      checked={assignSpace}
-                      onChange={(e) => setAssignSpace(e.target.checked)}
-                    />
-                    <span>2.5D 가상 오피스 활성</span>
-                  </label>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "flex-end",
+                      gap: 8,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        fontSize: 13.5,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={assignSpace}
+                        onChange={(e) => setAssignSpace(e.target.checked)}
+                      />
+                      2.5D 가상 오피스 및 대강의장 활성화
+                    </label>
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        fontSize: 13.5,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={includeRoleAddons}
+                        onChange={(e) => setIncludeRoleAddons(e.target.checked)}
+                      />
+                      부서·직무별 추가 교육 함께 배정
+                    </label>
+                  </div>
                 </div>
-                <div className="hero-actions">
+
+                <div
+                  style={{
+                    marginTop: 16,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                  }}
+                >
+                  <strong style={{ fontSize: 14 }}>
+                    배정 대상 사전 영향 분석
+                  </strong>
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="v4-btn v4-btn-compact"
                     onClick={() =>
-                      assignJourneyToHire(
-                        activeHire.id,
+                      setSelectedHireIds(
+                        cohortSummary.members
+                          .filter((h) => !isHireAssigned(h))
+                          .map((h) => h.id),
+                      )
+                    }
+                  >
+                    미배정 전원 선택 ({cohortSummary.pendingCount}명)
+                  </button>
+                </div>
+
+                <div className="v4-form-row-2">
+                  <div className="v4-hint-box" style={{ marginTop: 0 }}>
+                    <strong>
+                      신규 배정 적용 대상 ({impactPreview.eligible.length}명)
+                    </strong>
+                    <div style={{ marginTop: 6 }}>
+                      {impactPreview.eligible.length > 0
+                        ? impactPreview.eligible
+                            .map((h) => `${h.name} (${h.department})`)
+                            .join(", ")
+                        : "현재 선택 범위 내 미배정 입사자가 없습니다."}
+                    </div>
+                  </div>
+                  <div className="v4-hint-box" style={{ marginTop: 0 }}>
+                    <strong>
+                      기존 배정 보존 · 자동 제외 ({impactPreview.skipped.length}
+                      명)
+                    </strong>
+                    <div style={{ marginTop: 6 }}>
+                      {impactPreview.skipped.length > 0
+                        ? impactPreview.skipped
+                            .map(
+                              (h) =>
+                                `${h.name} (v${h.assignedJourneyVersion} 유지)`,
+                            )
+                            .join(", ")
+                        : "제외 대상 없음"}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 16,
+                    display: "flex",
+                    justifyContent: "flex-end",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-primary"
+                    disabled={
+                      !activeCohort || impactPreview.eligible.length === 0
+                    }
+                    onClick={async () => {
+                      if (!activeCohort) return;
+                      await bulkAssignCohortProgram({
+                        cohortId: activeCohort.id,
+                        hireIds: targetAssignIds,
+                        journeyVersion: assignVersion,
+                        spaceEnabled: assignSpace,
+                        includeRoleAddons,
+                      });
+                      setSelectedHireIds([]);
+                    }}
+                  >
+                    미배정 {impactPreview.eligible.length}명에게 v
+                    {assignVersion} 배정 확정
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      {/* Individual Hire Detail Modal (Preserves 100% of existing individual controls) */}
+      {detailHire && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${detailHire.name} 상세 현황`}
+          onClick={() => setDetailHireId(null)}
+        >
+          <div
+            className="v4-modal v4-modal-wide"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="v4-modal-head">
+              <div>
+                <h2>
+                  {detailHire.name} ({detailHire.code})
+                </h2>
+                <p className="v4-pagehead-sub">
+                  {detailHire.department} · {detailHire.roleTitle} · 입사일{" "}
+                  {detailHire.startDate}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setDetailHireId(null)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            {isHireAssigned(detailHire) ? (
+              <div
+                className="v4-hint-box"
+                style={{ marginTop: 0, marginBottom: 14 }}
+              >
+                <strong>
+                  배정 스냅샷 고정 (v{detailHire.assignedJourneyVersion})
+                </strong>
+                {" — "}이미 배정된 입사자의 프로그램 버전과 필수 분모는 임의로
+                교체되지 않습니다.
+                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact"
+                    onClick={() =>
+                      void setHireSpaceEnabled(
+                        detailHire.id,
+                        !detailHire.spaceEnabled,
+                      )
+                    }
+                  >
+                    2.5D 가상 오피스 {detailHire.spaceEnabled ? "끄기" : "켜기"}
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact"
+                    onClick={() => void setActiveHire(detailHire.id)}
+                  >
+                    입사자 서비스 체험 대상 전환
+                    {activeHire.id === detailHire.id ? " (현재 선택됨)" : ""}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="v4-hint-box"
+                style={{ marginTop: 0, marginBottom: 14 }}
+              >
+                <strong>최초 배정 대기</strong> — 최신 게시 프로그램 v
+                {assignVersion}을 바로 최초 배정할 수 있습니다.
+                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact v4-btn-primary"
+                    onClick={() =>
+                      void assignJourneyToHire(
+                        detailHire.id,
                         assignVersion,
                         assignSpace,
                       )
                     }
                   >
-                    선택 입사자에 최초 여정 v{assignVersion} 배정 확정
+                    v{assignVersion} 최초 배정 확정
                   </button>
                 </div>
               </div>
             )}
-          </div>
 
-          <h3>
-            온보딩 활동 진행 현황 ({prog.completedRequiredCount}/
-            {prog.requiredCount} 필수 · {prog.percent}%)
-          </h3>
-          {activeHire.assignedActivities.length === 0 ? (
-            <div className="alert-banner alert-info">
-              최초 여정 배정 대기 상태입니다. 위에서 여정 v
-              {latestPublishedVersion}을 배정하면 상세 활동 표가 생성됩니다.
-            </div>
-          ) : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>단계</th>
-                    <th>구분</th>
-                    <th>활동명</th>
-                    <th>오피스 구역</th>
-                    <th>이수 상태</th>
-                    <th>경로 · 시도</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeHire.assignedActivities.map((act) => {
-                    const rec = activeHire.completions[act.id];
-                    return (
-                      <tr key={act.id}>
-                        <td>{stageLabel(act.stageId)}</td>
-                        <td>
-                          <span
-                            className={`pill ${act.required ? "pill-brand" : "pill-muted"}`}
-                          >
-                            {act.required ? "필수" : "선택"}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{act.title}</strong>
-                        </td>
-                        <td>{zoneLabel(act.zoneId)}</td>
-                        <td>
-                          {rec ? (
-                            <span className="pill pill-success">
-                              완료 ({rec.completedAt})
+            <h3 style={{ fontSize: 15, margin: "0 0 8px" }}>
+              배정 활동 이수 현황 (
+              {summarizeProgress(detailHire).completedRequired}/
+              {summarizeProgress(detailHire).requiredCount} 필수 ·{" "}
+              {summarizeProgress(detailHire).percent}%)
+            </h3>
+            {detailHire.assignedActivities.length === 0 ? (
+              <p className="muted" style={{ fontSize: 13 }}>
+                아직 배정된 활동이 없습니다.
+              </p>
+            ) : (
+              <div className="table-scroll" style={{ marginBottom: 14 }}>
+                <table className="v4-table">
+                  <thead>
+                    <tr>
+                      <th>단계</th>
+                      <th>활동명</th>
+                      <th>구분</th>
+                      <th>이수 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detailHire.assignedActivities.map((act) => {
+                      const rec = detailHire.completions[act.id];
+                      return (
+                        <tr key={act.id}>
+                          <td>{stageLabel(act.stageId)}</td>
+                          <td>
+                            <strong>{act.title}</strong>
+                          </td>
+                          <td>
+                            <span className="v4-badge">
+                              {act.required ? "필수" : "선택"}
                             </span>
-                          ) : (
-                            <span className="pill pill-warn">미완료</span>
-                          )}
-                        </td>
-                        <td>
-                          {rec
-                            ? `${rec.channel === "space" ? "가상 오피스" : "일반 여정"} · ${rec.attempts}회`
-                            : "—"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                          </td>
+                          <td>
+                            {rec ? (
+                              <span className="v4-badge v4-badge-green">
+                                완료 ({rec.completedAt})
+                              </span>
+                            ) : (
+                              <span className="v4-badge v4-badge-amber">
+                                미완료
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          <div className="two-col-grid" style={{ marginTop: 18 }}>
-            <div className="sub-panel">
-              <h3>입사 준비 & 전자계약 확인</h3>
-              <ul className="simple-list">
-                {activeHire.checklist.map((item) => (
-                  <li key={item.id} className="checklist-admin-row">
-                    <span>
-                      {item.label}{" "}
+            <div className="v4-form-row-2">
+              <div className="v4-panel v4-pad">
+                <strong style={{ display: "block", marginBottom: 8 }}>
+                  입사 준비 · 전자근로계약
+                </strong>
+                {detailHire.checklist.map((item) => (
+                  <div key={item.id} className="v4-list-row">
+                    <span>{item.label}</span>
+                    <div
+                      style={{ display: "flex", gap: 6, alignItems: "center" }}
+                    >
                       <span
-                        className={`pill ${item.completed ? "pill-success" : "pill-warn"}`}
+                        className={`v4-badge ${item.completed ? "v4-badge-green" : "v4-badge-amber"}`}
                       >
                         {item.completed
                           ? "완료"
                           : item.contractVisited
-                            ? "열람됨 · HR 확인 대기"
+                            ? "HR 확인 대기"
                             : "미완료"}
                       </span>
-                    </span>
-                    {item.kind === "external_contract" && !item.hrConfirmed && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() =>
-                          confirmExternalContractByHr(activeHire.id, item.id)
-                        }
-                      >
-                        HR 계약 체결 확인
-                      </button>
-                    )}
-                  </li>
+                      {item.kind === "external_contract" &&
+                        !item.hrConfirmed && (
+                          <button
+                            type="button"
+                            className="v4-btn v4-btn-compact"
+                            onClick={() =>
+                              void confirmExternalContractByHr(
+                                detailHire.id,
+                                item.id,
+                              )
+                            }
+                          >
+                            체결 확인
+                          </button>
+                        )}
+                    </div>
+                  </div>
                 ))}
-              </ul>
+              </div>
+              <div className="v4-panel v4-pad">
+                <strong style={{ display: "block", marginBottom: 8 }}>
+                  제출 서류 현황
+                </strong>
+                {state.documents
+                  .filter((d) => d.hireId === detailHire.id)
+                  .map((doc) => (
+                    <div key={doc.id} className="v4-list-row">
+                      <span>{doc.title}</span>
+                      <span className="v4-badge">
+                        {reviewStatusLabel(doc.reviewStatus)}
+                      </span>
+                    </div>
+                  ))}
+              </div>
             </div>
 
-            <div className="sub-panel">
-              <h3>제출 서류 현황 ({hireDocs.length}건)</h3>
-              <ul className="simple-list">
-                {hireDocs.map((doc) => (
-                  <li key={doc.id}>
-                    <strong>{doc.title}</strong> — 접수 v
-                    {doc.latestReceivedVersion} / 검수가능 v
-                    {doc.latestReviewableVersion ?? "-"} / 승인 v
-                    {doc.latestApprovedVersion ?? "-"}{" "}
-                    <span
-                      className={`pill ${
-                        doc.reviewStatus === "approved"
-                          ? "pill-success"
-                          : doc.reviewStatus === "pending_review"
-                            ? "pill-brand"
-                            : doc.reviewStatus === "scan_failed" ||
-                                doc.reviewStatus === "changes_requested"
-                              ? "pill-warn"
-                              : "pill-muted"
-                      }`}
-                    >
-                      {reviewStatusLabel(doc.reviewStatus)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <details className="biz-card collapsible-card">
-        <summary className="collapsible-summary">
-          <span>+ 신규 입사자 등록 및 최초 배정</span>
-          <span className="pill pill-muted">
-            최신 여정 v{latestPublishedVersion} 기본 선택
-          </span>
-        </summary>
-        <form
-          className="form-stack"
-          style={{ marginTop: 14 }}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const parsedVer =
-              newJourneyMode === "unassigned" ? null : Number(newJourneyMode);
-            const res = await registerSyntheticHire(
-              newName,
-              newRole,
-              newDept,
-              parsedVer,
-              newSpaceEnabled,
-            );
-            if (res.ok) setNewName("");
-          }}
-        >
-          <div className="two-col-inline">
-            <label className="field">
-              <span>이름</span>
-              <input
-                type="text"
-                value={newName}
-                placeholder="예: 정다은"
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>직무</span>
-              <input
-                type="text"
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value)}
-              />
-            </label>
-          </div>
-          <div className="two-col-inline">
-            <label className="field">
-              <span>부서</span>
-              <input
-                type="text"
-                value={newDept}
-                onChange={(e) => setNewDept(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>최초 배정할 게시 여정</span>
-              <select
-                value={newJourneyMode}
-                onChange={(e) => setNewJourneyMode(e.target.value)}
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={() => setDetailHireId(null)}
               >
-                {state.publishedJourneys.map((j) => (
-                  <option key={j.version} value={String(j.version)}>
-                    v{j.version} · {j.title} ({j.activities.length}개 활동)
-                  </option>
-                ))}
-                <option value="unassigned">
-                  배정 대기 상태로 등록 (나중에 배정)
-                </option>
-              </select>
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Assign Pre-Confirmation Modal */}
+      {assignModalOpen && activeCohort && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="기수 프로그램 일괄 배정 검토"
+          onClick={() => setAssignModalOpen(false)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>기수 프로그램 배정 검토</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setAssignModalOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+            <p className="v4-pagehead-sub" style={{ marginBottom: 12 }}>
+              대상 기수: <strong>{activeCohort.name}</strong> · 기존 배정자는
+              현재 버전과 완료 기록을 그대로 유지합니다.
+            </p>
+            <label className="v4-field-label" htmlFor="modal-assign-ver">
+              배정할 게시 프로그램 버전
             </label>
+            <select
+              id="modal-assign-ver"
+              className="v4-select"
+              value={assignVersion}
+              onChange={(e) => setAssignVersion(Number(e.target.value))}
+            >
+              {state.publishedJourneys.map((j) => (
+                <option key={j.version} value={j.version}>
+                  v{j.version} · {j.title} (필수{" "}
+                  {j.activities.filter((a) => a.required).length}개)
+                </option>
+              ))}
+            </select>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginTop: 12,
+                fontSize: 13.5,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeRoleAddons}
+                onChange={(e) => setIncludeRoleAddons(e.target.checked)}
+              />
+              부서별 추가 교육 함께 연결
+            </label>
+            <div className="v4-hint-box">
+              신규 배정 대상: <strong>{impactPreview.eligible.length}명</strong>
+              {" · "}기존 배정 보존(중복 배정 제외):{" "}
+              <strong>{impactPreview.skipped.length}명</strong>
+            </div>
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setAssignModalOpen(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                disabled={impactPreview.eligible.length === 0}
+                onClick={async () => {
+                  const res = await bulkAssignCohortProgram({
+                    cohortId: activeCohort.id,
+                    hireIds: targetAssignIds,
+                    journeyVersion: assignVersion,
+                    spaceEnabled: assignSpace,
+                    includeRoleAddons,
+                  });
+                  if (res.ok) {
+                    setSelectedHireIds([]);
+                    setAssignModalOpen(false);
+                  }
+                }}
+              >
+                배정 확정 ({impactPreview.eligible.length}명)
+              </button>
+            </div>
           </div>
-          <label className="checkbox-field">
+        </div>
+      )}
+
+      {/* Create / Edit Cohort Modal */}
+      {cohortModal && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={cohortModal === "create" ? "신규 기수 생성" : "기수 편집"}
+          onClick={() => setCohortModal(null)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>
+                {cohortModal === "create"
+                  ? "신규 입사자 기수 생성"
+                  : "기수 정보 수정"}
+              </h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setCohortModal(null)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            <label className="v4-field-label" htmlFor="coh-name">
+              기수 이름
+            </label>
             <input
-              type="checkbox"
-              checked={newSpaceEnabled}
-              onChange={(e) => setNewSpaceEnabled(e.target.checked)}
+              id="coh-name"
+              className="v4-input"
+              placeholder="예: 2027년 1월 신입 공채 1기"
+              value={cohortNameInput}
+              onChange={(e) => setCohortNameInput(e.target.value)}
             />
-            <span>2.5D 가상 오피스 모듈 활성</span>
-          </label>
-          <div>
-            <button type="submit" className="btn btn-primary">
-              신규 입사자 등록
-            </button>
+
+            <div className="v4-form-row-2">
+              <div>
+                <label className="v4-field-label" htmlFor="coh-date">
+                  입사 예정일
+                </label>
+                <input
+                  id="coh-date"
+                  type="date"
+                  className="v4-input"
+                  value={cohortDateInput}
+                  onChange={(e) => setCohortDateInput(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="v4-field-label" htmlFor="coh-prog">
+                  연결 온보딩 프로그램
+                </label>
+                <select
+                  id="coh-prog"
+                  className="v4-select"
+                  value={cohortProgInput}
+                  onChange={(e) => setCohortProgInput(e.target.value)}
+                >
+                  {state.programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {cohortModal === "edit" ? (
+              <>
+                <label className="v4-field-label" htmlFor="coh-status">
+                  기수 운영 상태
+                </label>
+                <select
+                  id="coh-status"
+                  className="v4-select"
+                  value={cohortStatusInput}
+                  onChange={(e) =>
+                    setCohortStatusInput(
+                      e.target.value as "active" | "completed",
+                    )
+                  }
+                >
+                  <option value="active">진행 중</option>
+                  <option value="completed">종료됨</option>
+                </select>
+              </>
+            ) : (
+              <div style={{ marginTop: 12 }}>
+                <div className="v4-field-label">
+                  초기 포함할 기존 입사자 선택 (선택 사항)
+                </div>
+                <div
+                  style={{
+                    maxHeight: 140,
+                    overflowY: "auto",
+                    border: "1px solid #dce3eb",
+                    borderRadius: 8,
+                    padding: 8,
+                  }}
+                >
+                  {state.hires.map((h) => (
+                    <label
+                      key={h.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "4px 2px",
+                        fontSize: 13,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={cohortInitHireIds.includes(h.id)}
+                        onChange={(e) =>
+                          setCohortInitHireIds((prev) =>
+                            e.target.checked
+                              ? [...prev, h.id]
+                              : prev.filter((id) => id !== h.id),
+                          )
+                        }
+                      />
+                      <span>
+                        {h.name} ({h.department} ·{" "}
+                        {isHireAssigned(h)
+                          ? `v${h.assignedJourneyVersion}`
+                          : "미배정"}
+                        )
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setCohortModal(null)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={async () => {
+                  const res =
+                    cohortModal === "create"
+                      ? await createCohort(
+                          cohortNameInput,
+                          cohortDateInput,
+                          cohortProgInput,
+                          cohortInitHireIds,
+                        )
+                      : activeCohort
+                        ? await updateCohort(activeCohort.id, {
+                            name: cohortNameInput,
+                            startDate: cohortDateInput,
+                            programId: cohortProgInput,
+                            status: cohortStatusInput,
+                          })
+                        : { ok: false };
+                  if (res.ok) setCohortModal(null);
+                }}
+              >
+                {cohortModal === "create" ? "기수 생성" : "변경 저장"}
+              </button>
+            </div>
           </div>
-        </form>
-      </details>
+        </div>
+      )}
+
+      {/* CSV Bulk Import Modal (Example Template + Validation, Zero Real PII Solicitation) */}
+      {csvModalOpen && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="입사자 일괄 등록"
+          onClick={() => setCsvModalOpen(false)}
+        >
+          <div
+            className="v4-modal v4-modal-wide"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="v4-modal-head">
+              <div>
+                <h2>입사자 일괄 등록 (예시 CSV 양식)</h2>
+                <p className="v4-pagehead-sub">
+                  이름, 직무, 부서, 입사예정일 형식의 예시 데이터로 일괄 등록을
+                  검증합니다. 실제 직원 개인정보(주민번호·연락처·계좌번호)는
+                  입력하지 마세요.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setCsvModalOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ marginBottom: 8, display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact"
+                onClick={() => setCsvText(SAMPLE_CSV_TEXT)}
+              >
+                예시 3명 데이터 불러오기
+              </button>
+            </div>
+
+            <textarea
+              aria-label="CSV 입사자 목록 입력"
+              className="v4-textarea"
+              style={{
+                minHeight: 110,
+                fontFamily: "monospace",
+                fontSize: 12.5,
+              }}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+            />
+
+            <div style={{ marginTop: 12 }}>
+              <strong style={{ fontSize: 13.5 }}>
+                사전 유효성 검증 결과 (등록 가능{" "}
+                {csvPreview.filter((r) => r.status === "valid").length}명 /
+                중복·오류{" "}
+                {csvPreview.filter((r) => r.status !== "valid").length}건)
+              </strong>
+              <div className="table-scroll" style={{ marginTop: 8 }}>
+                <table className="v4-table">
+                  <thead>
+                    <tr>
+                      <th>이름</th>
+                      <th>직무</th>
+                      <th>부서</th>
+                      <th>입사예정일</th>
+                      <th>검증 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {csvPreview.map((item) => (
+                      <tr key={item.idx}>
+                        <td>{item.row.name || "(비어 있음)"}</td>
+                        <td>{item.row.roleTitle}</td>
+                        <td>{item.row.department}</td>
+                        <td>{item.row.startDate}</td>
+                        <td>
+                          <span
+                            className={`v4-badge ${
+                              item.status === "valid"
+                                ? "v4-badge-green"
+                                : item.status === "duplicate"
+                                  ? "v4-badge-amber"
+                                  : "v4-badge-red"
+                            }`}
+                          >
+                            {item.reason}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setCsvModalOpen(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                disabled={
+                  csvPreview.filter((r) => r.status === "valid").length === 0
+                }
+                onClick={async () => {
+                  const res = await bulkImportHiresCsv(
+                    activeCohort?.id ?? null,
+                    parseCsvRows(csvText),
+                  );
+                  if (res.ok) setCsvModalOpen(false);
+                }}
+              >
+                유효 대상{" "}
+                {csvPreview.filter((r) => r.status === "valid").length}명 일괄
+                등록
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Hire Registration Modal */}
+      {singleModalOpen && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="개별 입사자 등록"
+          onClick={() => setSingleModalOpen(false)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>개별 입사자 등록</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setSingleModalOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+            <label className="v4-field-label" htmlFor="single-name">
+              이름
+            </label>
+            <input
+              id="single-name"
+              className="v4-input"
+              placeholder="예: 정다은"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+            <div className="v4-form-row-2">
+              <div>
+                <label className="v4-field-label" htmlFor="single-role">
+                  직무
+                </label>
+                <input
+                  id="single-role"
+                  className="v4-input"
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="v4-field-label" htmlFor="single-dept">
+                  부서
+                </label>
+                <input
+                  id="single-dept"
+                  className="v4-input"
+                  value={newDept}
+                  onChange={(e) => setNewDept(e.target.value)}
+                />
+              </div>
+            </div>
+            <label className="v4-field-label" htmlFor="single-ver">
+              최초 배정 여부
+            </label>
+            <select
+              id="single-ver"
+              className="v4-select"
+              value={newJourneyMode}
+              onChange={(e) => setNewJourneyMode(e.target.value)}
+            >
+              <option value="unassigned">배정 대기 상태로 등록</option>
+              {state.publishedJourneys.map((j) => (
+                <option key={j.version} value={String(j.version)}>
+                  v{j.version} · {j.title} 즉시 배정
+                </option>
+              ))}
+            </select>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginTop: 12,
+                fontSize: 13.5,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={newSpaceEnabled}
+                onChange={(e) => setNewSpaceEnabled(e.target.checked)}
+              />
+              2.5D 가상 오피스 모듈 활성
+            </label>
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setSingleModalOpen(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={async () => {
+                  const ver =
+                    newJourneyMode === "unassigned"
+                      ? null
+                      : Number(newJourneyMode);
+                  const res = await registerSyntheticHire(
+                    newName,
+                    newRole,
+                    newDept,
+                    ver,
+                    newSpaceEnabled,
+                  );
+                  if (res.ok) {
+                    setNewName("");
+                    setSingleModalOpen(false);
+                  }
+                }}
+              >
+                입사자 등록
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Existing Hires to Cohort Modal */}
+      {addExistingOpen && activeCohort && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="기존 입사자 기수 추가"
+          onClick={() => setAddExistingOpen(false)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>기존 입사자를 ‘{activeCohort.name}’에 추가</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setAddExistingOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+            {hiresOutsideCohort.map((h) => (
+              <label
+                key={h.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "7px 4px",
+                  borderBottom: "1px solid #edf1f5",
+                  fontSize: 13.5,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={existingPickIds.includes(h.id)}
+                  onChange={(e) =>
+                    setExistingPickIds((prev) =>
+                      e.target.checked
+                        ? [...prev, h.id]
+                        : prev.filter((id) => id !== h.id),
+                    )
+                  }
+                />
+                <span>
+                  <strong>{h.name}</strong> ({h.department} · {h.roleTitle})
+                </span>
+              </label>
+            ))}
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setAddExistingOpen(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                disabled={existingPickIds.length === 0}
+                onClick={async () => {
+                  const res = await addHiresToCohort(
+                    activeCohort.id,
+                    existingPickIds,
+                  );
+                  if (res.ok) setAddExistingOpen(false);
+                }}
+              >
+                기수에 추가 ({existingPickIds.length}명)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Role-Track Addon Configuration Modal */}
+      {addonDept && activeCohort && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${addonDept} 추가 교육 설정`}
+          onClick={() => setAddonDept(null)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>{addonDept} 직무별 추가 교육</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setAddonDept(null)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+            <label className="v4-field-label" htmlFor="addon-content-sel">
+              신규 배정에 연결할 게시 콘텐츠
+            </label>
+            <select
+              id="addon-content-sel"
+              className="v4-select"
+              value={addonContentId}
+              onChange={(e) => {
+                const cid = e.target.value;
+                setAddonContentId(cid);
+                const c = publishedContents.find((x) => x.id === cid);
+                if (c) setAddonTitle(c.title);
+              }}
+            >
+              <option value="">추가 교육 없음</option>
+              {publishedContents.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title} (v{c.version})
+                </option>
+              ))}
+            </select>
+            {addonContentId && (
+              <>
+                <label className="v4-field-label" htmlFor="addon-title-inp">
+                  표시 활동 이름
+                </label>
+                <input
+                  id="addon-title-inp"
+                  className="v4-input"
+                  value={addonTitle}
+                  onChange={(e) => setAddonTitle(e.target.value)}
+                />
+                <label className="v4-field-label" htmlFor="addon-zone-sel">
+                  연결 가상 공간
+                </label>
+                <select
+                  id="addon-zone-sel"
+                  className="v4-select"
+                  value={addonZone}
+                  onChange={(e) => setAddonZone(e.target.value as ZoneId)}
+                >
+                  <option value="team-library">
+                    {zoneLabel("team-library")}
+                  </option>
+                  <option value="ops-board">{zoneLabel("ops-board")}</option>
+                  <option value="handoff-lounge">
+                    {zoneLabel("handoff-lounge")}
+                  </option>
+                </select>
+              </>
+            )}
+            <div className="v4-hint-box">
+              직무별 추가 교육은 새로 배정되는 해당 부서 입사자에게만 추가되며,
+              기존 배정자의 스냅샷 및 이수 기록은 유지됩니다.
+            </div>
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setAddonDept(null)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={async () => {
+                  const res = await setCohortRoleAddon(
+                    activeCohort.id,
+                    addonDept,
+                    addonContentId || null,
+                    addonTitle || null,
+                    addonZone,
+                  );
+                  if (res.ok) setAddonDept(null);
+                }}
+              >
+                추가 교육 설정 저장
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

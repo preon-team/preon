@@ -4,7 +4,41 @@ export type ContentStatus = "draft" | "approved" | "published";
 export type StageId = "day1" | "week1" | "month1";
 export type ZoneId =
   "lobby" | "team-library" | "ops-board" | "handoff-lounge" | "auditorium";
+export type SpaceSpotId =
+  | "lobby"
+  | "hr-office"
+  | "team-library"
+  | "break-lounge"
+  | "ops-board"
+  | "handoff-lounge";
 export type OjtCode = "OJT-01" | "OJT-16" | "OJT-27";
+
+export type ActivityType =
+  | "auditorium"
+  | "office_explore"
+  | "online_learning"
+  | "offline_training"
+  | "team_meeting"
+  | "ojt_mission"
+  | "project_task";
+
+export type DeliveryMode = "online" | "offline" | "hybrid";
+
+export type CompletionPolicy =
+  | "learning_pass"
+  | "auditorium_sessions"
+  | "office_visit_pass"
+  | "ojt_pass"
+  | "admin_attendance"
+  | "admin_review";
+
+export interface ProgramStage {
+  id: string;
+  title: string;
+  dayOffset: number;
+  durationDays: number;
+  legacyStageId: StageId;
+}
 
 export interface LearningChoice {
   id: string;
@@ -60,6 +94,64 @@ export interface JourneyActivity {
   ojtCode?: OjtCode | undefined;
   required: boolean;
   zoneId: ZoneId;
+  // v4 Onboarding Builder structured metadata
+  stageKey?: string | undefined;
+  activityType?: ActivityType | undefined;
+  deliveryMode?: DeliveryMode | undefined;
+  dayOffset?: number | undefined;
+  startTime?: string | undefined;
+  durationMinutes?: number | undefined;
+  ownerName?: string | undefined;
+  locationLabel?: string | undefined;
+  completionPolicy?: CompletionPolicy | undefined;
+  auditoriumCourseId?: string | undefined;
+  description?: string | undefined;
+}
+
+export interface VirtualSpaceOverride {
+  roomId: SpaceSpotId;
+  label: string;
+  shortTag: string;
+  detail: string;
+  npcName: string;
+  linkedContentId: string | null;
+  linkedOjtCode: OjtCode | null;
+  guideMessage: string;
+  visible: boolean;
+}
+
+export interface AuditoriumSessionItem {
+  id: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  format: "video" | "slides" | "mission" | "summary";
+  headline: string;
+  leadCopy: string;
+  bullets: string[];
+  linkedContentId?: string | null | undefined;
+  required: boolean;
+  guideMessage: string;
+}
+
+export interface AuditoriumCourseConfig {
+  id: string;
+  title: string;
+  ownerName: string;
+  objective: string;
+  linkedContentId: string;
+  required: boolean;
+  completionRule: "all_required_and_practice" | "practice_only";
+  sessions: AuditoriumSessionItem[];
+}
+
+export interface VirtualSpaceState {
+  draftRooms: Record<string, VirtualSpaceOverride>;
+  publishedRooms: Record<string, VirtualSpaceOverride>;
+  draftCourses: Record<string, AuditoriumCourseConfig>;
+  publishedCourses: Record<string, AuditoriumCourseConfig>;
+  dirty: boolean;
+  lastPublishedAt: string | null;
 }
 
 export interface JourneyVersion {
@@ -68,6 +160,53 @@ export interface JourneyVersion {
   published: boolean;
   publishedAt: string | null;
   activities: JourneyActivity[];
+  // v4 optional program & snapshot metadata
+  programId?: string | undefined;
+  stages?: ProgramStage[] | undefined;
+  auditoriumCoursesSnapshot?:
+    Record<string, AuditoriumCourseConfig> | undefined;
+  spaceOverridesSnapshot?: Record<string, VirtualSpaceOverride> | undefined;
+}
+
+export interface OnboardingProgram {
+  id: string;
+  name: string;
+  description: string;
+  stages: ProgramStage[];
+  draftActivities: JourneyActivity[];
+  dirty: boolean;
+  savedAt: string | null;
+  publishedVersions: number[];
+}
+
+export interface CohortRoleAddon {
+  department: string;
+  extraContentId: string | null;
+  extraActivityTitle: string | null;
+  extraZoneId?: ZoneId | undefined;
+}
+
+export interface OnboardingCohort {
+  id: string;
+  name: string;
+  startDate: string;
+  status: "active" | "completed";
+  programId: string;
+  targetJourneyVersion: number | null;
+  hireIds: string[];
+  roleAddons: CohortRoleAddon[];
+  createdAt: string;
+}
+
+export interface AttendanceRecord {
+  key: string;
+  hireId: string;
+  assignedJourneyVersion: number;
+  activityId: string;
+  status: "pending" | "attended" | "absent" | "reviewed";
+  confirmedBy: string;
+  confirmedAt: string;
+  note?: string | undefined;
 }
 
 export type ScanState = "none" | "passed" | "failed";
@@ -125,8 +264,9 @@ export interface ChecklistItem {
 export interface CompletionRecord {
   activityId: string;
   completedAt: string;
-  channel: "journey" | "space";
+  channel: "journey" | "space" | "admin_attendance" | "admin_review";
   attempts: number;
+  confirmedBy?: string | undefined;
 }
 
 export interface LearningCheckpoint {
@@ -153,13 +293,7 @@ export interface TeamMemberProfile {
   helpWhen: string;
   firstDayTime: string;
   firstDayPlace: string;
-  officeSpotId:
-    | "lobby"
-    | "hr-office"
-    | "team-library"
-    | "break-lounge"
-    | "ops-board"
-    | "handoff-lounge";
+  officeSpotId: SpaceSpotId;
 }
 
 export interface OrgDepartment {
@@ -260,4 +394,11 @@ export interface DemoState {
   documents: HireDocument[];
   learningCheckpoints: Record<string, LearningCheckpoint>;
   auditLogs: AuditEvent[];
+  // v4 Onboarding Builder unified state (single-store, backwards-compatible)
+  programs: OnboardingProgram[];
+  activeProgramId: string;
+  virtualSpaces: VirtualSpaceState;
+  cohorts: OnboardingCohort[];
+  attendanceRecords: Record<string, AttendanceRecord>;
+  synchronousSeats: Record<string, Record<string, string>>;
 }

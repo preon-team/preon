@@ -1,251 +1,1685 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import type { StageId, ZoneId } from "../demo/contracts";
-import { contentStatusLabel, stageLabel, zoneLabel } from "../demo/helpers";
+import {
+  IconAuditorium,
+  IconBook,
+  IconBuilder,
+  IconCalendar,
+  IconDocument,
+  IconOffice,
+  IconPlay,
+  IconUsers,
+} from "../components/Icons";
+import type {
+  ActivityType,
+  CompletionPolicy,
+  DeliveryMode,
+  JourneyActivity,
+  ProgramStage,
+  ZoneId,
+} from "../demo/contracts";
+import { validateProgramForPublish } from "../demo/engine";
+import {
+  ACTIVITY_TYPE_CATALOG,
+  activityTypeLabel,
+  completionPolicyLabel,
+  deliveryModeLabel,
+  isHireAssigned,
+  resolveActivityMeta,
+  zoneLabel,
+} from "../demo/helpers";
 import { useDemo } from "../demo/store";
+
+const ALL_POLICIES: CompletionPolicy[] = [
+  "auditorium_sessions",
+  "office_visit_pass",
+  "learning_pass",
+  "ojt_pass",
+  "admin_attendance",
+  "admin_review",
+];
+
+const ALL_ZONES: ZoneId[] = [
+  "auditorium",
+  "lobby",
+  "team-library",
+  "ops-board",
+  "handoff-lounge",
+];
+
+function renderActivitySymbol(type: ActivityType) {
+  const toneClass =
+    type === "auditorium" || type === "online_learning"
+      ? "v4-badge-blue"
+      : type === "office_explore" ||
+          type === "offline_training" ||
+          type === "team_meeting"
+        ? "v4-badge-green"
+        : "v4-badge-purple";
+
+  let icon = <IconPlay size={15} />;
+  if (type === "auditorium") icon = <IconAuditorium size={15} />;
+  else if (type === "office_explore") icon = <IconOffice size={15} />;
+  else if (type === "offline_training") icon = <IconBook size={15} />;
+  else if (type === "team_meeting") icon = <IconUsers size={15} />;
+  else if (type === "ojt_mission") icon = <IconDocument size={15} />;
+  else if (type === "project_task") icon = <IconBuilder size={15} />;
+
+  return <span className={`v4-symbol ${toneClass}`}>{icon}</span>;
+}
+
+function modeBadgeClass(mode: DeliveryMode): string {
+  if (mode === "online") return "v4-badge-online";
+  if (mode === "offline") return "v4-badge-offline";
+  return "v4-badge-hybrid";
+}
+
+function computePreviewCoords(count: number): { x: number; y: number }[] {
+  const base = [
+    { x: 11, y: 74 },
+    { x: 26, y: 58 },
+    { x: 42, y: 56 },
+    { x: 58, y: 46 },
+    { x: 74, y: 42 },
+    { x: 88, y: 34 },
+  ];
+  if (count <= 1) return [base[0]!];
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const t = i / (count - 1);
+    const scaled = t * (base.length - 1);
+    const seg = Math.min(Math.floor(scaled), base.length - 2);
+    const localT = scaled - seg;
+    const p0 = base[seg]!;
+    const p1 = base[seg + 1]!;
+    pts.push({
+      x: Math.round((p0.x + (p1.x - p0.x) * localT) * 10) / 10,
+      y: Math.round((p0.y + (p1.y - p0.y) * localT) * 10) / 10,
+    });
+  }
+  return pts;
+}
 
 export function AdminJourneyView() {
   const {
     state,
-    addActivityToDraftJourney,
-    toggleDraftActivityRequired,
-    updateDraftActivityZone,
-    removeDraftActivity,
-    publishDraftJourney,
+    selectProgram,
+    createProgram,
+    duplicateProgram,
+    renameProgram,
+    addProgramStage,
+    updateProgramStage,
+    deleteProgramStage,
+    moveProgramStage,
+    addBuilderActivity,
+    updateBuilderActivity,
+    duplicateBuilderActivity,
+    removeBuilderActivity,
+    moveBuilderActivity,
+    saveActiveProgramDraft,
+    publishActiveProgram,
   } = useDemo();
 
-  const publishedContents = state.contents.filter(
-    (c) => c.status === "published",
+  const activeProgram =
+    state.programs.find((p) => p.id === state.activeProgramId) ??
+    state.programs[0]!;
+
+  const publishedContents = useMemo(
+    () => state.contents.filter((c) => c.status === "published"),
+    [state.contents],
   );
-  const unpublishedContents = state.contents.filter(
-    (c) => c.status !== "published",
+  const auditoriumCourses = useMemo(
+    () => Object.values(state.virtualSpaces.draftCourses),
+    [state.virtualSpaces.draftCourses],
   );
 
-  const [selectedContentId, setSelectedContentId] = useState(
-    publishedContents[0]?.id ?? "",
+  const [libTab, setLibTab] = useState<"types" | "contents">("types");
+  const [libSearch, setLibSearch] = useState("");
+  const [targetStageKey, setTargetStageKey] = useState<string>(
+    activeProgram.stages[0]?.id ?? "",
   );
-  const [stageId, setStageId] = useState<StageId>("week1");
-  const [zoneId, setZoneId] = useState<ZoneId>("team-library");
-  const [required, setRequired] = useState(true);
-  const [journeyTitle, setJourneyTitle] = useState(state.draftJourney.title);
+  const [selectedActivityId, setSelectedActivityId] = useState<string>(
+    activeProgram.draftActivities[0]?.id ?? "",
+  );
+  const [dropOverStageId, setDropOverStageId] = useState<string | null>(null);
 
+  // Modals
+  const [programModal, setProgramModal] = useState<"create" | "rename" | null>(
+    null,
+  );
+  const [progNameInput, setProgNameInput] = useState("");
+  const [progDescInput, setProgDescInput] = useState("");
+
+  const [stageModal, setStageModal] = useState<{
+    mode: "add" | "edit";
+    stage?: ProgramStage | undefined;
+  } | null>(null);
+  const [stageTitleInput, setStageTitleInput] = useState("");
+  const [stageDayInput, setStageDayInput] = useState(0);
+  const [stageDurInput, setStageDurInput] = useState(1);
+
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewSelectedIdx, setPreviewSelectedIdx] = useState(0);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [publishTitleInput, setPublishTitleInput] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Sync stage & activity selection cleanly when switching programs
   useEffect(() => {
-    if (!publishedContents.some((c) => c.id === selectedContentId)) {
-      setSelectedContentId(publishedContents[0]?.id ?? "");
+    if (!activeProgram.stages.some((s) => s.id === targetStageKey)) {
+      setTargetStageKey(activeProgram.stages[0]?.id ?? "");
     }
-  }, [publishedContents, selectedContentId]);
+    if (
+      !activeProgram.draftActivities.some((a) => a.id === selectedActivityId)
+    ) {
+      setSelectedActivityId(activeProgram.draftActivities[0]?.id ?? "");
+    }
+  }, [activeProgram, selectedActivityId, targetStageKey]);
 
-  useEffect(() => {
-    setJourneyTitle(state.draftJourney.title);
-  }, [state.draftJourney.version, state.draftJourney.title]);
+  const selectedActivity =
+    activeProgram.draftActivities.find((a) => a.id === selectedActivityId) ??
+    null;
 
-  const requiredCount = state.draftJourney.activities.filter(
-    (a) => a.required,
-  ).length;
+  const selectedMeta = selectedActivity
+    ? resolveActivityMeta(selectedActivity)
+    : null;
+
+  const activitiesForStage = (stage: ProgramStage): JourneyActivity[] => {
+    const firstStageId = activeProgram.stages[0]?.id;
+    return activeProgram.draftActivities.filter((act) => {
+      if (act.stageKey) {
+        if (activeProgram.stages.some((s) => s.id === act.stageKey)) {
+          return act.stageKey === stage.id;
+        }
+      }
+      const matched = activeProgram.stages.find(
+        (s) => s.legacyStageId === act.stageId,
+      );
+      return (matched?.id ?? firstStageId) === stage.id;
+    });
+  };
+
+  const filteredTypes = useMemo(() => {
+    const q = libSearch.trim().toLowerCase();
+    if (!q) return ACTIVITY_TYPE_CATALOG;
+    return ACTIVITY_TYPE_CATALOG.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q),
+    );
+  }, [libSearch]);
+
+  const filteredContents = useMemo(() => {
+    const q = libSearch.trim().toLowerCase();
+    if (!q) return publishedContents;
+    return publishedContents.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) ||
+        c.sourceTitle.toLowerCase().includes(q) ||
+        (c.ojtCode?.toLowerCase().includes(q) ?? false),
+    );
+  }, [libSearch, publishedContents]);
+
+  const publishErrors = useMemo(
+    () => validateProgramForPublish(state, activeProgram),
+    [activeProgram, state],
+  );
+
+  const assignedHireCount = useMemo(
+    () => state.hires.filter(isHireAssigned).length,
+    [state.hires],
+  );
+
+  const programVersions = useMemo(
+    () =>
+      state.publishedJourneys.filter(
+        (j) =>
+          j.programId === activeProgram.id ||
+          activeProgram.publishedVersions.includes(j.version),
+      ),
+    [
+      activeProgram.id,
+      activeProgram.publishedVersions,
+      state.publishedJourneys,
+    ],
+  );
+
+  const latestVersionNum =
+    programVersions[0]?.version ?? state.publishedJourneys[0]?.version ?? 1;
+
+  // Drag-and-drop handlers (also paired with explicit click/button alternatives!)
+  function handleLibDragStart(
+    ev: DragEvent,
+    payload:
+      | { kind: "type"; activityType: ActivityType }
+      | { kind: "content"; contentId: string },
+  ) {
+    ev.dataTransfer.setData("application/json", JSON.stringify(payload));
+    ev.dataTransfer.effectAllowed = "copy";
+  }
+
+  function handleActivityDragStart(ev: DragEvent, activityId: string) {
+    ev.dataTransfer.setData(
+      "application/json",
+      JSON.stringify({ kind: "move", activityId }),
+    );
+    ev.dataTransfer.effectAllowed = "move";
+  }
+
+  async function handleStageDrop(
+    ev: DragEvent,
+    stageId: string,
+    beforeActivityId?: string | null,
+  ) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    setDropOverStageId(null);
+    const raw = ev.dataTransfer.getData("application/json");
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw) as
+        | { kind: "type"; activityType: ActivityType }
+        | { kind: "content"; contentId: string }
+        | { kind: "move"; activityId: string };
+      if (data.kind === "type") {
+        await addBuilderActivity({
+          activityType: data.activityType,
+          stageKey: stageId,
+        });
+      } else if (data.kind === "content") {
+        const content = publishedContents.find((c) => c.id === data.contentId);
+        if (content) {
+          const inferredType: ActivityType = content.ojtCode
+            ? "ojt_mission"
+            : content.id === "cnt-welcome"
+              ? "auditorium"
+              : "online_learning";
+          await addBuilderActivity({
+            activityType: inferredType,
+            stageKey: stageId,
+            contentId: content.id,
+            title: content.title,
+          });
+        }
+      } else if (data.kind === "move") {
+        await moveBuilderActivity(data.activityId, stageId, beforeActivityId);
+        setSelectedActivityId(data.activityId);
+      }
+    } catch {
+      // ignore malformed drop payload
+    }
+  }
+
+  async function handleMoveSelectedInStage(direction: "up" | "down") {
+    if (!selectedActivity) return;
+    const stageId =
+      selectedActivity.stageKey ?? activeProgram.stages[0]?.id ?? "";
+    const stage = activeProgram.stages.find((s) => s.id === stageId);
+    if (!stage) return;
+    const list = activitiesForStage(stage);
+    const idx = list.findIndex((a) => a.id === selectedActivity.id);
+    if (idx < 0) return;
+    if (direction === "up" && idx > 0) {
+      await moveBuilderActivity(
+        selectedActivity.id,
+        stage.id,
+        list[idx - 1]!.id,
+      );
+    } else if (direction === "down" && idx < list.length - 1) {
+      const afterTarget = list[idx + 2]?.id ?? null;
+      await moveBuilderActivity(selectedActivity.id, stage.id, afterTarget);
+    }
+  }
+
+  function openCreateProgramModal() {
+    setProgNameInput("");
+    setProgDescInput("");
+    setProgramModal("create");
+  }
+
+  function openRenameProgramModal() {
+    setProgNameInput(activeProgram.name);
+    setProgDescInput(activeProgram.description);
+    setProgramModal("rename");
+  }
+
+  async function handleSubmitProgramModal() {
+    if (programModal === "create") {
+      const res = await createProgram(progNameInput, progDescInput);
+      if (res.ok) setProgramModal(null);
+    } else if (programModal === "rename") {
+      const res = await renameProgram(
+        activeProgram.id,
+        progNameInput,
+        progDescInput,
+      );
+      if (res.ok) setProgramModal(null);
+    }
+  }
+
+  function openAddStageModal() {
+    const lastStage = activeProgram.stages[activeProgram.stages.length - 1];
+    const nextDay = lastStage
+      ? lastStage.dayOffset + lastStage.durationDays
+      : 0;
+    setStageTitleInput("");
+    setStageDayInput(nextDay);
+    setStageDurInput(1);
+    setStageModal({ mode: "add" });
+  }
+
+  function openEditStageModal(stage: ProgramStage) {
+    setStageTitleInput(stage.title);
+    setStageDayInput(stage.dayOffset);
+    setStageDurInput(stage.durationDays);
+    setStageModal({ mode: "edit", stage });
+  }
+
+  async function handleSubmitStageModal() {
+    if (!stageModal) return;
+    const res =
+      stageModal.mode === "add"
+        ? await addProgramStage(stageTitleInput, stageDayInput, stageDurInput)
+        : await updateProgramStage(
+            stageModal.stage!.id,
+            stageTitleInput,
+            stageDayInput,
+            stageDurInput,
+          );
+    if (res.ok) setStageModal(null);
+  }
+
+  // Ordered activities for read-only Employee Journey Map preview
+  const orderedPreviewActivities = useMemo(() => {
+    const ordered: { stage: ProgramStage; act: JourneyActivity }[] = [];
+    for (const st of activeProgram.stages) {
+      const list = activeProgram.draftActivities.filter(
+        (a) => (a.stageKey ?? activeProgram.stages[0]?.id) === st.id,
+      );
+      for (const act of list) {
+        ordered.push({ stage: st, act });
+      }
+    }
+    return ordered;
+  }, [activeProgram.draftActivities, activeProgram.stages]);
+
+  const previewCoords = useMemo(
+    () => computePreviewCoords(Math.max(1, orderedPreviewActivities.length)),
+    [orderedPreviewActivities.length],
+  );
 
   return (
-    <div className="biz-stack">
-      <section className="biz-page-header">
+    <div className="v4-builder-page">
+      {/* Page Header matching Codex builder.png */}
+      <div className="v4-pagehead">
         <div>
-          <h1>온보딩 여정 관리</h1>
-          <p className="muted">
-            게시 완료된 교육·OJT 콘텐츠를 단계별로 배치하고 새 버전을
-            게시합니다. 새 버전 게시는 기존 입사자 배정에 영향을 주지 않습니다.
+          <div className="v4-pagehead-title">
+            <h1>{activeProgram.name}</h1>
+            <span
+              className={`v4-badge ${activeProgram.dirty ? "v4-badge-blue" : "v4-badge-green"}`}
+            >
+              {activeProgram.dirty ? "편집 초안" : "게시 완료"}
+            </span>
+          </div>
+          <p className="v4-pagehead-sub">
+            프로그램 편집기 · {activeProgram.stages.length}개 단계 · 활동{" "}
+            {activeProgram.draftActivities.length}개 · 필수{" "}
+            {activeProgram.draftActivities.filter((a) => a.required).length}개 ·
+            최신 게시 v{latestVersionNum}
+            {activeProgram.savedAt
+              ? ` · 저장됨 (${activeProgram.savedAt})`
+              : ""}
           </p>
         </div>
-        <div className="hero-actions">
+
+        <div className="v4-actions-bar">
           <button
             type="button"
-            className="btn btn-primary"
-            onClick={() => publishDraftJourney(journeyTitle)}
+            className="v4-btn"
+            onClick={() => void saveActiveProgramDraft()}
           >
-            새 여정 버전 게시 (필수 {requiredCount}개)
+            초안 저장
           </button>
-          <Link className="btn btn-secondary" to="/admin/hires">
-            입사자 배정으로 이동 →
-          </Link>
+          <button
+            type="button"
+            className="v4-btn"
+            onClick={() => setHistoryOpen(true)}
+          >
+            버전 이력 ({programVersions.length})
+          </button>
+          <button
+            type="button"
+            className="v4-btn"
+            onClick={() => {
+              setPreviewSelectedIdx(0);
+              setPreviewOpen(true);
+            }}
+          >
+            <IconPlay size={14} /> 입사자 미리보기
+          </button>
+          <button
+            type="button"
+            className="v4-btn v4-btn-primary"
+            onClick={() => {
+              setPublishTitleInput(
+                `${activeProgram.name} v${Math.max(0, ...state.publishedJourneys.map((j) => j.version)) + 1}`,
+              );
+              setPublishModalOpen(true);
+            }}
+          >
+            게시 검토
+          </button>
         </div>
-      </section>
+      </div>
 
-      {requiredCount === 0 && (
-        <div className="alert-banner alert-warn" role="alert">
-          <strong>게시 차단 상태:</strong> 필수 활동이 0개입니다. 최소 1개
-          이상의 활동을 ‘필수’로 지정해야 여정을 게시할 수 있습니다.
+      {/* Program Switcher & Lifecycle Toolbar */}
+      <div className="v4-program-bar" aria-label="온보딩 프로그램 선택 및 관리">
+        <span className="v4-eyebrow" style={{ marginBottom: 0 }}>
+          PROGRAM
+        </span>
+        <select
+          aria-label="편집할 온보딩 프로그램 선택"
+          className="v4-select v4-program-select"
+          value={activeProgram.id}
+          onChange={(e) => void selectProgram(e.target.value)}
+        >
+          {state.programs.map((prog) => (
+            <option key={prog.id} value={prog.id}>
+              {prog.name} ({prog.draftActivities.length}개 활동)
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="v4-btn v4-btn-compact"
+          onClick={openCreateProgramModal}
+        >
+          + 새 프로그램
+        </button>
+        <button
+          type="button"
+          className="v4-btn v4-btn-compact"
+          onClick={() => void duplicateProgram(activeProgram.id)}
+        >
+          복제
+        </button>
+        <button
+          type="button"
+          className="v4-btn v4-btn-compact"
+          onClick={openRenameProgramModal}
+        >
+          이름 변경
+        </button>
+        <Link
+          to="/admin/spaces?tab=auditorium"
+          className="v4-btn v4-btn-compact"
+          style={{ marginLeft: "auto" }}
+        >
+          <IconAuditorium size={14} /> 대강의장 세션 편집
+        </Link>
+        <Link to="/admin/schedule" className="v4-btn v4-btn-compact">
+          <IconCalendar size={14} /> 일정 미리보기
+        </Link>
+      </div>
+
+      {/* 3-Pane Workflow Designer Workspace */}
+      <div className="v4-builder-workspace">
+        {/* LEFT PANE: LIBRARY */}
+        <section className="v4-panel" aria-label="활동 라이브러리">
+          <header className="v4-panelhead">
+            <div>
+              <div className="v4-eyebrow">Library</div>
+              <h2>활동 라이브러리</h2>
+            </div>
+          </header>
+
+          <div className="v4-pad">
+            <div className="v4-seg" role="tablist" aria-label="라이브러리 탭">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={libTab === "types"}
+                className={`v4-seg-btn ${libTab === "types" ? "v4-seg-btn-active" : ""}`}
+                onClick={() => setLibTab("types")}
+              >
+                활동 유형
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={libTab === "contents"}
+                className={`v4-seg-btn ${libTab === "contents" ? "v4-seg-btn-active" : ""}`}
+                onClick={() => setLibTab("contents")}
+              >
+                게시 콘텐츠 ({publishedContents.length})
+              </button>
+            </div>
+
+            <label className="v4-field-label" htmlFor="v4-lib-search">
+              검색
+            </label>
+            <input
+              id="v4-lib-search"
+              type="search"
+              className="v4-input"
+              placeholder="활동 유형 또는 콘텐츠 검색..."
+              value={libSearch}
+              onChange={(e) => setLibSearch(e.target.value)}
+            />
+
+            <label className="v4-field-label" htmlFor="v4-lib-stage">
+              클릭 시 추가할 단계
+            </label>
+            <select
+              id="v4-lib-stage"
+              className="v4-select"
+              value={targetStageKey}
+              onChange={(e) => setTargetStageKey(e.target.value)}
+            >
+              {activeProgram.stages.map((st, i) => (
+                <option key={st.id} value={st.id}>
+                  STEP {String(i + 1).padStart(2, "0")} · {st.title}
+                </option>
+              ))}
+            </select>
+
+            <div style={{ marginTop: 10 }}>
+              {libTab === "types" ? (
+                filteredTypes.map((item) => (
+                  <button
+                    key={item.type}
+                    type="button"
+                    draggable
+                    onDragStart={(ev) =>
+                      handleLibDragStart(ev, {
+                        kind: "type",
+                        activityType: item.type,
+                      })
+                    }
+                    onClick={() =>
+                      void addBuilderActivity({
+                        activityType: item.type,
+                        stageKey:
+                          targetStageKey || activeProgram.stages[0]?.id || "",
+                      })
+                    }
+                    className="v4-lib-tool"
+                    title={`${item.label} 추가 (클릭 또는 단계로 드래그)`}
+                  >
+                    {renderActivitySymbol(item.type)}
+                    <span className="v4-lib-tool-copy">
+                      <strong>{item.label}</strong>
+                      <small>
+                        {deliveryModeLabel(item.defaultMode)} ·{" "}
+                        {item.defaultDuration}분
+                      </small>
+                    </span>
+                    <span className="v4-lib-plus" aria-hidden="true">
+                      +
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <>
+                  {filteredContents.map((content) => {
+                    const inferredType: ActivityType = content.ojtCode
+                      ? "ojt_mission"
+                      : content.id === "cnt-welcome"
+                        ? "auditorium"
+                        : "online_learning";
+                    return (
+                      <button
+                        key={content.id}
+                        type="button"
+                        draggable
+                        onDragStart={(ev) =>
+                          handleLibDragStart(ev, {
+                            kind: "content",
+                            contentId: content.id,
+                          })
+                        }
+                        onClick={() =>
+                          void addBuilderActivity({
+                            activityType: inferredType,
+                            stageKey:
+                              targetStageKey ||
+                              activeProgram.stages[0]?.id ||
+                              "",
+                            contentId: content.id,
+                            title: content.title,
+                          })
+                        }
+                        className="v4-lib-tool"
+                      >
+                        {renderActivitySymbol(inferredType)}
+                        <span className="v4-lib-tool-copy">
+                          <strong>{content.title}</strong>
+                          <small>
+                            {content.ojtCode ?? `${content.kind}유형`} · v
+                            {content.version} 게시됨
+                          </small>
+                        </span>
+                        <span className="v4-lib-plus" aria-hidden="true">
+                          +
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <div style={{ marginTop: 10 }}>
+                    <Link
+                      to="/admin/studio"
+                      className="v4-btn v4-btn-compact v4-btn-full"
+                    >
+                      교육 스튜디오에서 새 콘텐츠 제작 →
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="v4-hint-box">
+              활동을 클릭해 선택한 단계에 바로 추가하거나, 원하는 단계 카드로
+              드래그해 배치하세요.
+            </div>
+          </div>
+        </section>
+
+        {/* CENTER PANE: CURRICULUM CANVAS */}
+        <section
+          className="v4-panel v4-canvas"
+          aria-label="온보딩 커리큘럼 캔버스"
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 14,
+              gap: 10,
+            }}
+          >
+            <div>
+              <div className="v4-eyebrow">Curriculum</div>
+              <h2 style={{ margin: 0, fontSize: 17 }}>커리큘럼 캔버스</h2>
+            </div>
+            <button
+              type="button"
+              className="v4-btn v4-btn-compact"
+              onClick={openAddStageModal}
+            >
+              + 단계 추가
+            </button>
+          </div>
+
+          {activeProgram.stages.map((stage, stageIdx) => {
+            const stageActs = activitiesForStage(stage);
+            const isOver = dropOverStageId === stage.id;
+            const dayLabel =
+              stage.dayOffset < 0
+                ? `입사 ${Math.abs(stage.dayOffset)}일 전`
+                : `입사 ${stage.dayOffset + 1}일차`;
+
+            return (
+              <section
+                key={stage.id}
+                className={`v4-stage-card ${isOver ? "v4-stage-drop-over" : ""}`}
+                onDragOver={(ev) => {
+                  ev.preventDefault();
+                  setDropOverStageId(stage.id);
+                }}
+                onDragLeave={() => {
+                  if (dropOverStageId === stage.id) setDropOverStageId(null);
+                }}
+                onDrop={(ev) => void handleStageDrop(ev, stage.id, null)}
+                aria-label={`${stage.title} 단계`}
+              >
+                <div className="v4-stage-head">
+                  <span className="v4-step-tag">
+                    STEP {String(stageIdx + 1).padStart(2, "0")}
+                  </span>
+                  <strong>{stage.title}</strong>
+                  <span className="v4-stage-meta">
+                    {dayLabel}
+                    {stage.durationDays > 1
+                      ? ` · ${stage.durationDays}일간`
+                      : ""}
+                  </span>
+                  <span className="v4-stage-meta">
+                    · {stageActs.length}개 활동
+                  </span>
+
+                  <div className="v4-stage-actions">
+                    <button
+                      type="button"
+                      className="v4-btn v4-btn-compact v4-btn-quiet"
+                      disabled={stageIdx === 0}
+                      onClick={() => void moveProgramStage(stage.id, "up")}
+                      aria-label={`${stage.title} 위로 이동`}
+                      title="단계 위로 이동"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="v4-btn v4-btn-compact v4-btn-quiet"
+                      disabled={stageIdx === activeProgram.stages.length - 1}
+                      onClick={() => void moveProgramStage(stage.id, "down")}
+                      aria-label={`${stage.title} 아래로 이동`}
+                      title="단계 아래로 이동"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="v4-btn v4-btn-compact v4-btn-quiet"
+                      onClick={() => openEditStageModal(stage)}
+                    >
+                      편집
+                    </button>
+                    {activeProgram.stages.length > 1 && (
+                      <button
+                        type="button"
+                        className="v4-btn v4-btn-compact v4-btn-quiet"
+                        onClick={() => void deleteProgramStage(stage.id)}
+                        aria-label={`${stage.title} 삭제`}
+                      >
+                        삭제
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="v4-act-list">
+                  {stageActs.length === 0 ? (
+                    <div className="v4-empty-drop">
+                      좌측 라이브러리에서 활동을 클릭하거나 이 영역으로 끌어
+                      놓으세요.
+                    </div>
+                  ) : (
+                    stageActs.map((act) => {
+                      const meta = resolveActivityMeta(act);
+                      const isSel = act.id === selectedActivityId;
+                      return (
+                        <button
+                          key={act.id}
+                          type="button"
+                          draggable
+                          onDragStart={(ev) =>
+                            handleActivityDragStart(ev, act.id)
+                          }
+                          onDragOver={(ev) => ev.preventDefault()}
+                          onDrop={(ev) =>
+                            void handleStageDrop(ev, stage.id, act.id)
+                          }
+                          onClick={() => {
+                            setSelectedActivityId(act.id);
+                            setTargetStageKey(stage.id);
+                          }}
+                          className={`v4-act-card ${isSel ? "v4-act-card-selected" : ""}`}
+                          aria-pressed={isSel}
+                        >
+                          <span className="v4-drag-handle" aria-hidden="true">
+                            ⠿
+                          </span>
+                          {renderActivitySymbol(meta.activityType)}
+                          <span className="v4-act-body">
+                            <strong>{act.title}</strong>
+                            <small>
+                              {meta.locationLabel} · {meta.startTime} ·{" "}
+                              {meta.durationMinutes}분 · {meta.ownerName}
+                            </small>
+                          </span>
+                          <span className="v4-act-badges">
+                            <span
+                              className={`v4-badge ${modeBadgeClass(meta.deliveryMode)}`}
+                            >
+                              {deliveryModeLabel(meta.deliveryMode)}
+                            </span>
+                            <span className="v4-badge">
+                              {act.required ? "필수" : "선택"}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </section>
+
+        {/* RIGHT PANE: ACTIVITY INSPECTOR */}
+        <aside className="v4-panel" aria-label="활동 상세 설정">
+          <header className="v4-panelhead">
+            <div>
+              <div className="v4-eyebrow">Inspector</div>
+              <h2>활동 상세 설정</h2>
+            </div>
+          </header>
+
+          <div className="v4-pad">
+            {selectedActivity && selectedMeta ? (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginBottom: 12,
+                  }}
+                >
+                  {renderActivitySymbol(selectedMeta.activityType)}
+                  <div>
+                    <strong style={{ display: "block", fontSize: 14 }}>
+                      {activityTypeLabel(selectedMeta.activityType)}
+                    </strong>
+                    <small style={{ fontSize: 11.5, color: "#586c7d" }}>
+                      활동 ID: {selectedActivity.id}
+                    </small>
+                  </div>
+                </div>
+
+                <label className="v4-field-label" htmlFor="insp-title">
+                  활동 이름
+                </label>
+                <input
+                  id="insp-title"
+                  className="v4-input"
+                  value={selectedActivity.title}
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      title: e.target.value,
+                    })
+                  }
+                />
+
+                <div className="v4-form-row-2">
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-type">
+                      활동 유형
+                    </label>
+                    <select
+                      id="insp-type"
+                      className="v4-select"
+                      value={selectedMeta.activityType}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          activityType: e.target.value as ActivityType,
+                        })
+                      }
+                    >
+                      {ACTIVITY_TYPE_CATALOG.map((item) => (
+                        <option key={item.type} value={item.type}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-mode">
+                      진행 방식
+                    </label>
+                    <select
+                      id="insp-mode"
+                      className="v4-select"
+                      value={selectedMeta.deliveryMode}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          deliveryMode: e.target.value as DeliveryMode,
+                        })
+                      }
+                    >
+                      <option value="online">온라인</option>
+                      <option value="offline">오프라인</option>
+                      <option value="hybrid">혼합</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label className="v4-field-label" htmlFor="insp-stage">
+                  교육 단계
+                </label>
+                <select
+                  id="insp-stage"
+                  className="v4-select"
+                  value={
+                    selectedActivity.stageKey ??
+                    activeProgram.stages[0]?.id ??
+                    ""
+                  }
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      stageKey: e.target.value,
+                    })
+                  }
+                >
+                  {activeProgram.stages.map((st, idx) => (
+                    <option key={st.id} value={st.id}>
+                      STEP {String(idx + 1).padStart(2, "0")} · {st.title}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="v4-field-label" htmlFor="insp-content">
+                  연결 교육 콘텐츠 (게시 완료본)
+                </label>
+                <select
+                  id="insp-content"
+                  className="v4-select"
+                  value={selectedActivity.contentId}
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      contentId: e.target.value,
+                    })
+                  }
+                >
+                  {publishedContents.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title} (v{c.version})
+                    </option>
+                  ))}
+                </select>
+
+                {selectedMeta.activityType === "auditorium" && (
+                  <>
+                    <label className="v4-field-label" htmlFor="insp-aud-course">
+                      연결 대강의장 세션 과정
+                    </label>
+                    <select
+                      id="insp-aud-course"
+                      className="v4-select"
+                      value={
+                        selectedActivity.auditoriumCourseId ?? "course-welcome"
+                      }
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          auditoriumCourseId: e.target.value,
+                        })
+                      }
+                    >
+                      {auditoriumCourses.map((course) => (
+                        <option key={course.id} value={course.id}>
+                          {course.title} ({course.sessions.length}세션)
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ marginTop: 6 }}>
+                      <Link
+                        to={`/admin/spaces?tab=auditorium&course=${selectedActivity.auditoriumCourseId ?? "course-welcome"}`}
+                        className="v4-btn v4-btn-compact v4-btn-full"
+                      >
+                        이 과정의 LED 세션 편집하기 →
+                      </Link>
+                    </div>
+                  </>
+                )}
+
+                <label className="v4-field-label" htmlFor="insp-policy">
+                  완료 조건 (시스템 검증 정책)
+                </label>
+                <select
+                  id="insp-policy"
+                  className="v4-select"
+                  value={selectedMeta.completionPolicy}
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      completionPolicy: e.target.value as CompletionPolicy,
+                    })
+                  }
+                >
+                  {ALL_POLICIES.map((pol) => (
+                    <option key={pol} value={pol}>
+                      {completionPolicyLabel(pol)}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="v4-form-row-2">
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-day">
+                      교육 시점 (입사일 +N일)
+                    </label>
+                    <input
+                      id="insp-day"
+                      type="number"
+                      className="v4-input"
+                      value={selectedMeta.dayOffset}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          dayOffset: Number(e.target.value) || 0,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-time">
+                      시작 시각
+                    </label>
+                    <input
+                      id="insp-time"
+                      type="time"
+                      className="v4-input"
+                      value={selectedMeta.startTime}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          startTime: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="v4-form-row-2">
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-dur">
+                      예상 소요 (분)
+                    </label>
+                    <input
+                      id="insp-dur"
+                      type="number"
+                      min={5}
+                      step={5}
+                      className="v4-input"
+                      value={selectedMeta.durationMinutes}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          durationMinutes: Number(e.target.value) || 30,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="v4-field-label" htmlFor="insp-zone">
+                      연결 가상 공간
+                    </label>
+                    <select
+                      id="insp-zone"
+                      className="v4-select"
+                      value={selectedActivity.zoneId}
+                      onChange={(e) =>
+                        void updateBuilderActivity(selectedActivity.id, {
+                          zoneId: e.target.value as ZoneId,
+                        })
+                      }
+                    >
+                      {ALL_ZONES.map((z) => (
+                        <option key={z} value={z}>
+                          {zoneLabel(z)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <label className="v4-field-label" htmlFor="insp-loc">
+                  실제 장소 / 공간 표기
+                </label>
+                <input
+                  id="insp-loc"
+                  className="v4-input"
+                  value={selectedMeta.locationLabel}
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      locationLabel: e.target.value,
+                    })
+                  }
+                />
+
+                <label className="v4-field-label" htmlFor="insp-owner">
+                  담당자
+                </label>
+                <input
+                  id="insp-owner"
+                  className="v4-input"
+                  value={selectedMeta.ownerName}
+                  onChange={(e) =>
+                    void updateBuilderActivity(selectedActivity.id, {
+                      ownerName: e.target.value,
+                    })
+                  }
+                />
+
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTop: "1px solid #e6ebf0",
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedActivity.required}
+                    onChange={(e) =>
+                      void updateBuilderActivity(selectedActivity.id, {
+                        required: e.target.checked,
+                      })
+                    }
+                  />
+                  필수 활동으로 지정 (진도 분모 포함)
+                </label>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTop: "1px solid #e6ebf0",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact"
+                    onClick={() => void handleMoveSelectedInStage("up")}
+                    aria-label="활동 위로 이동"
+                  >
+                    ↑ 위로
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact"
+                    onClick={() => void handleMoveSelectedInStage("down")}
+                    aria-label="활동 아래로 이동"
+                  >
+                    ↓ 아래로
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact"
+                    onClick={() =>
+                      void duplicateBuilderActivity(selectedActivity.id)
+                    }
+                  >
+                    복제
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn v4-btn-compact v4-btn-danger"
+                    style={{ marginLeft: "auto" }}
+                    onClick={() =>
+                      void removeBuilderActivity(selectedActivity.id)
+                    }
+                  >
+                    삭제
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="muted" style={{ fontSize: 13 }}>
+                캔버스에서 활동을 선택하면 상세 설정을 편집할 수 있습니다.
+              </p>
+            )}
+
+            <div className="v4-hint-box">
+              게시한 변경 사항은 기존 배정자({assignedHireCount}명)의 스냅샷을
+              덮어쓰지 않고, 새로 배정하는 입사자 및 기수에 적용됩니다.
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Create / Rename Program Modal */}
+      {programModal && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            programModal === "create"
+              ? "새 온보딩 프로그램 생성"
+              : "프로그램 이름 변경"
+          }
+          onClick={() => setProgramModal(null)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>
+                {programModal === "create"
+                  ? "새 온보딩 프로그램 생성"
+                  : "프로그램 이름 및 설명 변경"}
+              </h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setProgramModal(null)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+            <label className="v4-field-label" htmlFor="prog-modal-name">
+              프로그램 이름
+            </label>
+            <input
+              id="prog-modal-name"
+              className="v4-input"
+              placeholder="예: 2026 하반기 신입 공채 온보딩"
+              value={progNameInput}
+              onChange={(e) => setProgNameInput(e.target.value)}
+            />
+            <label className="v4-field-label" htmlFor="prog-modal-desc">
+              프로그램 설명
+            </label>
+            <textarea
+              id="prog-modal-desc"
+              className="v4-textarea"
+              placeholder="대상 직군, 운영 기간, 온라인·오프라인 구성 요약을 입력하세요."
+              value={progDescInput}
+              onChange={(e) => setProgDescInput(e.target.value)}
+            />
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setProgramModal(null)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={() => void handleSubmitProgramModal()}
+              >
+                {programModal === "create" ? "프로그램 생성" : "변경 저장"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="two-col-grid">
-        <section className="biz-card">
-          <h2>게시 완료 콘텐츠 추가</h2>
-          <form
-            className="form-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addActivityToDraftJourney(
-                selectedContentId,
-                stageId,
-                zoneId,
-                required,
-              );
-            }}
-          >
-            <label className="field">
-              <span>게시 완료 콘텐츠 ({publishedContents.length}개)</span>
-              <select
-                value={selectedContentId}
-                onChange={(e) => setSelectedContentId(e.target.value)}
+      {/* Add / Edit Stage Modal */}
+      {stageModal && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            stageModal.mode === "add" ? "교육 단계 추가" : "교육 단계 편집"
+          }
+          onClick={() => setStageModal(null)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>
+                {stageModal.mode === "add"
+                  ? "교육 단계 추가"
+                  : "교육 단계 편집"}
+              </h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setStageModal(null)}
+                aria-label="닫기"
               >
-                {publishedContents.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    [유형 {c.kind}] {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="two-col-inline">
-              <label className="field">
-                <span>여정 단계</span>
-                <select
-                  value={stageId}
-                  onChange={(e) => setStageId(e.target.value as StageId)}
-                >
-                  <option value="day1">Day 1 · 첫날 안내</option>
-                  <option value="week1">Week 1 · 핵심 협업·실무</option>
-                  <option value="month1">Month 1 · 인계·심화</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>2.5D 가상 공간 구역</span>
-                <select
-                  value={zoneId}
-                  onChange={(e) => setZoneId(e.target.value as ZoneId)}
-                >
-                  <option value="auditorium">가상 대강의장 · 한빛홀</option>
-                  <option value="lobby">웰컴 로비 · 리셉션</option>
-                  <option value="team-library">소속팀 업무 공간</option>
-                  <option value="ops-board">프로젝트룸 · 요청 보드</option>
-                  <option value="handoff-lounge">교육 라운지 · 회의실</option>
-                </select>
-              </label>
+                ×
+              </button>
             </div>
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={required}
-                onChange={(e) => setRequired(e.target.checked)}
-              />
-              <span>필수 활동으로 지정 (진행률 분모 포함)</span>
+            <label className="v4-field-label" htmlFor="stg-name">
+              단계 이름
             </label>
-            <button type="submit" className="btn btn-primary">
-              여정 초안에 추가
-            </button>
-          </form>
-
-          {unpublishedContents.length > 0 && (
-            <div className="sub-panel" style={{ marginTop: 16 }}>
-              <strong>
-                미게시 콘텐츠 연결 불가 ({unpublishedContents.length}건):
-              </strong>
-              <ul className="simple-list" style={{ marginTop: 8 }}>
-                {unpublishedContents.map((c) => (
-                  <li key={c.id}>
-                    {c.title} —{" "}
-                    <span className="pill pill-warn">
-                      {contentStatusLabel(c.status)}
-                    </span>{" "}
-                    (교육 스튜디오에서 승인·게시 필요)
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <section className="biz-card">
-          <h2>
-            편집 중인 여정 ({state.draftJourney.activities.length}개 활동)
-          </h2>
-          <label className="field" style={{ marginBottom: 12 }}>
-            <span>게시될 여정 이름</span>
             <input
-              type="text"
-              value={journeyTitle}
-              onChange={(e) => setJourneyTitle(e.target.value)}
+              id="stg-name"
+              className="v4-input"
+              placeholder="예: Day 4 · 직무별 실습"
+              value={stageTitleInput}
+              onChange={(e) => setStageTitleInput(e.target.value)}
             />
-          </label>
-          <ul className="journey-editor-list">
-            {state.draftJourney.activities.map((act) => (
-              <li key={act.id} className="journey-editor-item">
-                <div>
-                  <div className="mission-item-badges">
-                    <span className="pill pill-muted">
-                      {stageLabel(act.stageId)}
-                    </span>
-                    <span className="pill pill-muted">유형 {act.kind}</span>
-                    {act.ojtCode && (
-                      <span className="pill pill-accent">{act.ojtCode}</span>
-                    )}
-                  </div>
-                  <strong>{act.title}</strong>
-                </div>
-                <div className="journey-item-controls">
-                  <select
-                    aria-label={`${act.title} 공간 구역`}
-                    value={act.zoneId}
-                    onChange={(e) =>
-                      updateDraftActivityZone(act.id, e.target.value as ZoneId)
-                    }
-                  >
-                    <option value="auditorium">가상 대강의장</option>
-                    <option value="lobby">웰컴 로비</option>
-                    <option value="team-library">소속팀 공간</option>
-                    <option value="ops-board">프로젝트룸</option>
-                    <option value="handoff-lounge">교육 라운지</option>
-                  </select>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${act.required ? "btn-primary" : "btn-secondary"}`}
-                    onClick={() => toggleDraftActivityRequired(act.id)}
-                  >
-                    {act.required ? "필수" : "선택"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => removeDraftActivity(act.id)}
-                  >
-                    제외
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      <section className="biz-card">
-        <h2>게시된 여정 버전 이력</h2>
-        <div className="version-cards">
-          {state.publishedJourneys.map((j) => (
-            <div key={j.version} className="sub-panel">
-              <strong>
-                v{j.version} · {j.title}
-              </strong>
-              <p className="muted" style={{ margin: "4px 0 8px" }}>
-                게시 시각: {j.publishedAt ?? "—"} · 활동 {j.activities.length}개
-                (필수 {j.activities.filter((a) => a.required).length}개)
-              </p>
-              <div className="mission-item-badges">
-                {j.activities.map((a) => (
-                  <span key={a.id} className="pill pill-muted">
-                    {a.title} ({zoneLabel(a.zoneId)})
-                  </span>
-                ))}
+            <div className="v4-form-row-2">
+              <div>
+                <label className="v4-field-label" htmlFor="stg-day">
+                  입사일 기준 시작일 (0 = 입사 1일차)
+                </label>
+                <input
+                  id="stg-day"
+                  type="number"
+                  className="v4-input"
+                  value={stageDayInput}
+                  onChange={(e) =>
+                    setStageDayInput(Number(e.target.value) || 0)
+                  }
+                />
+              </div>
+              <div>
+                <label className="v4-field-label" htmlFor="stg-dur">
+                  기간 (일)
+                </label>
+                <input
+                  id="stg-dur"
+                  type="number"
+                  min={1}
+                  className="v4-input"
+                  value={stageDurInput}
+                  onChange={(e) =>
+                    setStageDurInput(Math.max(1, Number(e.target.value) || 1))
+                  }
+                />
               </div>
             </div>
-          ))}
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setStageModal(null)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={() => void handleSubmitStageModal()}
+              >
+                적용
+              </button>
+            </div>
+          </div>
         </div>
-      </section>
+      )}
+
+      {/* Read-Only Employee Journey Map Preview Modal (Zero state mutation!) */}
+      {previewOpen && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="입사자 온보딩 여정 미리보기"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="v4-modal v4-modal-wide"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="v4-modal-head">
+              <div>
+                <h2>입사자 온보딩 여정 미리보기 (읽기 전용)</h2>
+                <p className="v4-pagehead-sub">
+                  현재 편집 중인 ‘{activeProgram.name}’ 초안이 입사자 Journey
+                  Map에 표시되는 모습입니다. 배정·이수 기록에는 영향을 주지
+                  않습니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="미리보기 닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="v4-preview-map">
+              <img
+                src="/media/journey-landscape.jpg"
+                alt="입사자 온보딩 여정 지도 미리보기"
+              />
+              {orderedPreviewActivities.map(({ act }, idx) => {
+                const pt = previewCoords[idx] ?? { x: 50, y: 50 };
+                return (
+                  <button
+                    key={act.id}
+                    type="button"
+                    className="v4-preview-node"
+                    style={{
+                      left: `${pt.x}%`,
+                      top: `${pt.y}%`,
+                      background: "none",
+                      border: 0,
+                      cursor: "pointer",
+                    }}
+                    onClick={() => setPreviewSelectedIdx(idx)}
+                  >
+                    <span
+                      className="v4-preview-dot"
+                      style={{
+                        background:
+                          previewSelectedIdx === idx ? "#0f2d52" : "#205fc2",
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="v4-preview-pill">{act.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {orderedPreviewActivities[previewSelectedIdx] ? (
+              (() => {
+                const { stage, act } =
+                  orderedPreviewActivities[previewSelectedIdx]!;
+                const meta = resolveActivityMeta(act);
+                return (
+                  <div className="v4-hint-box" style={{ marginTop: 0 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span className="v4-badge v4-badge-blue">
+                        {stage.title}
+                      </span>
+                      <span
+                        className={`v4-badge ${modeBadgeClass(meta.deliveryMode)}`}
+                      >
+                        {deliveryModeLabel(meta.deliveryMode)}
+                      </span>
+                      <span className="v4-badge">
+                        {act.required ? "필수 활동" : "선택 활동"}
+                      </span>
+                    </div>
+                    <strong style={{ fontSize: 15, color: "#172c41" }}>
+                      {act.title}
+                    </strong>
+                    <div style={{ marginTop: 4 }}>
+                      장소: {meta.locationLabel} · 시각: 입사{" "}
+                      {meta.dayOffset + 1}일차 {meta.startTime} (약{" "}
+                      {meta.durationMinutes}분) · 담당: {meta.ownerName}
+                    </div>
+                    <div style={{ marginTop: 3 }}>
+                      완료 기준: {completionPolicyLabel(meta.completionPolicy)}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="v4-hint-box">
+                아직 배치된 활동이 없습니다. 캔버스에 활동을 추가한 뒤 다시
+                확인해 보세요.
+              </div>
+            )}
+
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn v4-btn-primary"
+                onClick={() => setPreviewOpen(false)}
+              >
+                편집기로 돌아가기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pre-Publish Validation Modal */}
+      {publishModalOpen && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="프로그램 게시 전 검토"
+          onClick={() => setPublishModalOpen(false)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>게시 전 검토</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setPublishModalOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            {publishErrors.length > 0 ? (
+              <div>
+                <p
+                  style={{
+                    marginBottom: 10,
+                    color: "#b42318",
+                    fontWeight: 650,
+                  }}
+                >
+                  아래 항목을 먼저 보완해야 새 버전을 게시할 수 있습니다.
+                </p>
+                {publishErrors.map((err, idx) => (
+                  <div key={idx} className="v4-hint-box v4-hint-warn">
+                    {err}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div>
+                <label className="v4-field-label" htmlFor="pub-title-input">
+                  게시 버전 이름
+                </label>
+                <input
+                  id="pub-title-input"
+                  className="v4-input"
+                  value={publishTitleInput}
+                  onChange={(e) => setPublishTitleInput(e.target.value)}
+                />
+                <div className="v4-list-row" style={{ marginTop: 10 }}>
+                  <span>교육 단계</span>
+                  <strong>{activeProgram.stages.length}개 단계</strong>
+                </div>
+                <div className="v4-list-row">
+                  <span>필수 / 전체 활동</span>
+                  <strong>
+                    필수{" "}
+                    {
+                      activeProgram.draftActivities.filter((a) => a.required)
+                        .length
+                    }
+                    개 · 전체 {activeProgram.draftActivities.length}개
+                  </strong>
+                </div>
+                <div className="v4-list-row">
+                  <span>콘텐츠 승인·게시 검증</span>
+                  <span className="v4-badge v4-badge-green">모두 게시됨</span>
+                </div>
+                <div className="v4-hint-box">
+                  새 버전을 게시하면 현재 편집된 대강의장 세션 구성도 버전
+                  스냅샷에 함께 저장됩니다. 이미 배정된 {assignedHireCount}명의
+                  프로그램 버전과 완료 기록은 그대로 보존됩니다.
+                </div>
+              </div>
+            )}
+
+            <div className="v4-modal-foot">
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setPublishModalOpen(false)}
+              >
+                닫기
+              </button>
+              {publishErrors.length === 0 && (
+                <button
+                  type="button"
+                  className="v4-btn v4-btn-primary"
+                  onClick={async () => {
+                    const res = await publishActiveProgram(publishTitleInput);
+                    if (res.ok) setPublishModalOpen(false);
+                  }}
+                >
+                  새 버전 게시 확정
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Published Version History Modal */}
+      {historyOpen && (
+        <div
+          className="v4-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="게시 버전 이력"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div className="v4-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="v4-modal-head">
+              <h2>게시 버전 이력</h2>
+              <button
+                type="button"
+                className="v4-btn v4-btn-compact v4-btn-quiet"
+                onClick={() => setHistoryOpen(false)}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            </div>
+
+            {state.publishedJourneys.map((ver) => {
+              const assignedCount = state.hires.filter(
+                (h) => h.assignedJourneyVersion === ver.version,
+              ).length;
+              return (
+                <div key={ver.version} className="v4-list-row">
+                  <div>
+                    <strong>
+                      v{ver.version} · {ver.title}
+                    </strong>
+                    <div style={{ fontSize: 12, color: "#586c7d" }}>
+                      게시일 {ver.publishedAt ?? "-"} · 필수{" "}
+                      {ver.activities.filter((a) => a.required).length}개 / 전체{" "}
+                      {ver.activities.length}개
+                    </div>
+                  </div>
+                  <span className="v4-badge v4-badge-blue">
+                    배정 {assignedCount}명
+                  </span>
+                </div>
+              );
+            })}
+
+            <div className="v4-modal-foot">
+              <Link
+                to="/admin/hires"
+                className="v4-btn v4-btn-primary"
+                onClick={() => setHistoryOpen(false)}
+              >
+                입사자 및 기수 배정으로 이동 →
+              </Link>
+              <button
+                type="button"
+                className="v4-btn"
+                onClick={() => setHistoryOpen(false)}
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

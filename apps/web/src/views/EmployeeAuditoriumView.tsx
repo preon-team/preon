@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AuditoriumIsoMap,
   type AuditoriumIsoMapHandle,
@@ -12,11 +12,12 @@ import {
   encodeAuditoriumCheckpoint,
   findAuditoriumPath,
   getAssignedSeatForHire,
+  getAuditoriumSeat,
   getAuditoriumWaypoint,
   parseAuditoriumCheckpoint,
   type AuditoriumHotspot,
 } from "../demo/auditoriumMap";
-import { checkpointKey } from "../demo/helpers";
+import { checkpointKey, resolveHireAuditoriumCourse } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
 export function EmployeeAuditoriumView() {
@@ -24,21 +25,47 @@ export function EmployeeAuditoriumView() {
     useDemo();
   const { setAuditoriumBridge, triggerCelebration } = useGuide();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isoMapRef = useRef<AuditoriumIsoMapHandle | null>(null);
   const walkTimerRef = useRef<number | null>(null);
 
-  const assignedSeat = useMemo(
-    () => getAssignedSeatForHire(activeHire),
-    [activeHire],
+  // Locate ALL assigned auditorium activities (supports multiple independent auditorium courses!)
+  const auditoriumActivities = useMemo(
+    () =>
+      activeHire.assignedActivities.filter(
+        (a) => a.zoneId === "auditorium" || a.activityType === "auditorium",
+      ),
+    [activeHire.assignedActivities],
   );
 
-  // Locate assigned auditorium activity (strictly from hire's assigned snapshot!)
+  const requestedActivityId = searchParams.get("activityId");
   const auditoriumActivity = useMemo(
     () =>
-      activeHire.assignedActivities.find((a) => a.zoneId === "auditorium") ??
+      (requestedActivityId
+        ? auditoriumActivities.find((a) => a.id === requestedActivityId)
+        : undefined) ??
+      auditoriumActivities[0] ??
       null,
-    [activeHire.assignedActivities],
+    [auditoriumActivities, requestedActivityId],
+  );
+
+  // Use collision-free synchronous seat allocation if assigned, otherwise deterministic seat
+  const assignedSeat = useMemo(() => {
+    if (auditoriumActivity) {
+      for (const [sessionKey, map] of Object.entries(state.synchronousSeats)) {
+        if (sessionKey.endsWith(`::${auditoriumActivity.id}`)) {
+          const allocatedId = map[activeHire.id];
+          if (allocatedId) return getAuditoriumSeat(allocatedId);
+        }
+      }
+    }
+    return getAssignedSeatForHire(activeHire);
+  }, [activeHire, auditoriumActivity, state.synchronousSeats]);
+
+  const auditoriumCourse = useMemo(
+    () => resolveHireAuditoriumCourse(activeHire, auditoriumActivity, state),
+    [activeHire, auditoriumActivity, state],
   );
 
   const auditoriumContent = useMemo(
@@ -48,6 +75,24 @@ export function EmployeeAuditoriumView() {
           null)
         : null,
     [auditoriumActivity, state.contents],
+  );
+
+  const sessions = useMemo(
+    () =>
+      buildAuditoriumSessions(
+        state.companyName,
+        state.preboardingConfig,
+        auditoriumContent,
+        activeHire,
+        auditoriumCourse,
+      ),
+    [
+      activeHire,
+      auditoriumContent,
+      auditoriumCourse,
+      state.companyName,
+      state.preboardingConfig,
+    ],
   );
 
   const isPublishedAndAssigned = Boolean(
@@ -82,7 +127,7 @@ export function EmployeeAuditoriumView() {
     ) {
       return null;
     }
-    return parseAuditoriumCheckpoint(rawCheckpoint.replyBox);
+    return parseAuditoriumCheckpoint(rawCheckpoint.replyBox, sessions.length);
   }, [
     activeHire.assignedJourneyVersion,
     activeHire.id,
@@ -90,6 +135,7 @@ export function EmployeeAuditoriumView() {
     auditoriumContent,
     existingCompletion,
     rawCheckpoint,
+    sessions.length,
   ]);
 
   const entranceWp = getAuditoriumWaypoint("wp-entrance");
@@ -116,6 +162,9 @@ export function EmployeeAuditoriumView() {
   );
   const [sessionIndex, setSessionIndex] = useState<number>(
     savedAudState?.sessionIndex ?? 0,
+  );
+  const [visitedIndices, setVisitedIndices] = useState<number[]>(
+    savedAudState?.visitedIndices ?? [0],
   );
   const [practiceDone, setPracticeDone] = useState<boolean>(
     Boolean(savedAudState?.practiceDone || existingCompletion),
@@ -144,7 +193,7 @@ export function EmployeeAuditoriumView() {
 
   useEffect(() => () => stopWalk(), [stopWalk]);
 
-  // Reset local view state cleanly if activeHire or resetEpoch changes
+  // Reset local view state cleanly if activeHire, selected auditorium activity, or resetEpoch changes
   const scopeKey = `${activeHire.id}|${auditoriumActivity?.id ?? "none"}|${state.resetEpoch}`;
   useEffect(() => {
     stopWalk();
@@ -154,6 +203,7 @@ export function EmployeeAuditoriumView() {
     setJustCompleted(false);
     if (savedAudState) {
       setSessionIndex(savedAudState.sessionIndex);
+      setVisitedIndices(savedAudState.visitedIndices);
       setPracticeDone(
         savedAudState.practiceDone || Boolean(existingCompletion),
       );
@@ -171,6 +221,7 @@ export function EmployeeAuditoriumView() {
       }
     } else {
       setSessionIndex(0);
+      setVisitedIndices([0]);
       setPracticeDone(Boolean(existingCompletion));
       setResumedBanner(false);
       setViewMode("iso");
@@ -184,6 +235,7 @@ export function EmployeeAuditoriumView() {
       nextSession: number,
       nextPractice: boolean,
       nextSeated: boolean,
+      nextVisited: number[],
       attemptsCount?: number,
     ) => {
       if (
@@ -207,6 +259,7 @@ export function EmployeeAuditoriumView() {
           sessionIndex: nextSession,
           practiceDone: nextPractice,
           seated: nextSeated,
+          visitedIndices: nextVisited,
         }),
       });
     },
@@ -230,20 +283,10 @@ export function EmployeeAuditoriumView() {
   );
 
   const programTitle =
-    auditoriumContent?.title ??
+    auditoriumCourse?.title ??
     auditoriumActivity?.title ??
+    auditoriumContent?.title ??
     "신규 입사자 환영식 · 공통교육";
-
-  const sessions = useMemo(
-    () =>
-      buildAuditoriumSessions(
-        state.companyName,
-        state.preboardingConfig,
-        auditoriumContent,
-        activeHire,
-      ),
-    [activeHire, auditoriumContent, state.companyName, state.preboardingConfig],
-  );
 
   const walkToTarget = useCallback(
     (
@@ -314,7 +357,11 @@ export function EmployeeAuditoriumView() {
     setCurrentNodeId(assignedSeat.id);
     setAvatarPos({ x: assignedSeat.x, y: assignedSeat.y });
     setViewMode("seated");
-    persistCheckpoint(sessionIndex, practiceDone, true);
+    const nextVisited = visitedIndices.includes(sessionIndex)
+      ? visitedIndices
+      : [...visitedIndices, sessionIndex];
+    setVisitedIndices(nextVisited);
+    persistCheckpoint(sessionIndex, practiceDone, true, nextVisited);
   }, [
     assignedSeat.id,
     assignedSeat.x,
@@ -323,30 +370,53 @@ export function EmployeeAuditoriumView() {
     practiceDone,
     sessionIndex,
     stopWalk,
+    visitedIndices,
   ]);
 
   const handleSelectSession = useCallback(
     (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(sessions.length - 1, nextIdx));
+      const nextVisited = visitedIndices.includes(clamped)
+        ? visitedIndices
+        : [...visitedIndices, clamped];
       setSessionIndex(clamped);
+      setVisitedIndices(nextVisited);
       setResumedBanner(false);
-      persistCheckpoint(clamped, practiceDone, true);
+      persistCheckpoint(clamped, practiceDone, true, nextVisited);
     },
-    [persistCheckpoint, practiceDone, sessions.length],
+    [persistCheckpoint, practiceDone, sessions.length, visitedIndices],
   );
 
   const handleDeferredPracticePass = useCallback(
     (attemptsCount: number) => {
       setPracticeDone(true);
       setPracticeAttempts(attemptsCount);
-      persistCheckpoint(sessionIndex, true, true, attemptsCount);
+      persistCheckpoint(
+        sessionIndex,
+        true,
+        true,
+        visitedIndices,
+        attemptsCount,
+      );
     },
-    [persistCheckpoint, sessionIndex],
+    [persistCheckpoint, sessionIndex, visitedIndices],
   );
+
+  const hasMissionSession = sessions.some((s) => s.format === "mission");
+  const missingRequiredSessions = useMemo(() => {
+    if (auditoriumCourse?.completionRule === "practice_only") return [];
+    return sessions.filter(
+      (s) =>
+        s.required !== false &&
+        s.format !== "summary" &&
+        !visitedIndices.includes(s.index),
+    );
+  }, [auditoriumCourse?.completionRule, sessions, visitedIndices]);
 
   const handleCompleteEducation = useCallback(async () => {
     if (!isPublishedAndAssigned || !auditoriumActivity) return;
-    if (!practiceDone && !existingCompletion) return;
+    if (hasMissionSession && !practiceDone && !existingCompletion) return;
+    if (missingRequiredSessions.length > 0 && !existingCompletion) return;
     const res = await completeActivity(
       activeHire.id,
       auditoriumActivity.id,
@@ -362,7 +432,9 @@ export function EmployeeAuditoriumView() {
     auditoriumActivity,
     completeActivity,
     existingCompletion,
+    hasMissionSession,
     isPublishedAndAssigned,
+    missingRequiredSessions.length,
     practiceAttempts,
     practiceDone,
     triggerCelebration,
@@ -380,15 +452,19 @@ export function EmployeeAuditoriumView() {
   } else if (auditoriumContent.status !== "published") {
     canCompleteReason =
       "아직 게시되지 않은 교육 콘텐츠는 완료 처리할 수 없습니다.";
-  } else if (!practiceDone && !isCompleted) {
-    canCompleteReason =
-      "SESSION 04 ‘우리가 일하는 방식’의 실무 판단 활동을 완료해야 최종 수료 기록이 활성화됩니다.";
+  } else if (missingRequiredSessions.length > 0 && !isCompleted) {
+    canCompleteReason = `필수 세션(${missingRequiredSessions.map((s) => s.code).join(", ")})을 모두 확인해야 수료 기록이 활성화됩니다.`;
+  } else if (hasMissionSession && !practiceDone && !isCompleted) {
+    const missionSess = sessions.find((s) => s.format === "mission");
+    canCompleteReason = `${missionSess?.code ?? "실무 판단"} ‘${missionSess?.title ?? "실무 판단"}’ 활동을 완료해야 최종 수료 기록이 활성화됩니다.`;
   }
 
   // Synchronize contextual PreOn Guide for all 6 auditorium phases
   useEffect(() => {
     const phase =
-      isCompleted && viewMode === "seated" && sessionIndex === 5
+      isCompleted &&
+      viewMode === "seated" &&
+      sessionIndex === sessions.length - 1
         ? "completed"
         : viewMode === "iso"
           ? activeRoute.length > 0
@@ -467,7 +543,31 @@ export function EmployeeAuditoriumView() {
         <div className="vo-hud-pill aud-hud-program">
           <strong>{state.companyName} 한빛홀</strong>
           <span aria-hidden="true">·</span>
-          <span>{programTitle}</span>
+          {auditoriumActivities.length > 1 ? (
+            <select
+              aria-label="대강의장 교육 과정 선택"
+              value={auditoriumActivity?.id ?? ""}
+              onChange={(e) => setSearchParams({ activityId: e.target.value })}
+              style={{
+                border: "1px solid #cbd5e1",
+                borderRadius: 6,
+                padding: "2px 6px",
+                fontSize: 12,
+                background: "#fff",
+                color: "#1e293b",
+                fontWeight: 600,
+              }}
+            >
+              {auditoriumActivities.map((act) => (
+                <option key={act.id} value={act.id}>
+                  {act.title}
+                  {activeHire.completions[act.id] ? " (수료)" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{programTitle}</span>
+          )}
         </div>
 
         <div className="vo-hud-pill aud-hud-seat">

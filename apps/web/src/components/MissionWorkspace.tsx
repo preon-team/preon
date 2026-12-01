@@ -6,8 +6,14 @@ import type {
   TeamMemberProfile,
 } from "../demo/contracts";
 import {
+  addDaysToIsoDate,
   checkpointKey,
+  completionPolicyLabel,
+  deliveryModeLabel,
+  formatKoreanDate,
+  isAdminConfirmedPolicy,
   nextRecommendedActivity,
+  resolveActivityMeta,
   stageLabel,
   summarizeProgress,
   zoneLabel,
@@ -275,8 +281,15 @@ export function MissionWorkspace({
   onDeferredPass,
   returnLabel,
 }: MissionWorkspaceProps) {
-  const { state, activeHire, saveLearningCheckpoint, completeActivity } =
-    useDemo();
+  const {
+    state,
+    activeHire,
+    saveLearningCheckpoint,
+    completeActivity,
+    submitProjectTask,
+  } = useDemo();
+  const [projectNote, setProjectNote] = useState("");
+  const [projectNotice, setProjectNotice] = useState<string | null>(null);
   const { setLearningBridge, triggerCelebration } = useGuide();
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -433,6 +446,212 @@ export function MissionWorkspace({
             온보딩 여정 지도로 돌아가기
           </Link>
         )}
+      </div>
+    );
+  }
+
+  const activityMeta = resolveActivityMeta(activity);
+  const isAdminConfirmed = isAdminConfirmedPolicy(
+    activityMeta.completionPolicy,
+  );
+  const scheduledIso = addDaysToIsoDate(
+    activeHire.startDate,
+    activityMeta.dayOffset,
+  );
+  const scheduledLabel = `${formatKoreanDate(scheduledIso)} ${activityMeta.startTime} (${activityMeta.durationMinutes}분)`;
+  const submittedProjectText = rawCheckpoint?.replyBox?.startsWith(
+    "project_submitted:",
+  )
+    ? rawCheckpoint.replyBox.slice("project_submitted:".length)
+    : null;
+
+  // Offline Collective Training / Team-Buddy Meeting / Project Review View:
+  // NEVER allows employee self-completion — completion requires Admin confirmation in /admin/schedule!
+  if (isAdminConfirmed) {
+    const isProject = activityMeta.completionPolicy === "admin_review";
+    return (
+      <div className={`mw-root mw-mode-${mode}`}>
+        <header className="mw-topbar">
+          <div className="mw-topbar-left">
+            <div className="mw-context-tags">
+              <span className="mw-space-pill">
+                {activityMeta.locationLabel}
+              </span>
+              <span className="pill pill-success">
+                {deliveryModeLabel(activityMeta.deliveryMode)}
+              </span>
+              <span
+                className={`pill ${activity.required ? "pill-brand" : "pill-neutral"}`}
+              >
+                {activity.required ? "필수 활동" : "선택 활동"}
+              </span>
+              <span
+                className={`pill ${existingCompletion ? "pill-success" : "pill-warn"}`}
+              >
+                {existingCompletion
+                  ? isProject
+                    ? "담당자 검토 완료"
+                    : "출석 확인 완료"
+                  : isProject
+                    ? submittedProjectText
+                      ? "제출 완료 · 검토 대기"
+                      : "과제 제출 예정"
+                    : "담당자 출석 확인 대기"}
+              </span>
+            </div>
+            <h2 id="mission-modal-title" className="mw-title">
+              {activity.title}
+            </h2>
+          </div>
+
+          <div className="mw-topbar-actions">
+            {mode === "modal" && onClose ? (
+              <button
+                type="button"
+                className="guide-icon-btn mw-close-btn"
+                onClick={onClose}
+                aria-label="닫기"
+              >
+                ×
+              </button>
+            ) : (
+              <Link
+                className="btn btn-secondary btn-sm"
+                to={
+                  channel === "space" ? "/employee/space" : "/employee/journey"
+                }
+              >
+                ← 여정 지도로 돌아가기
+              </Link>
+            )}
+          </div>
+        </header>
+
+        <div style={{ padding: "22px 26px", display: "grid", gap: 16 }}>
+          <div
+            style={{
+              background: "#f6f9fd",
+              border: "1px solid #d7e3f1",
+              borderRadius: 12,
+              padding: "16px 18px",
+              display: "grid",
+              gap: 8,
+            }}
+          >
+            <strong style={{ fontSize: 15 }}>일정 및 운영 안내</strong>
+            <div style={{ fontSize: 13.5, color: "#34495f" }}>
+              <div>
+                <strong>진행 일시:</strong> {scheduledLabel}
+              </div>
+              <div>
+                <strong>장소 · 공간:</strong> {activityMeta.locationLabel}
+              </div>
+              <div>
+                <strong>담당자:</strong> {activityMeta.ownerName}
+              </div>
+              <div>
+                <strong>완료 기준:</strong>{" "}
+                {completionPolicyLabel(activityMeta.completionPolicy)}
+              </div>
+            </div>
+            {activity.description && (
+              <p
+                style={{ margin: "4px 0 0", fontSize: 13.5, color: "#4b6177" }}
+              >
+                {activity.description}
+              </p>
+            )}
+          </div>
+
+          <div
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              borderRadius: 12,
+              padding: "16px 18px",
+            }}
+          >
+            <strong style={{ display: "block", marginBottom: 8 }}>
+              사전 참고 자료 ({content.sourceTitle})
+            </strong>
+            <ul className="mw-ref-list">
+              {content.summaryCards.map((card, i) => (
+                <li key={i}>
+                  <span className="mw-ref-idx">0{i + 1}</span>
+                  <span>{card}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {existingCompletion ? (
+            <div className="mw-status-strip mw-status-done" role="status">
+              <IconCheck size={15} />
+              <span>
+                {isProject ? "담당자 과제 검토" : "담당자 오프라인 출석 확인"}이
+                완료되었습니다 ({existingCompletion.completedAt}
+                {existingCompletion.confirmedBy
+                  ? ` · 확인: ${existingCompletion.confirmedBy}`
+                  : ""}
+                ).
+              </span>
+            </div>
+          ) : isProject ? (
+            <div
+              style={{
+                background: "#ffffff",
+                border: "1px solid #d7e3f1",
+                borderRadius: 12,
+                padding: "16px 18px",
+                display: "grid",
+                gap: 10,
+              }}
+            >
+              <strong>과제 제출 (담당자 검토 후 이수 반영)</strong>
+              {submittedProjectText && (
+                <div className="mw-status-strip mw-status-info" role="status">
+                  이미 제출한 요약이 있습니다: “{submittedProjectText}” — 담당자
+                  검토 확인을 기다리고 있어요.
+                </div>
+              )}
+              <textarea
+                className="v4-textarea"
+                aria-label="과제 요약 내용 입력"
+                placeholder="첫 달 학습 내용이나 프로젝트 핵심 정리 요약을 입력하고 제출하세요."
+                value={projectNote}
+                onChange={(e) => setProjectNote(e.target.value)}
+              />
+              {projectNotice && (
+                <div className="mw-status-strip mw-status-info" role="status">
+                  {projectNotice}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const res = await submitProjectTask(
+                      activeHire.id,
+                      activity.id,
+                      projectNote,
+                    );
+                    setProjectNotice(res.message);
+                    if (res.ok) setProjectNote("");
+                  }}
+                >
+                  과제 제출하기 (검토 요청)
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mw-status-strip mw-status-info" role="status">
+              안내 화면을 열람하는 것만으로는 이수 처리되지 않습니다. 일정에
+              참석하시면 담당자({activityMeta.ownerName})가 ‘교육 일정 및 출석’
+              화면에서 참석을 확인해 온보딩 여정에 완료를 반영합니다.
+            </div>
+          )}
+        </div>
       </div>
     );
   }

@@ -9,6 +9,7 @@ import {
   contentKindLabel,
   isHireAssigned,
   nextRecommendedActivity,
+  resolvePublishedSpaceRoomOverride,
   stageLabel,
 } from "../demo/helpers";
 import {
@@ -248,9 +249,31 @@ export function EmployeeSpaceView() {
     }
   }, [initialSpotParam, walkToWaypoint]);
 
+  // Merge published Admin Virtual Space overrides while preserving coordinates & room IDs
+  const resolvedRooms = useMemo<SpaceRoom[]>(
+    () =>
+      SPACE_ROOMS.filter((r) => {
+        const ov = resolvePublishedSpaceRoomOverride(r.id, state);
+        return ov ? ov.visible : true;
+      }).map((r) => {
+        const ov = resolvePublishedSpaceRoomOverride(r.id, state);
+        if (!ov) return r;
+        return {
+          ...r,
+          label: ov.label || r.label,
+          shortTag: ov.shortTag || r.shortTag,
+          detail: ov.detail || r.detail,
+          discoveryNote: ov.guideMessage || r.discoveryNote,
+        };
+      }),
+    [state],
+  );
+
   const selectedRoom =
-    SPACE_ROOMS.find((r) => r.id === selectedRoomId) ?? SPACE_ROOMS[0]!;
-  const currentRoom = SPACE_ROOMS.find(
+    resolvedRooms.find((r) => r.id === selectedRoomId) ??
+    resolvedRooms[0] ??
+    SPACE_ROOMS[0]!;
+  const currentRoom = resolvedRooms.find(
     (r) => r.waypointId === currentWaypointId,
   );
   const residentMember = useMemo(
@@ -405,6 +428,7 @@ export function EmployeeSpaceView() {
           ref={mapRef}
           hire={activeHire}
           teamMembers={state.preboardingConfig.teamMembers}
+          rooms={resolvedRooms}
           currentWaypointId={currentWaypointId}
           selectedRoomId={drawerOpen ? selectedRoomId : null}
           activeRouteIds={activeRouteIds}
@@ -483,7 +507,7 @@ export function EmployeeSpaceView() {
                 <span>가상 대강의장 · 한빛홀</span>
                 <span className="pill pill-brand">이동 ↗</span>
               </Link>
-              {SPACE_ROOMS.map((room) => {
+              {resolvedRooms.map((room) => {
                 const pendingCount = room.zoneId
                   ? activeHire.assignedActivities.filter(
                       (a) =>

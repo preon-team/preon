@@ -6,6 +6,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
 import "./styles-v3.css";
 import "./styles-v31.css";
+import "./styles-v4-admin.css";
 import { App } from "./App";
 
 const queryClient = new QueryClient({

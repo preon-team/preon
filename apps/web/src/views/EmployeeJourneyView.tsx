@@ -8,8 +8,16 @@ import type {
   TeamMemberProfile,
 } from "../demo/contracts";
 import {
+  addDaysToIsoDate,
+  checkpointKey,
+  completionPolicyLabel,
   contentKindLabel,
+  deliveryModeLabel,
+  formatKoreanDate,
+  isAdminConfirmedPolicy,
   isHireAssigned,
+  resolveActivityMeta,
+  resolveHireStages,
   stageLabel,
   summarizeProgress,
   zoneLabel,
@@ -142,12 +150,31 @@ export function EmployeeJourneyView() {
     [state.preboardingConfig.teamMembers],
   );
 
+  const hireStages = useMemo(
+    () => resolveHireStages(activeHire, state),
+    [activeHire, state],
+  );
+
+  const stageIndexMap = useMemo(
+    () => new Map(hireStages.map((s, idx) => [s.id, idx])),
+    [hireStages],
+  );
+
   const sortedActivities = useMemo(
     () =>
-      [...activeHire.assignedActivities].sort(
-        (a, b) => STAGE_ORDER[a.stageId] - STAGE_ORDER[b.stageId],
-      ),
-    [activeHire.assignedActivities],
+      [...activeHire.assignedActivities].sort((a, b) => {
+        const idxA =
+          a.stageKey && stageIndexMap.has(a.stageKey)
+            ? stageIndexMap.get(a.stageKey)!
+            : STAGE_ORDER[a.stageId];
+        const idxB =
+          b.stageKey && stageIndexMap.has(b.stageKey)
+            ? stageIndexMap.get(b.stageKey)!
+            : STAGE_ORDER[b.stageId];
+        if (idxA !== idxB) return idxA - idxB;
+        return (a.dayOffset ?? 0) - (b.dayOffset ?? 0);
+      }),
+    [activeHire.assignedActivities, stageIndexMap],
   );
 
   const nodes = useMemo<MapNode[]>(() => {
@@ -185,28 +212,56 @@ export function EmployeeJourneyView() {
         const room = SPACE_ROOMS.find((r) => r.zoneId === act.zoneId);
         const colleague = room?.npcId ? memberById.get(room.npcId) : undefined;
         const cleanTitle = cleanDisplayTitle(act.title);
-        const stepCount = content?.steps.length ?? 1;
-        const estMin =
-          act.kind === "C" ? stepCount * 5 : Math.max(5, stepCount * 4);
+        const meta = resolveActivityMeta(act);
+        const customStage = act.stageKey
+          ? hireStages.find((s) => s.id === act.stageKey)
+          : undefined;
+        const scheduledIso = addDaysToIsoDate(
+          activeHire.startDate,
+          meta.dayOffset,
+        );
+        const scheduledLabel = `${formatKoreanDate(scheduledIso)} ${meta.startTime}`;
+        const estMin = meta.durationMinutes;
+        const isOfflineAdmin = meta.completionPolicy === "admin_attendance";
+        const isProjectReview = meta.completionPolicy === "admin_review";
         const purpose =
-          act.kind === "A"
-            ? `${state.companyName}에서 첫날부터 일하는 핵심 기준과 협업 원칙을 익히는 단계예요.`
-            : act.kind === "B"
-              ? "실제 팀 협업 상황에서 안전한 의사결정과 공유 방식을 연습하는 단계예요."
-              : "실무 메신저·요청 상황을 직접 체험하며 업무 요청 해석과 인계 감각을 익히는 단계예요.";
+          act.description ||
+          (isOfflineAdmin
+            ? `${scheduledLabel} · ${meta.locationLabel}에서 진행되는 오프라인 일정입니다. 참석 후 담당자 확인을 통해 이수가 반영됩니다.`
+            : isProjectReview
+              ? "실무 과제를 정리해 제출한 뒤 담당자 검토 확인을 거쳐 완료되는 활동이에요."
+              : act.kind === "A"
+                ? `${state.companyName}에서 첫날부터 일하는 핵심 기준과 협업 원칙을 익히는 단계예요.`
+                : act.kind === "B"
+                  ? "실제 팀 협업 상황에서 안전한 의사결정과 공유 방식을 연습하는 단계예요."
+                  : "실무 메신저·요청 상황을 직접 체험하며 업무 요청 해석과 인계 감각을 익히는 단계예요.");
+
+        const nodeSymbol =
+          meta.activityType === "auditorium"
+            ? "🏛"
+            : meta.activityType === "team_meeting" ||
+                meta.activityType === "offline_training"
+              ? "🗓"
+              : meta.activityType === "project_task"
+                ? "📋"
+                : symbolForNode("activity", act);
 
         return {
           id: act.id,
           kind: "activity" as const,
-          symbol: symbolForNode("activity", act),
+          symbol: nodeSymbol,
           title: cleanTitle,
           shortTitle:
             cleanTitle.length > 13 ? `${cleanTitle.slice(0, 12)}…` : cleanTitle,
-          stageTag: friendlyStageLabel(act.stageId),
+          stageTag: customStage?.title ?? friendlyStageLabel(act.stageId),
           stageId: act.stageId,
           purpose,
-          learnings: content?.summaryCards.slice(0, 3) ?? [
-            `${contentKindLabel(act.kind)} 과정을 통해 실무 기준을 확인해요.`,
+          learnings: [
+            `일정 · 장소: ${scheduledLabel} · ${meta.locationLabel} (${deliveryModeLabel(meta.deliveryMode)})`,
+            `담당자 · 완료 기준: ${meta.ownerName} · ${completionPolicyLabel(meta.completionPolicy)}`,
+            ...(content?.summaryCards.slice(0, 2) ?? [
+              `${contentKindLabel(act.kind)} 과정을 통해 실무 기준을 확인해요.`,
+            ]),
           ],
           estimatedMinutes: estMin,
           required: act.required,
@@ -219,11 +274,15 @@ export function EmployeeJourneyView() {
               ? memberById.get("mem-hr")
               : undefined),
           guideTip:
-            act.zoneId === "auditorium"
+            meta.activityType === "auditorium" || act.zoneId === "auditorium"
               ? "이 공통교육은 ‘가상 대강의장 · 한빛홀’에서 진행돼요. 대강의장에 입장해 지정 좌석에 착석한 뒤 대형 스크린으로 교육을 경험해 보세요."
-              : room
-                ? `이 활동은 가상 오피스의 ‘${room.label}’과 연결되어 있어요. 바로 시작하거나 오피스에서 동료와 함께 진행해 보세요.`
-                : "단계를 클릭해 내용을 살펴본 뒤 준비되면 바로 시작해 보세요.",
+              : isOfflineAdmin
+                ? `이 활동은 ${scheduledLabel}에 ‘${meta.locationLabel}’에서 진행되는 오프라인 일정이에요. 참석 후 담당자(${meta.ownerName})의 출석 확인으로 완료가 반영돼요.`
+                : isProjectReview
+                  ? `과제 요약을 제출하면 담당자(${meta.ownerName})가 검토 후 완료를 반영해 드려요.`
+                  : room
+                    ? `이 활동은 가상 오피스의 ‘${room.label}’과 연결되어 있어요. 바로 시작하거나 오피스에서 동료와 함께 진행해 보세요.`
+                    : "단계를 클릭해 내용을 살펴본 뒤 준비되면 바로 시작해 보세요.",
         };
       }),
       {
@@ -281,8 +340,10 @@ export function EmployeeJourneyView() {
     activeHire.department,
     activeHire.offerAccepted,
     activeHire.preboardingFinished,
+    activeHire.startDate,
     assigned,
     contentById,
+    hireStages,
     memberById,
     progress.completedAllRequired,
     progress.requiredCount,
@@ -306,18 +367,25 @@ export function EmployeeJourneyView() {
     return sortedActivities.filter((a) => a.stageId === activeNode.stageId);
   }, [activeNode.stageId, sortedActivities]);
 
-  const isAuditoriumNode = activeNode.activity?.zoneId === "auditorium";
+  const isAuditoriumNode =
+    activeNode.activity?.zoneId === "auditorium" ||
+    activeNode.activity?.activityType === "auditorium";
 
   const handleEnterVirtualOffice = useCallback(() => {
-    if (activeNode.activity?.zoneId === "auditorium") {
-      navigate("/employee/space/auditorium");
+    if (
+      activeNode.activity?.zoneId === "auditorium" ||
+      activeNode.activity?.activityType === "auditorium"
+    ) {
+      navigate(
+        `/employee/space/auditorium?activityId=${activeNode.activity.id}`,
+      );
       return;
     }
     const spotParam = activeNode.activity?.zoneId
       ? `?spot=${activeNode.activity.zoneId}&from=journey`
       : "?from=journey";
     navigate(`/employee/space${spotParam}`);
-  }, [activeNode.activity?.zoneId, navigate]);
+  }, [activeNode.activity, navigate]);
 
   useEffect(() => {
     setJourneyBridge({
@@ -362,11 +430,17 @@ export function EmployeeJourneyView() {
   }
 
   function startNodeAction(node: MapNode) {
+    const isAud =
+      node.activity &&
+      (node.activity.zoneId === "auditorium" ||
+        node.activity.activityType === "auditorium");
     const dest =
       node.kind === "preboarding"
         ? "/employee/preboarding"
         : node.kind === "activity" && node.activity
-          ? `/employee/learn/${node.activity.id}?channel=journey`
+          ? isAud && activeHire.spaceEnabled
+            ? `/employee/space/auditorium?activityId=${node.activity.id}`
+            : `/employee/learn/${node.activity.id}?channel=journey`
           : "/employee/profile";
 
     const prefersReduced =
@@ -389,10 +463,14 @@ export function EmployeeJourneyView() {
   const focusShiftX = Math.max(-2.5, Math.min(2.5, (50 - activeNode.x) * 0.06));
   const focusShiftY = Math.max(-2, Math.min(2, (50 - activeNode.y) * 0.05));
 
+  const activeActMeta = activeNode.activity
+    ? resolveActivityMeta(activeNode.activity)
+    : null;
+
   const hasCheckpoint = activeNode.activity
     ? Boolean(
         state.learningCheckpoints[
-          `${activeHire.id}::${activeHire.assignedJourneyVersion ?? 0}::${activeNode.activity.id}`
+          checkpointKey(activeHire.id, activeNode.activity.id)
         ],
       )
     : false;
@@ -402,17 +480,42 @@ export function EmployeeJourneyView() {
       ? "입사 전 안내 열기 →"
       : activeNode.kind === "finish"
         ? "내 온보딩 기록 보기 →"
-        : activeNode.status === "done"
-          ? "다시 복습하기 →"
-          : hasCheckpoint
-            ? "이어서 진행하기 →"
-            : "이 활동 시작하기 →";
+        : isAuditoriumNode && activeHire.spaceEnabled
+          ? activeNode.status === "done"
+            ? "가상 대강의장 다시 입장 →"
+            : "가상 대강의장 입장하기 →"
+          : activeActMeta?.completionPolicy === "admin_attendance"
+            ? activeNode.status === "done"
+              ? "참석 완료된 일정 안내 보기 →"
+              : "오프라인 일정 안내 보기 →"
+            : activeActMeta?.completionPolicy === "admin_review"
+              ? activeNode.status === "done"
+                ? "검토 완료된 과제 보기 →"
+                : "과제 안내 및 제출 열기 →"
+              : activeNode.status === "done"
+                ? "다시 복습하기 →"
+                : hasCheckpoint
+                  ? "이어서 진행하기 →"
+                  : "이 활동 시작하기 →";
 
   const detailPanelContent = (
     <div className="jm-detail-inner">
       <div className="jm-detail-head">
         <div className="pb-doc-title-line">
           <span className="pill pill-brand">{activeNode.stageTag}</span>
+          {activeNode.kind === "activity" && activeActMeta && (
+            <span
+              className={`pill ${
+                activeActMeta.deliveryMode === "offline"
+                  ? "pill-success"
+                  : activeActMeta.deliveryMode === "hybrid"
+                    ? "pill-warn"
+                    : "pill-brand"
+              }`}
+            >
+              {deliveryModeLabel(activeActMeta.deliveryMode)}
+            </span>
+          )}
           {activeNode.kind === "activity" && (
             <span
               className={`pill ${activeNode.required ? "pill-info" : "pill-neutral"}`}
@@ -420,6 +523,16 @@ export function EmployeeJourneyView() {
               {activeNode.required ? "필수 활동" : "선택 활동"}
             </span>
           )}
+          {activeNode.kind === "activity" &&
+            activeActMeta &&
+            isAdminConfirmedPolicy(activeActMeta.completionPolicy) &&
+            activeNode.status !== "done" && (
+              <span className="pill pill-warn">
+                {activeActMeta.completionPolicy === "admin_review"
+                  ? "담당자 검토 대기"
+                  : "담당자 출석 확인 필요"}
+              </span>
+            )}
           <span
             className={`pill ${
               activeNode.status === "done"

@@ -1,52 +1,153 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
   IconBook,
+  IconBuilder,
+  IconBuilding,
+  IconCalendar,
   IconChecklist,
   IconDocument,
   IconHome,
-  IconJourney,
+  IconOffice,
   IconSettings,
+  IconSidebarToggle,
   IconSpark,
   IconUsers,
 } from "../components/Icons";
+import { isAdminConfirmedPolicy, resolveActivityMeta } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
-const ADMIN_NAV = [
-  { path: "/admin", label: "운영 대시보드", exact: true, Icon: IconHome },
+interface NavItemDef {
+  id: string;
+  to: string;
+  matchPath: string;
+  matchTab?: string | undefined;
+  label: string;
+  group: string;
+  exact?: boolean | undefined;
+  Icon: typeof IconHome;
+}
+
+const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
   {
-    path: "/admin/preboarding",
-    label: "프리보딩 설정",
-    exact: false,
-    Icon: IconChecklist,
-  },
-  { path: "/admin/hires", label: "입사자 관리", exact: false, Icon: IconUsers },
-  {
-    path: "/admin/documents",
-    label: "서류 검수",
-    exact: false,
-    Icon: IconDocument,
-  },
-  {
-    path: "/admin/journey",
-    label: "온보딩 여정",
-    exact: false,
-    Icon: IconJourney,
+    group: "홈",
+    items: [
+      {
+        id: "dashboard",
+        to: "/admin",
+        matchPath: "/admin",
+        label: "운영 대시보드",
+        group: "홈",
+        exact: true,
+        Icon: IconHome,
+      },
+    ],
   },
   {
-    path: "/admin/studio",
-    label: "교육 스튜디오",
-    exact: false,
-    Icon: IconSpark,
+    group: "설계 및 제작",
+    items: [
+      {
+        id: "journey",
+        to: "/admin/journey",
+        matchPath: "/admin/journey",
+        label: "온보딩 프로그램",
+        group: "설계 및 제작",
+        Icon: IconBuilder,
+      },
+      {
+        id: "studio",
+        to: "/admin/studio",
+        matchPath: "/admin/studio",
+        label: "교육 스튜디오",
+        group: "설계 및 제작",
+        Icon: IconSpark,
+      },
+      {
+        id: "preboarding",
+        to: "/admin/preboarding",
+        matchPath: "/admin/preboarding",
+        label: "프리보딩 설정",
+        group: "설계 및 제작",
+        Icon: IconChecklist,
+      },
+      {
+        id: "spaces",
+        to: "/admin/spaces",
+        matchPath: "/admin/spaces",
+        label: "가상 공간 관리",
+        group: "설계 및 제작",
+        Icon: IconOffice,
+      },
+    ],
   },
   {
-    path: "/admin/ojt",
-    label: "학습 · OJT 현황",
-    exact: false,
-    Icon: IconBook,
+    group: "온보딩 운영",
+    items: [
+      {
+        id: "hires",
+        to: "/admin/hires",
+        matchPath: "/admin/hires",
+        label: "입사자 및 기수 관리",
+        group: "온보딩 운영",
+        Icon: IconUsers,
+      },
+      {
+        id: "schedule",
+        to: "/admin/schedule",
+        matchPath: "/admin/schedule",
+        label: "교육 일정 및 출석",
+        group: "온보딩 운영",
+        Icon: IconCalendar,
+      },
+      {
+        id: "documents",
+        to: "/admin/documents",
+        matchPath: "/admin/documents",
+        label: "입사 서류 관리",
+        group: "온보딩 운영",
+        Icon: IconDocument,
+      },
+    ],
   },
-  { path: "/admin/settings", label: "설정", exact: false, Icon: IconSettings },
+  {
+    group: "성과 관리",
+    items: [
+      {
+        id: "ojt",
+        to: "/admin/ojt",
+        matchPath: "/admin/ojt",
+        label: "학습 및 OJT 현황",
+        group: "성과 관리",
+        Icon: IconBook,
+      },
+    ],
+  },
+  {
+    group: "설정",
+    items: [
+      {
+        id: "org-settings",
+        to: "/admin/settings?tab=org",
+        matchPath: "/admin/settings",
+        matchTab: "org",
+        label: "기업 및 조직 정보",
+        group: "설정",
+        Icon: IconBuilding,
+      },
+      {
+        id: "service-settings",
+        to: "/admin/settings?tab=service",
+        matchPath: "/admin/settings",
+        matchTab: "service",
+        label: "서비스 설정",
+        group: "설정",
+        Icon: IconSettings,
+      },
+    ],
+  },
 ];
+
+const FLAT_NAV = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
 
 export function AdminLayout() {
   const {
@@ -59,96 +160,155 @@ export function AdminLayout() {
   const location = useLocation();
   const prevPathRef = useRef(location.pathname);
 
+  const isBuilderRoute = location.pathname.startsWith("/admin/journey");
+  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
+
+  // Auto-collapse left navigation rail in Workflow Designer to maximize 3-pane canvas (Codex builder.png)
+  // while allowing the user to expand/collapse manually at any time.
+  const isCompactNav =
+    sidebarOverride !== null ? sidebarOverride : isBuilderRoute;
+
   useEffect(() => {
     if (prevPathRef.current !== location.pathname) {
       prevPathRef.current = location.pathname;
+      setSidebarOverride(null);
       clearNotice();
     }
   }, [location.pathname, clearNotice]);
 
-  const currentNav =
-    ADMIN_NAV.find((item) =>
-      item.exact
-        ? location.pathname === item.path
-        : location.pathname.startsWith(item.path),
-    ) ?? ADMIN_NAV[0]!;
+  const searchTab = new URLSearchParams(location.search).get("tab");
+
+  const isItemActive = (item: NavItemDef): boolean => {
+    if (item.exact) return location.pathname === item.matchPath;
+    if (!location.pathname.startsWith(item.matchPath)) return false;
+    if (item.matchTab) {
+      if (!searchTab) return item.matchTab === "org";
+      return searchTab === item.matchTab;
+    }
+    return true;
+  };
+
+  const currentNav = FLAT_NAV.find(isItemActive) ?? FLAT_NAV[0]!;
 
   const pendingReviewCount = state.documents.filter(
     (d) =>
       d.reviewStatus === "pending_review" || d.reviewStatus === "scan_failed",
   ).length;
 
+  const pendingAttendanceCount = state.hires.reduce((count, hire) => {
+    if (hire.assignedJourneyVersion === null) return count;
+    const pending = hire.assignedActivities.filter((act) => {
+      const meta = resolveActivityMeta(act);
+      return (
+        isAdminConfirmedPolicy(meta.completionPolicy) &&
+        !hire.completions[act.id]
+      );
+    }).length;
+    return count + pending;
+  }, 0);
+
   return (
-    <div className="biz-shell" data-role="CA">
-      <aside className="biz-sidebar" aria-label="기업 관리자 메뉴">
-        <div className="biz-sidebar-top">
-          <Link to="/admin" className="biz-brand">
-            <span className="brand-mark-biz" aria-hidden="true">
+    <div
+      className={`v4-admin-app ${isCompactNav ? "v4-nav-compact" : ""}`}
+      data-role="CA"
+    >
+      {/* Top Navy Workspace Header (Codex Design System) */}
+      <header className="v4-topbar">
+        <div className="v4-topbar-left">
+          <button
+            type="button"
+            className="v4-nav-toggle-btn"
+            onClick={() => setSidebarOverride(!isCompactNav)}
+            aria-label={isCompactNav ? "좌측 메뉴 펼치기" : "좌측 메뉴 접기"}
+            title={isCompactNav ? "좌측 메뉴 펼치기" : "좌측 메뉴 접기"}
+          >
+            <IconSidebarToggle size={17} />
+          </button>
+          <Link to="/admin" className="v4-brand-link">
+            <span className="v4-brand-logo" aria-hidden="true">
               P
             </span>
-            <div>
-              <strong>PreOn</strong>
-              <span>for Business</span>
-            </div>
+            <span className="v4-brand-title">
+              PreOn <small>for Business</small>
+            </span>
           </Link>
-          <div className="biz-workspace-chip">
-            <span>워크스페이스</span>
-            <strong>{state.companyName}</strong>
-          </div>
+          <span className="v4-topbar-company">
+            {state.companyName} 워크스페이스
+          </span>
         </div>
 
-        <nav className="biz-nav">
-          {ADMIN_NAV.map(({ path, label, exact, Icon }) => {
-            const active = exact
-              ? location.pathname === path
-              : location.pathname.startsWith(path);
-            return (
-              <Link
-                key={path}
-                to={path}
-                className={`biz-nav-link ${active ? "biz-nav-link-active" : ""}`}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-                {path === "/admin/documents" && pendingReviewCount > 0 && (
-                  <span className="biz-nav-badge">{pendingReviewCount}</span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="v4-topbar-right">
+          <span className="v4-topbar-version">
+            운영 프로그램 v{state.publishedJourneys[0]?.version ?? 1}
+          </span>
+          <div
+            className="v4-topbar-avatar"
+            title="정민호 매니저 · 피플·운영팀"
+            aria-label="HR 관리자 프로필"
+          >
+            HR
+          </div>
+        </div>
+      </header>
 
-        <div className="biz-sidebar-footer">
-          <div className="biz-operator-card">
+      <div className="v4-shell">
+        <aside className="v4-sidebar" aria-label="기업 관리자 업무 메뉴">
+          <nav className="v4-nav">
+            {ADMIN_NAV_GROUPS.map((section) => (
+              <div key={section.group} className="v4-nav-group">
+                <div className="v4-nav-group-label">{section.group}</div>
+                {section.items.map((item) => {
+                  const active = isItemActive(item);
+                  const IconComp = item.Icon;
+                  const badgeCount =
+                    item.id === "documents"
+                      ? pendingReviewCount
+                      : item.id === "schedule"
+                        ? pendingAttendanceCount
+                        : 0;
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      title={item.label}
+                      aria-label={item.label}
+                      aria-current={active ? "page" : undefined}
+                      className={`v4-nav-item ${active ? "v4-nav-item-active" : ""}`}
+                    >
+                      <IconComp size={17} className="v4-nav-ico" />
+                      <span className="v4-nav-text">{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span className="v4-nav-badge">{badgeCount}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          <div className="v4-sidebar-foot">
             <img
               src="/media/member-hr.jpg"
               alt="정민호 매니저"
-              className="biz-operator-photo"
+              className="v4-operator-img"
             />
-            <div>
+            <div className="v4-operator-meta">
               <strong>정민호 매니저</strong>
-              <span>피플·운영팀 · HR</span>
+              <span>워크스페이스 관리자</span>
             </div>
           </div>
-        </div>
-      </aside>
+        </aside>
 
-      <div className="biz-content-wrap">
-        <header className="biz-topbar">
-          <div className="biz-breadcrumb" aria-label="현재 위치">
-            <span>PreOn for Business</span>
+        <main className="v4-page">
+          <div className="v4-breadcrumb" aria-label="현재 경로">
+            <span>{state.companyName}</span>
+            <span aria-hidden="true">/</span>
+            <span>{currentNav.group}</span>
             <span aria-hidden="true">/</span>
             <strong>{currentNav.label}</strong>
           </div>
-          <div className="biz-topbar-meta">
-            <span className="pill pill-brand">
-              여정 v{state.publishedJourneys[0]?.version ?? 1} 운영 중
-            </span>
-            <span className="biz-topbar-company">{state.companyName}</span>
-          </div>
-        </header>
 
-        <main className="biz-main">
           {corruptedPendingRecovery && (
             <div className="toast-banner alert-warn" role="alert">
               <span>
@@ -164,21 +324,23 @@ export function AdminLayout() {
               </button>
             </div>
           )}
+
           {lastNotice && (
             <div
-              className={`toast-banner ${lastNotice.ok ? "alert-success" : "alert-warn"}`}
+              className={`v4-notice-bar ${lastNotice.ok ? "v4-notice-ok" : "v4-notice-warn"}`}
               role="status"
             >
               <span>{lastNotice.message}</span>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="v4-btn v4-btn-compact"
                 onClick={clearNotice}
               >
                 닫기
               </button>
             </div>
           )}
+
           <Outlet />
         </main>
       </div>

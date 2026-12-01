@@ -1,4 +1,5 @@
 import type {
+  AuditoriumCourseConfig,
   LearningContent,
   PreboardingConfig,
   SyntheticHire,
@@ -56,6 +57,7 @@ export interface AuditoriumSession {
   videoSrc?: string | undefined;
   transcript?: string[] | undefined;
   guideMessage: string;
+  required?: boolean | undefined;
 }
 
 const ROWS: AuditoriumRow[] = ["A", "B", "C", "D", "E", "F"];
@@ -339,40 +341,98 @@ export interface AuditoriumCheckpointState {
   sessionIndex: number;
   practiceDone: boolean;
   seated: boolean;
+  visitedIndices: number[];
 }
 
 export function encodeAuditoriumCheckpoint(
   data: AuditoriumCheckpointState,
 ): string {
-  return `auditorium:session=${data.sessionIndex}|practice=${data.practiceDone ? 1 : 0}|seated=${data.seated ? 1 : 0}`;
+  const visited = [...new Set(data.visitedIndices)]
+    .filter((n) => Number.isInteger(n) && n >= 0)
+    .sort((a, b) => a - b)
+    .join(",");
+  return `auditorium:session=${data.sessionIndex}|practice=${data.practiceDone ? 1 : 0}|seated=${data.seated ? 1 : 0}|visited=${visited}`;
 }
 
 export function parseAuditoriumCheckpoint(
   replyBox: string | null | undefined,
+  maxSessionCount = 20,
 ): AuditoriumCheckpointState | null {
   if (!replyBox || !replyBox.startsWith("auditorium:")) return null;
   const sessionMatch = /session=(\d+)/.exec(replyBox);
   const practiceMatch = /practice=([01])/.exec(replyBox);
   const seatedMatch = /seated=([01])/.exec(replyBox);
+  const visitedMatch = /visited=([0-9,]*)/.exec(replyBox);
   if (!sessionMatch) return null;
-  const sessionIndex = Math.max(0, Math.min(5, Number(sessionMatch[1])));
+  const sessionIndex = Math.max(
+    0,
+    Math.min(Math.max(0, maxSessionCount - 1), Number(sessionMatch[1])),
+  );
+  const visitedIndices = visitedMatch?.[1]
+    ? visitedMatch[1]
+        .split(",")
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0)
+    : Array.from({ length: sessionIndex + 1 }, (_, i) => i);
+  if (!visitedIndices.includes(sessionIndex)) {
+    visitedIndices.push(sessionIndex);
+  }
   return {
     sessionIndex,
     practiceDone: practiceMatch?.[1] === "1",
     seated: seatedMatch?.[1] === "1",
+    visitedIndices,
   };
 }
 
 /**
- * Build the 6-session Hanbit Tech Auditorium Onboarding Curriculum dynamically
- * from existing company PreboardingConfig + admin-assigned LearningContent.
+ * Build the Auditorium Onboarding Curriculum dynamically from either:
+ * 1) Admin-configured AuditoriumCourseConfig (snapshotted per published program version), OR
+ * 2) Legacy default 6-session Hanbit Tech Welcome curriculum.
  */
 export function buildAuditoriumSessions(
   companyName: string,
   config: PreboardingConfig,
   content: LearningContent | null,
   hire: SyntheticHire,
+  courseConfig?: AuditoriumCourseConfig | null,
 ): AuditoriumSession[] {
+  if (courseConfig && courseConfig.sessions.length > 0) {
+    return courseConfig.sessions.map((item, idx) => ({
+      index: idx,
+      code: item.code || `SESSION ${String(idx + 1).padStart(2, "0")}`,
+      title: item.title,
+      subtitle: item.subtitle || courseConfig.title,
+      durationLabel:
+        item.format === "video"
+          ? "영상 · 1분"
+          : item.format === "mission"
+            ? "원칙 + 실무 판단"
+            : item.format === "summary"
+              ? "수료 확인"
+              : "슬라이드 · 2분",
+      format: item.format,
+      headline: item.headline,
+      leadCopy: item.leadCopy,
+      bullets: item.bullets.length > 0 ? item.bullets : [item.leadCopy],
+      videoSrc:
+        item.format === "video" ? "/media/welcome-film.webm" : undefined,
+      transcript:
+        item.format === "video"
+          ? [
+              `“안녕하세요, ${hire.name}님! ${courseConfig.title}에 오신 것을 환영합니다.”`,
+              item.leadCopy,
+              ...item.bullets,
+            ]
+          : undefined,
+      guideMessage:
+        item.guideMessage ||
+        `${item.title} 세션 내용을 대형 스크린에서 확인해 보세요.`,
+      required: item.required,
+    }));
+  }
+
   const firstName = hire.name.length >= 2 ? hire.name.slice(1) : hire.name;
   const titleBase = content?.title ?? `${companyName} 신규 입사자 환영식`;
   const summaryLines =
