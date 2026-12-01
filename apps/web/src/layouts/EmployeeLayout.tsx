@@ -59,6 +59,13 @@ function EmployeeShellInner() {
   }, [location.pathname, clearNotice]);
 
   const initials = activeHire.name.slice(0, 1);
+  const isWelcomeStep =
+    (location.pathname === "/employee/preboarding" ||
+      (location.pathname === "/employee" &&
+        activeHire.onboardingPhase === "preboarding")) &&
+    activeHire.preboardingStep === 0;
+  const isFullscreenSpace =
+    location.pathname === "/employee/space" && activeHire.spaceEnabled;
   const isFullBleedRoute =
     location.pathname === "/employee/preboarding" ||
     location.pathname === "/employee/space" ||
@@ -110,7 +117,11 @@ function EmployeeShellInner() {
         </div>
       </header>
 
-      <main className={`em-main ${isFullBleedRoute ? "em-main-wide" : ""}`}>
+      <main
+        className={`em-main ${isFullBleedRoute ? "em-main-wide" : ""} ${
+          isWelcomeStep ? "em-main-welcome" : ""
+        } ${isFullscreenSpace ? "em-main-fullscreen" : ""}`}
+      >
         {corruptedPendingRecovery && (
           <div className="em-toast-wrap">
             <div className="toast-banner alert-warn" role="alert">

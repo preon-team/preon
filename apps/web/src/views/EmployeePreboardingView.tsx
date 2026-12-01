@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { OrgChart } from "../components/OrgChart";
 import type { TeamMemberProfile } from "../demo/contracts";
 import {
   docStatusBadgeClass,
@@ -59,9 +60,6 @@ export function EmployeePreboardingView() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [selectedMember, setSelectedMember] =
     useState<TeamMemberProfile | null>(null);
-  const [selectedTeamKey, setSelectedTeamKey] = useState<string>(
-    activeHire.department,
-  );
   const [confirmName, setConfirmName] = useState<string>(
     activeHire.offerSignatureName ?? "",
   );
@@ -76,13 +74,7 @@ export function EmployeePreboardingView() {
   useEffect(() => {
     setConfirmName(activeHire.offerSignatureName ?? "");
     setOfferAgreed(activeHire.offerAccepted);
-    setSelectedTeamKey(activeHire.department);
-  }, [
-    activeHire.id,
-    activeHire.department,
-    activeHire.offerAccepted,
-    activeHire.offerSignatureName,
-  ]);
+  }, [activeHire.id, activeHire.offerAccepted, activeHire.offerSignatureName]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -115,18 +107,6 @@ export function EmployeePreboardingView() {
     () => summarizePreboardingDocs(state, activeHire.id),
     [state, activeHire.id],
   );
-
-  const selectedTeamInfo = useMemo(() => {
-    for (const dep of config.departments) {
-      const found = dep.teams.find((t) => t.name === selectedTeamKey);
-      if (found) return { departmentName: dep.name, ...found };
-    }
-    const fallbackDep = config.departments[0];
-    const fallbackTeam = fallbackDep?.teams[0];
-    return fallbackDep && fallbackTeam
-      ? { departmentName: fallbackDep.name, ...fallbackTeam }
-      : null;
-  }, [config.departments, selectedTeamKey]);
 
   const firstName =
     activeHire.name.length >= 3 ? activeHire.name.slice(1) : activeHire.name;
@@ -210,21 +190,26 @@ export function EmployeePreboardingView() {
         </div>
       </nav>
 
-      {/* STEP 0: Full-bleed Hero & Congratulatory Video */}
+      {/* STEP 0: EMP-001 Single-Viewport Immersive Welcome Hero */}
       {currentStep === 0 && (
-        <div className="pb-stage">
-          <section className="pb-hero" aria-label="합격 환영 안내">
+        <div className="pb-stage pb-stage-welcome">
+          <section
+            className="pb-hero pb-hero-fullscreen"
+            aria-label="합격 환영 안내"
+          >
             <img
               src="/media/preboarding-hero.png"
-              alt="한빛테크 오피스 전경"
+              alt={`${state.companyName} 오피스 전경`}
               className="pb-hero-media"
             />
             <div className="pb-hero-scrim" aria-hidden="true" />
-            <div className="pb-hero-inner">
-              <div className="pb-hero-kicker">
+            <div className="pb-hero-inner pb-hero-inner-v31">
+              <div className="pb-hero-kicker pb-hero-kicker-v31">
                 <span>{state.companyName}</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeHire.department}</span>
+                <span aria-hidden="true">·</span>
+                <span>{activeHire.roleTitle}</span>
                 <span aria-hidden="true">·</span>
                 <span>입사 예정 {activeHire.startDate}</span>
               </div>
@@ -234,8 +219,8 @@ export function EmployeePreboardingView() {
                 {config.welcomeHeadline}
               </h1>
               <p className="pb-hero-sub">
-                {activeHire.roleTitle} 포지션 합류를 환영해요.{" "}
-                {config.welcomeSubcopy}
+                <strong>{activeHire.name}</strong>님의 {activeHire.roleTitle}{" "}
+                포지션 합류를 환영해요. {config.welcomeSubcopy}
               </p>
 
               <div className="pb-hero-actions">
@@ -255,7 +240,7 @@ export function EmployeePreboardingView() {
                 </button>
               </div>
 
-              <details className="pb-transcript-box">
+              <details className="pb-transcript-box pb-transcript-v31">
                 <summary>영상 내용 텍스트로 읽기</summary>
                 <div className="pb-transcript-body">
                   <p>
@@ -270,40 +255,6 @@ export function EmployeePreboardingView() {
                   </p>
                 </div>
               </details>
-            </div>
-          </section>
-
-          <section className="pb-editorial-section">
-            <div className="pb-split">
-              <div className="pb-split-head">
-                <span className="pb-eyebrow">WELCOME TO THE TEAM</span>
-                <h2>{config.teamIntroTitle}</h2>
-                <p>{config.teamIntroSummary}</p>
-              </div>
-              <div className="pb-hairline-list">
-                {config.teamDuties.map((duty, idx) => (
-                  <div key={duty.title} className="pb-hairline-row">
-                    <span className="pb-row-index">0{idx + 1}</span>
-                    <div>
-                      <h3>{duty.title}</h3>
-                      <p>{duty.detail}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="pb-step-footer">
-              <span className="pb-footer-note">
-                1단계 합격 안내 · 준비된 순서대로 다음 단계로 이동할 수 있어요.
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => advanceFromStep(0)}
-              >
-                다음: 입사 제안 확인 →
-              </button>
             </div>
           </section>
         </div>
@@ -466,6 +417,26 @@ export function EmployeePreboardingView() {
             </div>
           </div>
 
+          {/* Team Role Overview (moved cleanly from Step 0 to Step 2) */}
+          <div className="pb-block pb-split">
+            <div className="pb-split-head">
+              <span className="pb-eyebrow">TEAM ROLE</span>
+              <h2>{config.teamIntroTitle}</h2>
+              <p>{config.teamIntroSummary}</p>
+            </div>
+            <div className="pb-hairline-list">
+              {config.teamDuties.map((duty, idx) => (
+                <div key={duty.title} className="pb-hairline-row">
+                  <span className="pb-row-index">0{idx + 1}</span>
+                  <div>
+                    <h3>{duty.title}</h3>
+                    <p>{duty.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Real-photo Team Members */}
           <div className="pb-block">
             <div className="pb-block-head">
@@ -503,50 +474,17 @@ export function EmployeePreboardingView() {
             </div>
           </div>
 
-          {/* Interactive Org Chart */}
-          <div className="pb-block pb-split">
-            <div className="pb-split-head">
-              <h2>조직 구조와 내 소속 팀</h2>
-              <p>
-                팀을 선택하면 어떤 역할을 맡고 있는지 바로 확인할 수 있어요.
-              </p>
-              {selectedTeamInfo && (
-                <div className="pb-selected-team-note">
-                  <span className="pb-eyebrow">
-                    {selectedTeamInfo.departmentName}
-                  </span>
-                  <h3>{selectedTeamInfo.name}</h3>
-                  <p>{selectedTeamInfo.description}</p>
-                </div>
-              )}
-            </div>
-
-            <div className="pb-org-list">
-              {config.departments.map((dep) => (
-                <div key={dep.name} className="pb-org-group">
-                  <div className="pb-org-dept">{dep.name}</div>
-                  <div className="pb-org-teams">
-                    {dep.teams.map((team) => {
-                      const isMine = team.name === activeHire.department;
-                      const isPicked = team.name === selectedTeamKey;
-                      return (
-                        <button
-                          key={team.name}
-                          type="button"
-                          className={`pb-org-team-btn ${isPicked ? "pb-org-team-active" : ""}`}
-                          onClick={() => setSelectedTeamKey(team.name)}
-                        >
-                          <span>{team.name}</span>
-                          {isMine && (
-                            <span className="pill pill-brand">내 소속 팀</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* EMP-003 Hierarchical Interactive Org Chart */}
+          <div className="pb-block">
+            <OrgChart
+              companyName={state.companyName}
+              myTeamName={activeHire.department}
+              departments={config.departments}
+              teamMembers={config.teamMembers}
+              floors={config.floors}
+              teamDuties={config.teamDuties}
+              onSelectMember={(member) => setSelectedMember(member)}
+            />
           </div>
 
           {/* Building Floor Directory */}

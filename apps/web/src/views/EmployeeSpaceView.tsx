@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GuideCharacter } from "../components/GuideCharacter";
 import { useGuide } from "../components/GuideContext";
-import { SpaceMap } from "../components/SpaceMap";
+import { SpaceMap, type SpaceMapHandle } from "../components/SpaceMap";
 import {
   contentKindLabel,
   isHireAssigned,
@@ -18,16 +18,35 @@ import {
 } from "../demo/spaceMap";
 import { useDemo } from "../demo/store";
 
+const SPACE_VISITED_KEY = "preon.space.visited.v31";
+
 export function EmployeeSpaceView() {
   const { state, activeHire, recordDiscoveredSpace } = useDemo();
   const { setSpaceBridge } = useGuide();
   const [searchParams] = useSearchParams();
+  const mapRef = useRef<SpaceMapHandle | null>(null);
 
   const initialSpotParam = searchParams.get("spot") as SpaceSpotId | null;
+  const enteredFromJourney = searchParams.get("from") === "journey";
+
   const initialRoom =
     SPACE_ROOMS.find(
       (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
     ) ?? SPACE_ROOMS[0]!;
+
+  const [isFirstVisit] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const seen = window.sessionStorage.getItem(SPACE_VISITED_KEY);
+      if (!seen) {
+        window.sessionStorage.setItem(SPACE_VISITED_KEY, "1");
+        return true;
+      }
+      return enteredFromJourney;
+    } catch {
+      return false;
+    }
+  });
 
   const [currentWaypointId, setCurrentWaypointId] = useState<string>(
     initialRoom.waypointId,
@@ -35,12 +54,16 @@ export function EmployeeSpaceView() {
   const [selectedRoomId, setSelectedRoomId] = useState<SpaceSpotId>(
     initialRoom.id,
   );
+  // EMP-006: Detail drawer is CLOSED by default so the full-viewport 2.5D office shines!
+  // Opens when a room/NPC is clicked or arrives via explicit room selection.
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(
+    Boolean(initialSpotParam),
+  );
+  const [quickMenuOpen, setQuickMenuOpen] = useState<boolean>(false);
+  const [zoomLevel, setZoomLevel] = useState<number>(1.06);
   const [activeRouteIds, setActiveRouteIds] = useState<string[]>([]);
   const [accompanying, setAccompanying] = useState<boolean>(false);
   const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
-  const [guideStatusText, setGuideStatusText] = useState<string>(
-    "원하는 공간 핀이나 바닥을 클릭하면 열린 복도를 따라 직접 걸어 이동할 수 있어요.",
-  );
 
   const timerRef = useRef<number | null>(null);
   const currentWpRef = useRef<string>(currentWaypointId);
@@ -55,10 +78,27 @@ export function EmployeeSpaceView() {
 
   useEffect(() => () => stopTimer(), [stopTimer]);
 
+  // Escape closes room drawer, quick menu, or consent modal cleanly
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (consentModalOpen) setConsentModalOpen(false);
+        else if (quickMenuOpen) setQuickMenuOpen(false);
+        else if (drawerOpen) setDrawerOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [consentModalOpen, drawerOpen, quickMenuOpen]);
+
   const walkToWaypoint = useCallback(
     (
       targetWaypointId: string,
-      options?: { keepGuide?: boolean; targetRoom?: SpaceRoom },
+      options?: {
+        keepGuide?: boolean;
+        targetRoom?: SpaceRoom;
+        openDrawer?: boolean;
+      },
     ) => {
       stopTimer();
       const fromId = currentWpRef.current;
@@ -70,6 +110,9 @@ export function EmployeeSpaceView() {
 
       if (destRoom) {
         setSelectedRoomId(destRoom.id);
+        if (options?.openDrawer !== false) {
+          setDrawerOpen(true);
+        }
       }
 
       if (route.length === 0) {
@@ -90,7 +133,6 @@ export function EmployeeSpaceView() {
         setActiveRouteIds([]);
         if (destRoom) {
           recordDiscoveredSpace(activeHire.id, destRoom.id);
-          setGuideStatusText(`‘${destRoom.label}’에 도착했어요.`);
         }
         return;
       }
@@ -104,11 +146,6 @@ export function EmployeeSpaceView() {
           setActiveRouteIds([]);
           if (destRoom) {
             recordDiscoveredSpace(activeHire.id, destRoom.id);
-            setGuideStatusText(
-              options?.keepGuide
-                ? `PreOn Guide와 함께 ‘${destRoom.label}’에 도착했어요.`
-                : `‘${destRoom.label}’에 도착했어요.`,
-            );
           }
           return;
         }
@@ -116,7 +153,7 @@ export function EmployeeSpaceView() {
         currentWpRef.current = nextId;
         setActiveRouteIds(route.slice(idx + 1));
         idx += 1;
-        timerRef.current = window.setTimeout(stepForward, 260);
+        timerRef.current = window.setTimeout(stepForward, 240);
       };
 
       stepForward();
@@ -131,7 +168,7 @@ export function EmployeeSpaceView() {
       (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
     );
     if (room && room.waypointId !== currentWpRef.current) {
-      walkToWaypoint(room.waypointId, { targetRoom: room });
+      walkToWaypoint(room.waypointId, { targetRoom: room, openDrawer: true });
     }
   }, [initialSpotParam, walkToWaypoint]);
 
@@ -174,26 +211,22 @@ export function EmployeeSpaceView() {
     stopTimer();
     setAccompanying(false);
     setActiveRouteIds([]);
-    setGuideStatusText(
-      "Guide 동행을 중단했어요. 이제 원하는 공간으로 자유롭게 이동해 보세요.",
-    );
   }, [stopTimer]);
 
   const handleConfirmGuide = useCallback(() => {
     setConsentModalOpen(false);
     setAccompanying(true);
-    setGuideStatusText(
-      `PreOn Guide가 ‘${recommendedRoom.label}’까지 복도를 따라 함께 안내해요.`,
-    );
     walkToWaypoint(recommendedRoom.waypointId, {
       keepGuide: true,
       targetRoom: recommendedRoom,
+      openDrawer: true,
     });
   }, [recommendedRoom, walkToWaypoint]);
 
   useEffect(() => {
     setSpaceBridge({
       isGuided: accompanying,
+      isFirstVisit,
       currentRoomLabel: currentRoom?.label ?? "중앙 복도",
       recommendedRoomLabel: recommendedRoom.label,
       recommendedMissionTitle: nextAct?.title ?? null,
@@ -206,6 +239,7 @@ export function EmployeeSpaceView() {
     accompanying,
     currentRoom?.label,
     handleStopGuide,
+    isFirstVisit,
     nextAct,
     recommendedRoom.label,
     setSpaceBridge,
@@ -219,7 +253,8 @@ export function EmployeeSpaceView() {
           <h1>표준 온보딩 여정으로 배정되어 있어요</h1>
           <p>
             현재 {activeHire.name}님의 여정은 일반 온보딩 중심으로 운영 중이며,
-            모든 필수 교육과 OJT를 온보딩 여정 지도에서 바로 완료할 수 있습니다.
+            모든 필수 교육과 실무 활동을 온보딩 여정 지도에서 바로 완료할 수
+            있습니다.
           </p>
           <div className="em-home-actions">
             <Link to="/employee/journey" className="btn btn-primary">
@@ -232,114 +267,200 @@ export function EmployeeSpaceView() {
   }
 
   return (
-    <div className="vo-page">
-      {/* Compact Editorial Top Bar + Optional Quick-Jump Room Strip */}
-      <header className="vo-header">
-        <div className="vo-header-copy">
-          <span className="pb-eyebrow">
-            2.5D VIRTUAL OFFICE · {state.companyName}
-          </span>
-          <h1>한빛테크 가상 오피스 탐험</h1>
-          <p className="vo-status-line">{guideStatusText}</p>
+    <div
+      className={`vo-fullscreen-shell ${drawerOpen ? "vo-has-drawer" : ""}`}
+      data-drawer-open={drawerOpen ? "true" : "false"}
+    >
+      {/* FULL-VIEWPORT 2.5D VIRTUAL OFFICE CAMERA STAGE */}
+      <SpaceMap
+        ref={mapRef}
+        hire={activeHire}
+        teamMembers={state.preboardingConfig.teamMembers}
+        currentWaypointId={currentWaypointId}
+        selectedRoomId={drawerOpen ? selectedRoomId : null}
+        activeRouteIds={activeRouteIds}
+        accompanying={accompanying}
+        isMoving={activeRouteIds.length > 0}
+        onSelectRoom={(room) =>
+          walkToWaypoint(room.waypointId, {
+            keepGuide: accompanying,
+            targetRoom: room,
+            openDrawer: true,
+          })
+        }
+        onWalkToWaypoint={(wpId) =>
+          walkToWaypoint(wpId, { keepGuide: accompanying, openDrawer: false })
+        }
+        onZoomChange={setZoomLevel}
+      />
+
+      {/* TOP-LEFT FLOATING HUD (Minimal Space Context + Quick Jump + Back to Journey) */}
+      <div className="vo-hud-tl" aria-label="가상 오피스 현재 위치 및 이동">
+        <Link
+          to="/employee/journey"
+          className="vo-hud-pill vo-hud-back"
+          aria-label="온보딩 여정 지도로 돌아가기"
+        >
+          ← 여정 지도
+        </Link>
+
+        <div className="vo-hud-pill vo-hud-location">
+          <strong>{state.companyName}</strong>
+          <span aria-hidden="true">·</span>
+          <span>{currentRoom?.shortTag ?? "중앙 복도"}</span>
         </div>
 
-        <div className="vo-header-right">
-          <div className="vo-metric-chip">
-            <span>탐험한 공간</span>
-            <strong>{activeHire.discoveredSpaces.length} / 6</strong>
-          </div>
-          {accompanying ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleStopGuide}
-            >
-              Guide 동행 중단
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setConsentModalOpen(true)}
-            >
-              PreOn Guide 동행 요청
-            </button>
+        <div className="vo-hud-pill vo-hud-metric">
+          탐험 <strong>{activeHire.discoveredSpaces.length}/6</strong>
+        </div>
+
+        <div className="vo-quick-wrap">
+          <button
+            type="button"
+            className={`vo-hud-pill vo-hud-btn ${quickMenuOpen ? "active" : ""}`}
+            onClick={() => setQuickMenuOpen((v) => !v)}
+            aria-expanded={quickMenuOpen}
+            aria-label="공간 빠른 이동 메뉴"
+          >
+            빠른 이동 ▾
+          </button>
+
+          {quickMenuOpen && (
+            <div className="vo-quick-dropdown" role="menu">
+              {SPACE_ROOMS.map((room) => {
+                const pendingCount = room.zoneId
+                  ? activeHire.assignedActivities.filter(
+                      (a) =>
+                        a.zoneId === room.zoneId &&
+                        !activeHire.completions[a.id],
+                    ).length
+                  : 0;
+                const isHere = currentRoom?.id === room.id;
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    role="menuitem"
+                    className={`vo-quick-item ${isHere ? "here" : ""}`}
+                    onClick={() => {
+                      setQuickMenuOpen(false);
+                      walkToWaypoint(room.waypointId, {
+                        keepGuide: accompanying,
+                        targetRoom: room,
+                        openDrawer: true,
+                      });
+                    }}
+                  >
+                    <span>{room.label}</span>
+                    {pendingCount > 0 ? (
+                      <span className="vo-chip-dot">{pendingCount}</span>
+                    ) : isHere ? (
+                      <span className="pill pill-brand">현재</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
-      </header>
-
-      {/* Quick-jump Room Bar (ensuring virtual exploration is never forced) */}
-      <div
-        className="vo-room-strip"
-        role="navigation"
-        aria-label="공간 빠른 이동"
-      >
-        {SPACE_ROOMS.map((room) => {
-          const isSelected = selectedRoomId === room.id;
-          const pendingCount = room.zoneId
-            ? activeHire.assignedActivities.filter(
-                (a) =>
-                  a.zoneId === room.zoneId && !activeHire.completions[a.id],
-              ).length
-            : 0;
-          return (
-            <button
-              key={room.id}
-              type="button"
-              className={`vo-room-chip ${isSelected ? "vo-room-chip-active" : ""}`}
-              onClick={() =>
-                walkToWaypoint(room.waypointId, {
-                  keepGuide: accompanying,
-                  targetRoom: room,
-                })
-              }
-            >
-              <span>{room.shortTag}</span>
-              {pendingCount > 0 && (
-                <span className="vo-chip-dot">{pendingCount}</span>
-              )}
-            </button>
-          );
-        })}
       </div>
 
-      {/* Main Wide Stage + Sleek Contextual Inspector Drawer */}
-      <div className="vo-workspace">
-        <div className="vo-stage-col">
-          <SpaceMap
-            hire={activeHire}
-            teamMembers={state.preboardingConfig.teamMembers}
-            currentWaypointId={currentWaypointId}
-            selectedRoomId={selectedRoomId}
-            activeRouteIds={activeRouteIds}
-            accompanying={accompanying}
-            isMoving={activeRouteIds.length > 0}
-            onSelectRoom={(room) =>
-              walkToWaypoint(room.waypointId, {
-                keepGuide: accompanying,
-                targetRoom: room,
-              })
-            }
-            onWalkToWaypoint={(wpId) =>
-              walkToWaypoint(wpId, { keepGuide: accompanying })
-            }
-          />
+      {/* TOP-RIGHT FLOATING MAP CONTROLS */}
+      <div className="vo-hud-tr" aria-label="지도 확대 축소 및 동행 조작">
+        <div className="vo-map-toolbar">
+          <button
+            type="button"
+            className="vo-tool-btn"
+            onClick={() => mapRef.current?.zoomOut()}
+            aria-label="지도 축소"
+            title="축소"
+          >
+            −
+          </button>
+          <span className="vo-zoom-readout">
+            {Math.round(zoomLevel * 100)}%
+          </span>
+          <button
+            type="button"
+            className="vo-tool-btn"
+            onClick={() => mapRef.current?.zoomIn()}
+            aria-label="지도 확대"
+            title="확대"
+          >
+            +
+          </button>
+          <span className="vo-tool-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="vo-tool-btn vo-tool-text"
+            onClick={() => mapRef.current?.resetView()}
+          >
+            전체 보기
+          </button>
+          <button
+            type="button"
+            className="vo-tool-btn vo-tool-text"
+            onClick={() => mapRef.current?.centerOnAvatar()}
+          >
+            내 위치
+          </button>
         </div>
 
-        <aside className="vo-drawer" aria-label="선택된 오피스 공간 정보">
-          <div className="vo-drawer-head">
-            <span className="pb-eyebrow">{selectedRoom.subtitle}</span>
-            <h2>{selectedRoom.label}</h2>
-            <p>{selectedRoom.detail}</p>
+        {accompanying ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm vo-hud-guide-btn"
+            onClick={handleStopGuide}
+          >
+            동행 중단
+          </button>
+        ) : (
+          nextAct && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm vo-hud-guide-btn"
+              onClick={() => setConsentModalOpen(true)}
+            >
+              Guide 동행
+            </button>
+          )
+        )}
+      </div>
+
+      {/* BOTTOM-LEFT SUBTLE HINT BAR */}
+      <div className="vo-hud-bl" aria-hidden="true">
+        드래그로 이동 · 휠로 확대/축소 · 공간 핀을 눌러 상세 보기
+      </div>
+
+      {/* ON-DEMAND SLIDE-OVER ROOM DETAIL DRAWER (Closes back to 100% fullscreen office!) */}
+      {drawerOpen && (
+        <aside
+          className="vo-floating-drawer"
+          aria-label="선택된 오피스 공간 상세 정보"
+        >
+          <div className="vo-floating-drawer-head">
+            <div>
+              <span className="pb-eyebrow">{selectedRoom.subtitle}</span>
+              <h2>{selectedRoom.label}</h2>
+            </div>
+            <button
+              type="button"
+              className="guide-icon-btn"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="공간 상세 패널 닫기"
+              title="닫기 (Esc)"
+            >
+              ×
+            </button>
           </div>
 
-          {/* Culture Discovery Card */}
+          <p className="vo-drawer-desc">{selectedRoom.detail}</p>
+
           <div className="vo-discovery-box">
-            <span className="vo-box-label">공간 문화 노트</span>
+            <span className="vo-box-label">공간 역할 · 문화 노트</span>
             <p>{selectedRoom.discoveryNote}</p>
           </div>
 
-          {/* Resident Team Member (linked to Preboarding portraits!) */}
           {residentMember && (
             <div className="vo-npc-card">
               <img
@@ -362,7 +483,6 @@ export function EmployeeSpaceView() {
             </div>
           )}
 
-          {/* Linked Missions in This Room */}
           <div className="vo-mission-section">
             <div className="vo-mission-head">
               <strong>이 공간의 온보딩 미션</strong>
@@ -374,7 +494,7 @@ export function EmployeeSpaceView() {
             {roomActivities.length === 0 ? (
               <p className="vo-empty-mission">
                 이 공간은 회사 문화와 동료를 만나는 자유 탐험 구역이에요. 다른
-                방 핀을 눌러 실무 미션을 확인해 보세요.
+                공간 핀을 눌러 실무 미션을 확인해 보세요.
               </p>
             ) : (
               <div className="vo-mission-list">
@@ -388,9 +508,6 @@ export function EmployeeSpaceView() {
                         >
                           {act.required ? "필수" : "선택"}
                         </span>
-                        {act.ojtCode && (
-                          <span className="pill pill-info">{act.ojtCode}</span>
-                        )}
                         {done && (
                           <span className="pill pill-success">완료</span>
                         )}
@@ -411,45 +528,8 @@ export function EmployeeSpaceView() {
               </div>
             )}
           </div>
-
-          {/* Guide Accompaniment Panel */}
-          <div className="vo-guide-panel">
-            <div className="vo-guide-panel-top">
-              <GuideCharacter
-                mood={accompanying ? "moving" : "guiding"}
-                size={40}
-              />
-              <div>
-                <strong>PreOn Guide 동행</strong>
-                <span>
-                  {accompanying
-                    ? `‘${recommendedRoom.shortTag}’ 안내 중`
-                    : nextAct
-                      ? `추천 목적지: ${recommendedRoom.shortTag}`
-                      : "모든 미션 완료! 자유 탐험 중"}
-                </span>
-              </div>
-            </div>
-            {accompanying ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm vo-full-btn"
-                onClick={handleStopGuide}
-              >
-                동행 중단하고 직접 둘러보기
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm vo-full-btn"
-                onClick={() => setConsentModalOpen(true)}
-              >
-                다음 추천 공간으로 동행 요청
-              </button>
-            )}
-          </div>
         </aside>
-      </div>
+      )}
 
       {/* Explicit Guide Accompaniment Consent Modal */}
       {consentModalOpen && (
@@ -466,7 +546,7 @@ export function EmployeeSpaceView() {
           >
             <div className="pb-modal-head">
               <div className="pb-modal-person">
-                <GuideCharacter mood="guiding" size={44} />
+                <GuideCharacter mood="guiding" size={52} />
                 <div>
                   <span className="pb-eyebrow">GUIDE ACCOMPANIMENT</span>
                   <h3>PreOn Guide가 함께 이동할까요?</h3>
