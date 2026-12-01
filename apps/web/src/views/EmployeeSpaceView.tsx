@@ -12,6 +12,7 @@ import {
   stageLabel,
 } from "../demo/helpers";
 import {
+  findNeighborInDirection,
   findWaypointPath,
   getWaypoint,
   SPACE_ROOMS,
@@ -34,9 +35,11 @@ export function EmployeeSpaceView() {
   const enteredFromJourney = searchParams.get("from") === "journey";
 
   const initialRoom =
-    SPACE_ROOMS.find(
-      (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
-    ) ?? SPACE_ROOMS[0]!;
+    (initialSpotParam
+      ? SPACE_ROOMS.find(
+          (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
+        )
+      : undefined) ?? SPACE_ROOMS[0]!;
 
   const [isFirstVisit] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -170,13 +173,38 @@ export function EmployeeSpaceView() {
         currentWpRef.current = nextId;
         setActiveRouteIds(route.slice(idx + 1));
         idx += 1;
-        timerRef.current = window.setTimeout(stepForward, 240);
+        timerRef.current = window.setTimeout(stepForward, 180);
       };
 
       stepForward();
     },
     [activeHire.id, recordDiscoveredSpace, stopTimer],
   );
+
+  // Smooth WASD / Arrow-key strolling across the spacious open promenade!
+  useEffect(() => {
+    function onKeyMove(e: KeyboardEvent) {
+      if (activeMissionId || consentModalOpen) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      let dx = 0;
+      let dy = 0;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") dy = -1;
+      else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") dy = 1;
+      else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") dx = -1;
+      else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") dx = 1;
+      else return;
+
+      const nextWp = findNeighborInDirection(currentWpRef.current, dx, dy);
+      if (nextWp) {
+        e.preventDefault();
+        walkToWaypoint(nextWp, { keepGuide: accompanying, openDrawer: false });
+      }
+    }
+    window.addEventListener("keydown", onKeyMove);
+    return () => window.removeEventListener("keydown", onKeyMove);
+  }, [accompanying, activeMissionId, consentModalOpen, walkToWaypoint]);
 
   const hasPendingAuditorium = useMemo(
     () =>
@@ -193,7 +221,7 @@ export function EmployeeSpaceView() {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    walkToWaypoint("wp-lobby", {
+    walkToWaypoint("wp-portal", {
       keepGuide: accompanying,
       openDrawer: false,
       onArrive: () => {
@@ -557,7 +585,7 @@ export function EmployeeSpaceView() {
 
       {/* BOTTOM-LEFT SUBTLE HINT BAR */}
       <div className="vo-hud-bl" aria-hidden="true">
-        드래그로 이동 · 휠로 확대/축소 · 공간 핀을 눌러 상세 보기
+        바닥 클릭 · 방향키/WASD 이동 · 드래그/휠 확대·축소 · 공간 핀 클릭
       </div>
 
       {/* ON-DEMAND SLIDE-OVER ROOM DETAIL DRAWER (Hidden while in-office mission popup is open!) */}

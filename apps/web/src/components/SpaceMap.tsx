@@ -494,7 +494,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
             <button
               type="button"
               className={`vo-auditorium-portal ${enteringPortal ? "vo-portal-active" : ""}`}
-              style={{ left: "37.4%", top: "27.4%", zIndex: 102 }}
+              style={{ left: "51.8%", top: "36.2%", zIndex: 102 }}
               onClick={(ev) => {
                 ev.stopPropagation();
                 onEnterAuditoriumPortal();
