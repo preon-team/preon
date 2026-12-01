@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
 import "./styles-v3.css";
+import "./styles-v31.css";
 import { App } from "./App";
 
 const queryClient = new QueryClient({
