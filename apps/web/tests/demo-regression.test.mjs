@@ -2449,4 +2449,172 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.equal(gateReorderedEnd.showCompletionControl, true);
     assert.equal(gateReorderedEnd.canComplete, true);
   });
+
+  it("ADM75-03: blocks admin_review completion without a valid matching project submission, prevents cross-version/cross-activity reuse, and succeeds after valid submission", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // Switch to hybrid program (which contains an admin_review project_task), publish v2, and assign to 최민수
+    const switchHybrid = engineMod.buildSelectProgram(s0, "prog-hybrid");
+    assert.equal(switchHybrid.ok, true);
+    const pubHybrid = engineMod.buildPublishActiveProgram(
+      switchHybrid.next,
+      "하이브리드 프로그램 v2",
+    );
+    assert.equal(pubHybrid.ok, true);
+    const hybridVer = pubHybrid.next.publishedJourneys[0].version;
+    const assignMinsu = engineMod.buildAssignJourneyToHire(
+      pubHybrid.next,
+      "hire-minsu",
+      hybridVer,
+      true,
+    );
+    assert.equal(assignMinsu.ok, true);
+
+    const stateAssigned = assignMinsu.next;
+    const minsu = stateAssigned.hires.find((h) => h.id === "hire-minsu");
+    const projectAct = minsu.assignedActivities.find(
+      (a) =>
+        helpersMod.resolveActivityMeta(a).completionPolicy === "admin_review",
+    );
+    assert.ok(
+      projectAct,
+      "Hybrid program must include an admin_review project activity",
+    );
+
+    // 1. Unsubmitted review attempt -> MUST be blocked with zero completion/attendance/audit
+    assert.equal(
+      helpersMod.getValidProjectSubmission(stateAssigned, minsu, projectAct),
+      null,
+    );
+    const blockedReview = engineMod.buildConfirmActivityAttendance(
+      stateAssigned,
+      {
+        hireId: "hire-minsu",
+        activityId: projectAct.id,
+        status: "reviewed",
+        confirmedBy: "박준서 (팀장)",
+      },
+    );
+    assert.equal(blockedReview.ok, false);
+
+    const blockedAttend = engineMod.buildConfirmActivityAttendance(
+      stateAssigned,
+      {
+        hireId: "hire-minsu",
+        activityId: projectAct.id,
+        status: "attended",
+        confirmedBy: "박준서 (팀장)",
+      },
+    );
+    assert.equal(blockedAttend.ok, false);
+
+    // 2. Cross-version submission reuse MUST be rejected
+    const staleVersionState = {
+      ...stateAssigned,
+      learningCheckpoints: {
+        ...stateAssigned.learningCheckpoints,
+        [helpersMod.checkpointKey("hire-minsu", projectAct.id)]: {
+          hireId: "hire-minsu",
+          activityId: projectAct.id,
+          assignedJourneyVersion: hybridVer - 1,
+          contentId: projectAct.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox: "project_submitted:구버전 제출본",
+          updatedAt: "2026-12-01 10:00",
+        },
+      },
+    };
+    assert.equal(
+      helpersMod.getValidProjectSubmission(
+        staleVersionState,
+        minsu,
+        projectAct,
+      ),
+      null,
+    );
+    const blockedStaleVer = engineMod.buildConfirmActivityAttendance(
+      staleVersionState,
+      {
+        hireId: "hire-minsu",
+        activityId: projectAct.id,
+        status: "reviewed",
+        confirmedBy: "박준서 (팀장)",
+      },
+    );
+    assert.equal(blockedStaleVer.ok, false);
+
+    // 3. Cross-activity submission reuse (checkpoint stored under another activityId) MUST be rejected
+    const otherActState = {
+      ...stateAssigned,
+      learningCheckpoints: {
+        ...stateAssigned.learningCheckpoints,
+        [helpersMod.checkpointKey("hire-minsu", "act-other-project")]: {
+          hireId: "hire-minsu",
+          activityId: "act-other-project",
+          assignedJourneyVersion: hybridVer,
+          contentId: projectAct.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox: "project_submitted:다른 활동 제출본",
+          updatedAt: "2026-12-01 10:05",
+        },
+      },
+    };
+    assert.equal(
+      helpersMod.getValidProjectSubmission(otherActState, minsu, projectAct),
+      null,
+    );
+    const blockedOtherAct = engineMod.buildConfirmActivityAttendance(
+      otherActState,
+      {
+        hireId: "hire-minsu",
+        activityId: projectAct.id,
+        status: "reviewed",
+        confirmedBy: "박준서 (팀장)",
+      },
+    );
+    assert.equal(blockedOtherAct.ok, false);
+
+    // 4. Valid employee submission -> getValidProjectSubmission returns note & admin review succeeds
+    const submitted = engineMod.buildSubmitProjectTask(
+      stateAssigned,
+      "hire-minsu",
+      projectAct.id,
+      "첫 달 미니 프로젝트 정리본 제출합니다.",
+    );
+    assert.equal(submitted.ok, true);
+    const minsuAfterSubmit = submitted.next.hires.find(
+      (h) => h.id === "hire-minsu",
+    );
+    const validSub = helpersMod.getValidProjectSubmission(
+      submitted.next,
+      minsuAfterSubmit,
+      projectAct,
+    );
+    assert.ok(validSub);
+    assert.equal(validSub.note, "첫 달 미니 프로젝트 정리본 제출합니다.");
+
+    const approvedReview = engineMod.buildConfirmActivityAttendance(
+      submitted.next,
+      {
+        hireId: "hire-minsu",
+        activityId: projectAct.id,
+        status: "reviewed",
+        confirmedBy: "박준서 (팀장)",
+      },
+    );
+    assert.equal(approvedReview.ok, true);
+    const minsuDone = approvedReview.next.hires.find(
+      (h) => h.id === "hire-minsu",
+    );
+    assert.equal(minsuDone.completions[projectAct.id]?.channel, "admin_review");
+    assert.equal(
+      minsuDone.completions[projectAct.id]?.confirmedBy,
+      "박준서 (팀장)",
+    );
+  });
 });

@@ -29,6 +29,7 @@ import {
   AUDITORIUM_SEAT_CAPACITY,
   checkpointKey,
   getActivityTypeMeta,
+  getValidProjectSubmission,
   isAdminConfirmedPolicy,
   isHireAssigned,
   legacyStageForDayOffset,
@@ -3329,6 +3330,26 @@ export function buildConfirmActivityAttendance(
     };
   }
 
+  const marksComplete =
+    params.status === "attended" || params.status === "reviewed";
+  if (meta.completionPolicy === "admin_review" && marksComplete) {
+    if (params.status !== "reviewed") {
+      return {
+        ok: false,
+        message:
+          "과제·프로젝트 활동은 출석 확인이 아닌 과제 제출 후 담당자 검토 완료(reviewed)로만 이수 반영할 수 있습니다.",
+      };
+    }
+    const validSubmission = getValidProjectSubmission(prev, hire, activity);
+    if (!validSubmission) {
+      return {
+        ok: false,
+        message:
+          "입사자가 현재 배정 버전의 과제를 먼저 제출해야 담당자 검토 완료 및 이수 반영을 처리할 수 있습니다.",
+      };
+    }
+  }
+
   const confirmedBy = params.confirmedBy.trim() || "정민호 (HR)";
   const confirmedAt = nowFull();
   const key = attendanceKey(hire.id, hire.assignedJourneyVersion, activity.id);
@@ -3343,8 +3364,6 @@ export function buildConfirmActivityAttendance(
     note: params.note?.trim() || undefined,
   };
 
-  const marksComplete =
-    params.status === "attended" || params.status === "reviewed";
   const channel: "admin_attendance" | "admin_review" =
     meta.completionPolicy === "admin_review"
       ? "admin_review"

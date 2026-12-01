@@ -15,10 +15,10 @@ import {
   addDaysToIsoDate,
   attendanceKey,
   buildOperationalScheduleItems,
-  checkpointKey,
   completionPolicyLabel,
   deliveryModeLabel,
   formatKoreanDate,
+  getValidProjectSubmission,
   getWeekStartMonday,
   isAdminConfirmedPolicy,
   resolveActivityMeta,
@@ -645,19 +645,17 @@ export function AdminScheduleView() {
                         );
                         const isReviewPolicy =
                           attendeeMeta.completionPolicy === "admin_review";
-                        const cp =
-                          state.learningCheckpoints[
-                            checkpointKey(hire.id, activity.id)
-                          ];
-                        const submittedNote = cp?.replyBox?.startsWith(
-                          "project_submitted:",
-                        )
-                          ? cp.replyBox.slice("project_submitted:".length)
+                        const validSubmission = isReviewPolicy
+                          ? getValidProjectSubmission(state, hire, activity)
                           : null;
+                        const submittedNote = validSubmission?.note ?? null;
+                        const canConfirmReview =
+                          !isReviewPolicy || Boolean(validSubmission);
 
                         return (
                           <div
                             key={`${hire.id}-${hire.assignedJourneyVersion}-${activity.id}`}
+                            data-attendee-row={`${hire.id}::v${hire.assignedJourneyVersion}::${activity.id}`}
                             style={{
                               border: "1px solid #e3eaf2",
                               borderRadius: 9,
@@ -707,7 +705,11 @@ export function AdminScheduleView() {
                                 </span>
                               ) : (
                                 <span className="v4-badge v4-badge-amber">
-                                  {isAdminPolicy ? "확인 대기" : "미완료"}
+                                  {isReviewPolicy
+                                    ? "과제 미제출"
+                                    : isAdminPolicy
+                                      ? "확인 대기"
+                                      : "미완료"}
                                 </span>
                               )}
                             </div>
@@ -727,6 +729,22 @@ export function AdminScheduleView() {
                                 제출 요약: {submittedNote}
                               </div>
                             )}
+
+                            {isReviewPolicy &&
+                              !completion &&
+                              !validSubmission && (
+                                <div
+                                  style={{
+                                    marginTop: 6,
+                                    fontSize: 11.5,
+                                    color: "#8a5a18",
+                                  }}
+                                  data-review-blocked-hint="true"
+                                >
+                                  입사자가 현재 배정 버전의 과제를 먼저 제출해야
+                                  검토 완료 및 이수 반영이 활성화됩니다.
+                                </div>
+                              )}
 
                             {attRec && (
                               <div
@@ -755,6 +773,10 @@ export function AdminScheduleView() {
                                     <button
                                       type="button"
                                       className="v4-btn v4-btn-compact v4-btn-primary"
+                                      disabled={!canConfirmReview}
+                                      data-confirm-action={
+                                        isReviewPolicy ? "review" : "attendance"
+                                      }
                                       onClick={() =>
                                         void confirmActivityAttendance({
                                           hireId: hire.id,

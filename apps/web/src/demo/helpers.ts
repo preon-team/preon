@@ -617,6 +617,48 @@ export function currentStageLabel(hire: SyntheticHire): string {
   return stageLabel(next.stageId);
 }
 
+export interface ValidProjectSubmission {
+  note: string;
+  updatedAt: string;
+  assignedJourneyVersion: number;
+  contentId: string;
+}
+
+/**
+ * Returns the valid project submission for (hire, assignedJourneyVersion, activity)
+ * ONLY when a matching learningCheckpoint exists with exact hireId, activityId,
+ * assignedJourneyVersion, contentId, and a non-empty `project_submitted:` payload.
+ */
+export function getValidProjectSubmission(
+  state: DemoState,
+  hire: SyntheticHire,
+  activity: JourneyActivity,
+): ValidProjectSubmission | null {
+  if (hire.assignedJourneyVersion === null) return null;
+  const key = checkpointKey(hire.id, activity.id);
+  const cp = state.learningCheckpoints[key];
+  if (!cp) return null;
+  if (
+    cp.hireId !== hire.id ||
+    cp.activityId !== activity.id ||
+    cp.assignedJourneyVersion !== hire.assignedJourneyVersion ||
+    cp.contentId !== activity.contentId
+  ) {
+    return null;
+  }
+  if (!cp.replyBox || !cp.replyBox.startsWith("project_submitted:")) {
+    return null;
+  }
+  const note = cp.replyBox.slice("project_submitted:".length).trim();
+  if (!note) return null;
+  return {
+    note,
+    updatedAt: cp.updatedAt,
+    assignedJourneyVersion: cp.assignedJourneyVersion,
+    contentId: cp.contentId,
+  };
+}
+
 export interface OperationalScheduleAttendee {
   hire: SyntheticHire;
   activity: JourneyActivity;

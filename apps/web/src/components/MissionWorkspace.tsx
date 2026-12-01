@@ -11,6 +11,7 @@ import {
   completionPolicyLabel,
   deliveryModeLabel,
   formatKoreanDate,
+  getValidProjectSubmission,
   isAdminConfirmedPolicy,
   nextRecommendedActivity,
   resolveActivityMeta,
@@ -465,11 +466,8 @@ export function MissionWorkspace({
     activityMeta.dayOffset,
   );
   const scheduledLabel = `${formatKoreanDate(scheduledIso)} ${activityMeta.startTime} (${activityMeta.durationMinutes}분)`;
-  const submittedProjectText = rawCheckpoint?.replyBox?.startsWith(
-    "project_submitted:",
-  )
-    ? rawCheckpoint.replyBox.slice("project_submitted:".length)
-    : null;
+  const submittedProjectText =
+    getValidProjectSubmission(state, activeHire, activity)?.note ?? null;
 
   // Offline Collective Training / Team-Buddy Meeting / Project Review View:
   // NEVER allows employee self-completion — completion requires Admin confirmation in /admin/schedule!
