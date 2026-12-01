@@ -248,10 +248,14 @@ export function EmployeeAuditoriumView() {
   const walkToTarget = useCallback(
     (
       targetId: string,
-      options?: { withGuide?: boolean; instant?: boolean },
+      options?: {
+        withGuide?: boolean;
+        instant?: boolean;
+        keepHotspot?: boolean;
+      },
     ) => {
       stopWalk();
-      setActiveHotspot(null);
+      if (!options?.keepHotspot) setActiveHotspot(null);
       if (options?.withGuide) setAccompanying(true);
 
       const route = findAuditoriumPath(currentNodeRef.current, targetId);
@@ -582,7 +586,10 @@ export function EmployeeAuditoriumView() {
             onSitDown={handleSitDown}
             onSelectHotspot={(spot) => {
               setActiveHotspot(spot);
-              walkToTarget(spot.waypointId, { withGuide: accompanying });
+              walkToTarget(spot.waypointId, {
+                withGuide: accompanying,
+                keepHotspot: true,
+              });
             }}
             onZoomChange={setZoomLevel}
           />
@@ -638,23 +645,44 @@ export function EmployeeAuditoriumView() {
           </div>
           <p>{activeHotspot.description}</p>
           <div className="aud-hotspot-card-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => handleWalkToSeat(true, false)}
-            >
-              내 좌석({assignedSeat.id})으로 이동 →
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                handleWalkToSeat(false, true);
-                handleSitDown();
-              }}
-            >
-              바로 착석하기
-            </button>
+            {activeHotspot.id === "entrance" ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => navigate("/employee/space")}
+                >
+                  ← 가상 오피스 포탈로 이동
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => handleWalkToSeat(true, false)}
+                >
+                  내 좌석({assignedSeat.id}) 이동
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => handleWalkToSeat(true, false)}
+                >
+                  내 좌석({assignedSeat.id})으로 이동 →
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    handleWalkToSeat(false, true);
+                    handleSitDown();
+                  }}
+                >
+                  바로 착석하기
+                </button>
+              </>
+            )}
           </div>
         </aside>
       )}
