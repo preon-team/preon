@@ -2,7 +2,8 @@ export type RoleMode = "CA" | "EM";
 export type ContentKind = "A" | "B" | "C";
 export type ContentStatus = "draft" | "approved" | "published";
 export type StageId = "day1" | "week1" | "month1";
-export type ZoneId = "lobby" | "team-library" | "ops-board" | "handoff-lounge";
+export type ZoneId =
+  "lobby" | "team-library" | "ops-board" | "handoff-lounge" | "auditorium";
 export type OjtCode = "OJT-01" | "OJT-16" | "OJT-27";
 
 export interface LearningChoice {

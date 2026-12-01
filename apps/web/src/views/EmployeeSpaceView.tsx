@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { GuideCharacter } from "../components/GuideCharacter";
 import { useGuide } from "../components/GuideContext";
 import { SpaceMap, type SpaceMapHandle } from "../components/SpaceMap";
@@ -12,6 +12,7 @@ import {
   stageLabel,
 } from "../demo/helpers";
 import {
+  findNeighborInDirection,
   findWaypointPath,
   getWaypoint,
   SPACE_ROOMS,
@@ -25,16 +26,20 @@ const SPACE_VISITED_KEY = "preon.space.visited.v31";
 export function EmployeeSpaceView() {
   const { state, activeHire, recordDiscoveredSpace } = useDemo();
   const { setSpaceBridge } = useGuide();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mapRef = useRef<SpaceMapHandle | null>(null);
+  const portalTimerRef = useRef<number | null>(null);
 
   const initialSpotParam = searchParams.get("spot") as SpaceSpotId | null;
   const enteredFromJourney = searchParams.get("from") === "journey";
 
   const initialRoom =
-    SPACE_ROOMS.find(
-      (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
-    ) ?? SPACE_ROOMS[0]!;
+    (initialSpotParam
+      ? SPACE_ROOMS.find(
+          (r) => r.id === initialSpotParam || r.zoneId === initialSpotParam,
+        )
+      : undefined) ?? SPACE_ROOMS[0]!;
 
   const [isFirstVisit] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -68,6 +73,7 @@ export function EmployeeSpaceView() {
   const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
   // EMP-007: In-office interactive mission modal (keeps Virtual Office mounted underneath!)
   const [activeMissionId, setActiveMissionId] = useState<string | null>(null);
+  const [enteringPortal, setEnteringPortal] = useState<boolean>(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const restoreMissionFocusIdRef = useRef<string | null>(null);
 
@@ -79,6 +85,10 @@ export function EmployeeSpaceView() {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (portalTimerRef.current !== null) {
+      window.clearTimeout(portalTimerRef.current);
+      portalTimerRef.current = null;
     }
   }, []);
 
@@ -105,9 +115,11 @@ export function EmployeeSpaceView() {
         keepGuide?: boolean;
         targetRoom?: SpaceRoom;
         openDrawer?: boolean;
+        onArrive?: () => void;
       },
     ) => {
       stopTimer();
+      setEnteringPortal(false);
       const fromId = currentWpRef.current;
       const route = findWaypointPath(fromId, targetWaypointId);
       const destWp = getWaypoint(targetWaypointId);
@@ -127,6 +139,7 @@ export function EmployeeSpaceView() {
           recordDiscoveredSpace(activeHire.id, destRoom.id);
         }
         setActiveRouteIds([]);
+        options?.onArrive?.();
         return;
       }
 
@@ -141,6 +154,7 @@ export function EmployeeSpaceView() {
         if (destRoom) {
           recordDiscoveredSpace(activeHire.id, destRoom.id);
         }
+        options?.onArrive?.();
         return;
       }
 
@@ -154,19 +168,76 @@ export function EmployeeSpaceView() {
           if (destRoom) {
             recordDiscoveredSpace(activeHire.id, destRoom.id);
           }
+          options?.onArrive?.();
           return;
         }
         setCurrentWaypointId(nextId);
         currentWpRef.current = nextId;
         setActiveRouteIds(route.slice(idx + 1));
         idx += 1;
-        timerRef.current = window.setTimeout(stepForward, 240);
+        timerRef.current = window.setTimeout(stepForward, 180);
       };
 
       stepForward();
     },
     [activeHire.id, recordDiscoveredSpace, stopTimer],
   );
+
+  // Smooth WASD / Arrow-key strolling across the spacious open promenade!
+  useEffect(() => {
+    function onKeyMove(e: KeyboardEvent) {
+      if (activeMissionId || consentModalOpen) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      let dx = 0;
+      let dy = 0;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") dy = -1;
+      else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") dy = 1;
+      else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") dx = -1;
+      else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") dx = 1;
+      else return;
+
+      const nextWp = findNeighborInDirection(currentWpRef.current, dx, dy);
+      if (nextWp) {
+        e.preventDefault();
+        walkToWaypoint(nextWp, { keepGuide: accompanying, openDrawer: false });
+      }
+    }
+    window.addEventListener("keydown", onKeyMove);
+    return () => window.removeEventListener("keydown", onKeyMove);
+  }, [accompanying, activeMissionId, consentModalOpen, walkToWaypoint]);
+
+  const hasPendingAuditorium = useMemo(
+    () =>
+      activeHire.assignedActivities.some(
+        (a) => a.zoneId === "auditorium" && !activeHire.completions[a.id],
+      ),
+    [activeHire.assignedActivities, activeHire.completions],
+  );
+
+  const handleEnterAuditoriumPortal = useCallback(() => {
+    setDrawerOpen(false);
+    setQuickMenuOpen(false);
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    walkToWaypoint("wp-portal", {
+      keepGuide: accompanying,
+      openDrawer: false,
+      onArrive: () => {
+        if (prefersReduced) {
+          navigate("/employee/space/auditorium");
+          return;
+        }
+        setEnteringPortal(true);
+        portalTimerRef.current = window.setTimeout(() => {
+          navigate("/employee/space/auditorium");
+        }, 280);
+      },
+    });
+  }, [accompanying, navigate, walkToWaypoint]);
 
   // Sync URL ?spot= param smoothly if navigated from Preboarding or Journey Map
   useEffect(() => {
@@ -220,22 +291,35 @@ export function EmployeeSpaceView() {
     setActiveRouteIds([]);
   }, [stopTimer]);
 
+  const nextActIsAuditorium = nextAct?.zoneId === "auditorium";
+
   const handleConfirmGuide = useCallback(() => {
     setConsentModalOpen(false);
     setAccompanying(true);
+    if (nextActIsAuditorium) {
+      handleEnterAuditoriumPortal();
+      return;
+    }
     walkToWaypoint(recommendedRoom.waypointId, {
       keepGuide: true,
       targetRoom: recommendedRoom,
       openDrawer: true,
     });
-  }, [recommendedRoom, walkToWaypoint]);
+  }, [
+    handleEnterAuditoriumPortal,
+    nextActIsAuditorium,
+    recommendedRoom,
+    walkToWaypoint,
+  ]);
 
   useEffect(() => {
     setSpaceBridge({
       isGuided: accompanying,
       isFirstVisit,
       currentRoomLabel: currentRoom?.label ?? "중앙 복도",
-      recommendedRoomLabel: recommendedRoom.label,
+      recommendedRoomLabel: nextActIsAuditorium
+        ? "가상 대강의장 · 한빛홀"
+        : recommendedRoom.label,
       recommendedMissionTitle: nextAct?.title ?? null,
       canRequestGuide: Boolean(nextAct) && !accompanying,
       onRequestConsent: () => setConsentModalOpen(true),
@@ -248,6 +332,7 @@ export function EmployeeSpaceView() {
     handleStopGuide,
     isFirstVisit,
     nextAct,
+    nextActIsAuditorium,
     recommendedRoom.label,
     setSpaceBridge,
   ]);
@@ -363,9 +448,18 @@ export function EmployeeSpaceView() {
           onWalkToWaypoint={(wpId) =>
             walkToWaypoint(wpId, { keepGuide: accompanying, openDrawer: false })
           }
+          onEnterAuditoriumPortal={handleEnterAuditoriumPortal}
+          auditoriumPending={hasPendingAuditorium}
+          enteringPortal={enteringPortal}
           onZoomChange={setZoomLevel}
         />
       </div>
+
+      {enteringPortal && (
+        <div className="vo-portal-toast" role="status" aria-live="polite">
+          한빛홀 가상 대강의장으로 이동하고 있어요...
+        </div>
+      )}
 
       {/* TOP-LEFT FLOATING HUD (Minimal Space Context + Quick Jump + Back to Journey) */}
       <div
@@ -392,6 +486,14 @@ export function EmployeeSpaceView() {
           탐험 <strong>{activeHire.discoveredSpaces.length}/6</strong>
         </div>
 
+        <Link
+          to="/employee/space/auditorium"
+          className="vo-hud-pill vo-hud-auditorium"
+          aria-label="가상 대강의장 한빛홀로 이동"
+        >
+          대강의장 · 한빛홀 ↗
+        </Link>
+
         <div className="vo-quick-wrap">
           <button
             type="button"
@@ -405,6 +507,15 @@ export function EmployeeSpaceView() {
 
           {quickMenuOpen && (
             <div className="vo-quick-dropdown" role="menu">
+              <Link
+                to="/employee/space/auditorium"
+                role="menuitem"
+                className="vo-quick-item vo-quick-auditorium"
+                onClick={() => setQuickMenuOpen(false)}
+              >
+                <span>가상 대강의장 · 한빛홀</span>
+                <span className="pill pill-brand">이동 ↗</span>
+              </Link>
               {SPACE_ROOMS.map((room) => {
                 const pendingCount = room.zoneId
                   ? activeHire.assignedActivities.filter(
@@ -512,7 +623,7 @@ export function EmployeeSpaceView() {
 
       {/* BOTTOM-LEFT SUBTLE HINT BAR */}
       <div className="vo-hud-bl" aria-hidden="true">
-        드래그로 이동 · 휠로 확대/축소 · 공간 핀을 눌러 상세 보기
+        바닥 클릭 · 방향키/WASD 이동 · 드래그/휠 확대·축소 · 공간 핀 클릭
       </div>
 
       {/* ON-DEMAND SLIDE-OVER ROOM DETAIL DRAWER (Hidden while in-office mission popup is open!) */}

@@ -213,10 +213,17 @@ export function EmployeeJourneyView() {
           activity: act,
           content,
           room,
-          colleague,
-          guideTip: room
-            ? `이 활동은 가상 오피스의 ‘${room.label}’과 연결되어 있어요. 바로 시작하거나 오피스에서 동료와 함께 진행해 보세요.`
-            : "단계를 클릭해 내용을 살펴본 뒤 준비되면 바로 시작해 보세요.",
+          colleague:
+            colleague ??
+            (act.zoneId === "auditorium"
+              ? memberById.get("mem-hr")
+              : undefined),
+          guideTip:
+            act.zoneId === "auditorium"
+              ? "이 공통교육은 ‘가상 대강의장 · 한빛홀’에서 진행돼요. 대강의장에 입장해 지정 좌석에 착석한 뒤 대형 스크린으로 교육을 경험해 보세요."
+              : room
+                ? `이 활동은 가상 오피스의 ‘${room.label}’과 연결되어 있어요. 바로 시작하거나 오피스에서 동료와 함께 진행해 보세요.`
+                : "단계를 클릭해 내용을 살펴본 뒤 준비되면 바로 시작해 보세요.",
         };
       }),
       {
@@ -299,7 +306,13 @@ export function EmployeeJourneyView() {
     return sortedActivities.filter((a) => a.stageId === activeNode.stageId);
   }, [activeNode.stageId, sortedActivities]);
 
+  const isAuditoriumNode = activeNode.activity?.zoneId === "auditorium";
+
   const handleEnterVirtualOffice = useCallback(() => {
+    if (activeNode.activity?.zoneId === "auditorium") {
+      navigate("/employee/space/auditorium");
+      return;
+    }
     const spotParam = activeNode.activity?.zoneId
       ? `?spot=${activeNode.activity.zoneId}&from=journey`
       : "?from=journey";
@@ -494,9 +507,11 @@ export function EmployeeJourneyView() {
                   {activeNode.colleague.name} · {activeNode.colleague.relation}
                 </strong>
                 <span>
-                  {activeNode.room
-                    ? `가상 오피스 · ${activeNode.room.label}`
-                    : activeNode.colleague.department}
+                  {isAuditoriumNode
+                    ? "가상 대강의장 · 한빛홀"
+                    : activeNode.room
+                      ? `가상 오피스 · ${activeNode.room.label}`
+                      : activeNode.colleague.department}
                 </span>
               </div>
             </div>
@@ -532,7 +547,9 @@ export function EmployeeJourneyView() {
             className="btn btn-secondary jm-btn-full jm-office-cta"
             onClick={handleEnterVirtualOffice}
           >
-            가상 오피스 입장하기 →
+            {isAuditoriumNode
+              ? "가상 대강의장 입장하기 →"
+              : "가상 오피스 입장하기 →"}
           </button>
         )}
       </div>

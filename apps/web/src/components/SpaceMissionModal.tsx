@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ContentKind } from "../demo/contracts";
+import type { ActionFeedback } from "../demo/store";
 import { MissionWorkspace } from "./MissionWorkspace";
 import {
   computeNextFocusTarget,
@@ -15,6 +16,11 @@ interface SpaceMissionModalProps {
   roomLabel: string;
   onClose: () => void;
   onNavigateNextActivity: (nextActivityId: string) => void;
+  deferCompletion?: boolean | undefined;
+  onDeferredPass?:
+    | ((attempts: number) => Promise<ActionFeedback> | ActionFeedback)
+    | undefined;
+  returnLabel?: string | undefined;
   /** Optional fallback focus restorer when the original trigger unmounted while modal was open. */
   onRestoreFocus?: () => boolean | void;
 }
@@ -26,6 +32,9 @@ export function SpaceMissionModal({
   roomLabel,
   onClose,
   onNavigateNextActivity,
+  deferCompletion = false,
+  onDeferredPass,
+  returnLabel,
   onRestoreFocus,
 }: SpaceMissionModalProps) {
   const [expanded, setExpanded] = useState(false);
@@ -177,6 +186,9 @@ export function SpaceMissionModal({
           onToggleExpand={() => setExpanded((prev) => !prev)}
           onClose={onClose}
           onNavigateActivity={onNavigateNextActivity}
+          deferCompletion={deferCompletion}
+          onDeferredPass={onDeferredPass}
+          returnLabel={returnLabel}
         />
       </div>
     </div>

@@ -27,6 +27,7 @@ export function PreOnGuide() {
     spaceBridge,
     learningBridge,
     journeyBridge,
+    auditoriumBridge,
   } = useGuide();
   const location = useLocation();
   const navigate = useNavigate();
@@ -60,7 +61,8 @@ export function PreOnGuide() {
   );
 
   const path = location.pathname;
-  const isSpace = path.startsWith("/employee/space");
+  const isAuditorium = path.startsWith("/employee/space/auditorium");
+  const isSpace = path.startsWith("/employee/space") && !isAuditorium;
   const isLearning = path.startsWith("/employee/learn");
   const isJourney = path.startsWith("/employee/journey");
   const isProfile = path.startsWith("/employee/profile");
@@ -68,9 +70,9 @@ export function PreOnGuide() {
     path.startsWith("/employee/preboarding") ||
     (path === "/employee" && activeHire.onboardingPhase === "preboarding");
 
-  // EMP-007: When an in-office mission popup is open, the popup embeds the single
-  // unified PreOn Guide companion inside itself — hide the external floating dock
-  // so Guide is NEVER duplicated inside and outside the popup.
+  // EMP-007 / EMP-008: When an in-office or in-auditorium mission popup is open,
+  // the popup embeds the single unified PreOn Guide companion inside itself —
+  // hide the external floating dock so Guide is NEVER duplicated.
   if (learningBridge?.inModal) {
     return null;
   }
@@ -86,9 +88,16 @@ export function PreOnGuide() {
   let secondaryAction: (() => void) | null = null;
   let faqs: QuickFaq[];
 
-  if (recentCelebrate || (isLearning && learningBridge?.completed)) {
+  if (
+    recentCelebrate ||
+    (isLearning && learningBridge?.completed) ||
+    (isAuditorium && auditoriumBridge?.phase === "completed")
+  ) {
     mood = "celebrating";
-  } else if (isSpace && spaceBridge?.isGuided) {
+  } else if (
+    (isSpace && spaceBridge?.isGuided) ||
+    (isAuditorium && auditoriumBridge?.phase === "moving")
+  ) {
     mood = "moving";
   } else if (
     nextAct ||
@@ -96,12 +105,100 @@ export function PreOnGuide() {
     !activeHire.offerAccepted ||
     isPreboarding ||
     isJourney ||
-    isSpace
+    isSpace ||
+    isAuditorium
   ) {
     mood = "guiding";
   }
 
-  if (isSpace) {
+  if (isAuditorium && auditoriumBridge) {
+    const ab = auditoriumBridge;
+    if (ab.phase === "entry") {
+      const displayProgram = ab.programTitle.startsWith(state.companyName)
+        ? ab.programTitle
+        : `${state.companyName} ${ab.programTitle}`;
+      greetingLine = `${firstName}님, ${displayProgram}에 오신 것을 환영해요.`;
+      promptLine = `${firstName}님의 좌석은 ${ab.seatId}이에요. 함께 자리로 이동해 볼까요?`;
+      detailTitle = `가상 대강의장 입장 · 좌석 ${ab.seatId}`;
+      detailBody = `오늘은 ${ab.programTitle}이 진행돼요. 지도에서 강조된 ${ab.seatId} 좌석을 누르거나 아래 버튼을 눌러 중앙 통로를 따라 자리로 이동해 보세요.`;
+      if (ab.onWalkWithGuide) {
+        ctaLabel = `${ab.seatId} 자리로 이동하기 →`;
+        ctaAction = () => {
+          setExpanded(false);
+          ab.onWalkWithGuide?.();
+        };
+      }
+    } else if (ab.phase === "moving") {
+      mood = "moving";
+      greetingLine = `${firstName}님의 자리(${ab.seatId})를 찾아 통로를 따라 이동하고 있어요.`;
+      promptLine = "잠시만 기다려 주세요. 도착하면 착석할 수 있어요.";
+      detailTitle = "지정 좌석으로 이동 중";
+      detailBody =
+        "중앙 통로를 따라 지정된 좌석으로 이동하고 있어요. 도착 후 직접 착석 버튼을 누르면 1인칭 강의 시점으로 전환돼요.";
+    } else if (ab.phase === "arrived") {
+      greetingLine = `지정 좌석 ${ab.seatId}에 도착했어요!`;
+      promptLine =
+        "착석하면 앞쪽 대형 스크린에서 환영식과 공통교육이 시작돼요.";
+      detailTitle = `${ab.seatId} 좌석 도착 완료`;
+      detailBody =
+        "자리에 착석하기를 누르면 1인칭 강의 참여 시점으로 전환됩니다. 도착이나 착석만으로 교육이 완료 처리되지는 않아요.";
+      if (ab.onSitDown) {
+        ctaLabel = `${ab.seatId} 자리에 착석하기 →`;
+        ctaAction = () => {
+          setExpanded(false);
+          ab.onSitDown?.();
+        };
+      }
+    } else if (ab.phase === "completed") {
+      mood = "celebrating";
+      greetingLine =
+        "공통교육을 마쳤어요! 이제 우리 팀의 업무 공간으로 이동해 볼까요?";
+      promptLine = nextAct
+        ? `다음 추천 활동은 ‘${nextAct.title}’이에요.`
+        : "모든 필수 온보딩을 완주했어요! 오피스를 자유롭게 둘러보세요.";
+      detailTitle = "대강의장 공통교육 수료";
+      detailBody =
+        "이수 기록이 온보딩 여정 지도와 기업 관리자 현황에 실시간 반영되었어요.";
+      if (ab.onGoToVirtualOffice) {
+        ctaLabel = "가상 오피스로 이동 →";
+        ctaAction = () => {
+          setExpanded(false);
+          ab.onGoToVirtualOffice?.();
+        };
+      }
+    } else if (ab.phase === "practice") {
+      greetingLine =
+        "방금 배운 한빛테크 협업 방식을 실제 업무 상황에 적용해 볼까요?";
+      promptLine = `${ab.sessionCode} · ${ab.sessionTitle} 실무 판단 활동을 진행해 보세요.`;
+      detailTitle = `${ab.sessionCode} 실무 판단 안내`;
+      detailBody = ab.sessionGuideMessage;
+      if (ab.onOpenPractice) {
+        ctaLabel = "실무 판단 미션 열기 →";
+        ctaAction = () => {
+          setExpanded(false);
+          ab.onOpenPractice?.();
+        };
+      }
+    } else {
+      greetingLine = ab.sessionGuideMessage;
+      promptLine = `${ab.sessionCode} · ${ab.sessionTitle} 진행 중이에요. 하단 조작바로 슬라이드와 자료를 확인해 보세요.`;
+      detailTitle = `${ab.programTitle} (${ab.sessionCode})`;
+      detailBody =
+        "스크린을 크게 보려면 ‘스크린 확대’를, 영상 자막이나 전체 요약은 ‘자료 · 텍스트’를 눌러 확인하실 수 있어요.";
+    }
+    faqs = [
+      {
+        question: "좌석에 착석하면 자동으로 수료되나요?",
+        answer:
+          "아니요. 착석 후 대형 스크린의 세션을 확인하고 SESSION 04 실무 판단 활동과 SESSION 06 수료 확인을 마쳐야 완료 기록이 반영돼요.",
+      },
+      {
+        question: "중간에 나가도 이어서 들을 수 있나요?",
+        answer:
+          "네! 현재 진행 중인 세션과 실무 판단 상태가 자동 저장되어 다시 입장하면 이어서 진행할 수 있어요.",
+      },
+    ];
+  } else if (isSpace) {
     if (spaceBridge?.isGuided) {
       greetingLine = `‘${spaceBridge.recommendedRoomLabel ?? "목표 공간"}’으로 함께 이동하고 있어요.`;
       promptLine = "언제든 동행을 멈추고 자유롭게 둘러보실 수 있어요.";
@@ -472,8 +569,8 @@ export function PreOnGuide() {
       className={`guide-dock guide-dock-v31 ${
         expanded ? "guide-dock-expanded" : "guide-dock-companion"
       } ${isJourney ? "guide-dock-on-journey" : ""} ${
-        isSpace ? "guide-dock-on-space" : ""
-      }`}
+        isSpace || isAuditorium ? "guide-dock-on-space" : ""
+      } ${isAuditorium ? "guide-dock-on-auditorium" : ""}`}
       aria-label="PreOn Guide 상시 동행 도우미"
     >
       {expanded ? (

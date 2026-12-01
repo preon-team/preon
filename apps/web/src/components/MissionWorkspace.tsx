@@ -12,7 +12,7 @@ import {
   summarizeProgress,
   zoneLabel,
 } from "../demo/helpers";
-import { useDemo } from "../demo/store";
+import { useDemo, type ActionFeedback } from "../demo/store";
 import { GuideCharacter, type GuideMood } from "./GuideCharacter";
 import { useGuide } from "./GuideContext";
 import { IconArrowRight, IconCheck } from "./Icons";
@@ -26,6 +26,12 @@ export interface MissionWorkspaceProps {
   onToggleExpand?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
   onNavigateActivity?: ((activityId: string) => void) | undefined;
+  /** When used as an in-session practice check inside the Virtual Auditorium, defer final completion until Session 06. */
+  deferCompletion?: boolean | undefined;
+  onDeferredPass?:
+    | ((attempts: number) => Promise<ActionFeedback> | ActionFeedback)
+    | undefined;
+  returnLabel?: string | undefined;
 }
 
 interface ChatMessage {
@@ -267,6 +273,9 @@ export function MissionWorkspace({
   onToggleExpand,
   onClose,
   onNavigateActivity,
+  deferCompletion = false,
+  onDeferredPass,
+  returnLabel,
 }: MissionWorkspaceProps) {
   const { state, activeHire, saveLearningCheckpoint, completeActivity } =
     useDemo();
@@ -334,6 +343,10 @@ export function MissionWorkspace({
     ok: boolean;
     text: string;
   } | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [deferredSaveError, setDeferredSaveError] = useState<string | null>(
+    null,
+  );
   const [chatLog, setChatLog] = useState<ChatMessage[]>(() =>
     activity && content
       ? buildInitialChatLog(
@@ -459,7 +472,7 @@ export function MissionWorkspace({
         : getGuideSituationBrief(activity, content, stepIndex);
 
   async function handleSendResponse() {
-    if (!currentStep || !activity || !content) return;
+    if (submitting || !currentStep || !activity || !content) return;
     const chosen = currentStep.choices.find((c) => c.id === selectedChoiceId);
     if (!chosen) {
       setFeedback({
@@ -471,10 +484,11 @@ export function MissionWorkspace({
       return;
     }
 
-    const nextAttempts = attempts + 1;
+    const isRetryAfterSaveError = deferredSaveError !== null;
+    const nextAttempts = isRetryAfterSaveError ? attempts : attempts + 1;
     const stamp = `msg-${Date.now()}-${nextAttempts}`;
 
-    if (isMessengerSimulation) {
+    if (isMessengerSimulation && !isRetryAfterSaveError) {
       setChatLog((prev) => [
         ...prev,
         {
@@ -488,6 +502,7 @@ export function MissionWorkspace({
     }
 
     if (!chosen.correct) {
+      setDeferredSaveError(null);
       setAttempts(nextAttempts);
       setFeedback({ ok: false, text: chosen.feedback });
       setGuideIntervention({
@@ -521,36 +536,104 @@ export function MissionWorkspace({
       ? currentStep.requesterReply.replace(/^[^:]+:\s*/, "")
       : null;
 
-    if (stepIndex + 1 < totalSteps) {
-      const nextStepIdx = stepIndex + 1;
-      const replyToStore =
-        currentStep.requesterReply ?? cleanReply ?? chosen.feedback;
+    setSubmitting(true);
+    try {
+      if (stepIndex + 1 < totalSteps) {
+        const nextStepIdx = stepIndex + 1;
+        const replyToStore =
+          currentStep.requesterReply ?? cleanReply ?? chosen.feedback;
 
-      if (!existingCompletion && activeHire.assignedJourneyVersion !== null) {
-        const saved = await saveLearningCheckpoint({
-          hireId: activeHire.id,
-          activityId: activity.id,
-          assignedJourneyVersion: activeHire.assignedJourneyVersion,
-          contentId: content.id,
-          contentVersion: content.version,
-          stepIndex: nextStepIdx,
-          attempts: nextAttempts,
-          replyBox: replyToStore,
+        if (!existingCompletion && activeHire.assignedJourneyVersion !== null) {
+          const saved = await saveLearningCheckpoint({
+            hireId: activeHire.id,
+            activityId: activity.id,
+            assignedJourneyVersion: activeHire.assignedJourneyVersion,
+            contentId: content.id,
+            contentVersion: content.version,
+            stepIndex: nextStepIdx,
+            attempts: nextAttempts,
+            replyBox: replyToStore,
+          });
+          if (!saved.ok) {
+            setFeedback({ ok: false, text: saved.message });
+            return;
+          }
+        }
+
+        if (isMessengerSimulation) {
+          setChatLog((prev) => [
+            ...prev,
+            {
+              id: `${stamp}-col-ok`,
+              sender: "colleague",
+              authorName: colleagueName,
+              text: cleanReply ?? chosen.feedback,
+              time: "방금 전",
+              tone: "positive",
+            },
+          ]);
+        }
+
+        setDeferredSaveError(null);
+        setAttempts(nextAttempts);
+        setStepIndex(nextStepIdx);
+        setSelectedChoiceId("");
+        setResumedNotice(false);
+        setShowHint(false);
+        setFeedback({ ok: true, text: chosen.feedback });
+        setGuideIntervention({
+          tone: "ok",
+          text: `${chosen.feedback} 이제 ${nextStepIdx + 1}단계 대화를 이어가 보세요.`,
         });
-        if (!saved.ok) {
-          setFeedback({ ok: false, text: saved.message });
+        return;
+      }
+
+      // Final step -> either defer completion to Auditorium Session 06 or complete activity immediately
+      const wasAlreadyDone = Boolean(existingCompletion);
+      if (deferCompletion && !wasAlreadyDone) {
+        if (!onDeferredPass) {
+          const missingMsg =
+            "실습 통과 저장 핸들러가 연결되지 않아 통과 상태를 확정할 수 없습니다.";
+          setDeferredSaveError(missingMsg);
+          setFeedback({ ok: false, text: missingMsg });
           return;
         }
+        const deferredRes = await onDeferredPass(nextAttempts);
+        if (!deferredRes.ok) {
+          const errMsg =
+            deferredRes.message ||
+            "실습 통과 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+          setDeferredSaveError(errMsg);
+          setFeedback({ ok: false, text: errMsg });
+          setGuideIntervention({
+            tone: "retry",
+            text: "응답은 정확하지만 저장에 실패했어요. 브라우저 저장 공간을 확인한 뒤 ‘다시 저장하기’를 눌러 통과를 확정해 주세요.",
+          });
+          return;
+        }
+        setDeferredSaveError(null);
+      } else {
+        const res = await completeActivity(
+          activeHire.id,
+          activity.id,
+          channel,
+          nextAttempts,
+        );
+        if (!res.ok) {
+          setFeedback({ ok: false, text: res.message });
+          return;
+        }
+        triggerCelebration();
       }
 
       if (isMessengerSimulation) {
         setChatLog((prev) => [
           ...prev,
           {
-            id: `${stamp}-col-ok`,
+            id: `${stamp}-col-final`,
             sender: "colleague",
             authorName: colleagueName,
-            text: cleanReply ?? chosen.feedback,
+            text: getColleagueClosingReply(activity, content, chosen.feedback),
             time: "방금 전",
             tone: "positive",
           },
@@ -558,52 +641,14 @@ export function MissionWorkspace({
       }
 
       setAttempts(nextAttempts);
-      setStepIndex(nextStepIdx);
-      setSelectedChoiceId("");
       setResumedNotice(false);
-      setShowHint(false);
+      setWasReviewRun(wasAlreadyDone);
+      setJustCompleted(true);
       setFeedback({ ok: true, text: chosen.feedback });
-      setGuideIntervention({
-        tone: "ok",
-        text: `${chosen.feedback} 이제 ${nextStepIdx + 1}단계 대화를 이어가 보세요.`,
-      });
-      return;
+      setGuideIntervention(null);
+    } finally {
+      setSubmitting(false);
     }
-
-    // Final step -> complete activity (idempotent if already completed!)
-    const wasAlreadyDone = Boolean(existingCompletion);
-    const res = await completeActivity(
-      activeHire.id,
-      activity.id,
-      channel,
-      nextAttempts,
-    );
-    if (!res.ok) {
-      setFeedback({ ok: false, text: res.message });
-      return;
-    }
-
-    if (isMessengerSimulation) {
-      setChatLog((prev) => [
-        ...prev,
-        {
-          id: `${stamp}-col-final`,
-          sender: "colleague",
-          authorName: colleagueName,
-          text: getColleagueClosingReply(activity, content, chosen.feedback),
-          time: "방금 전",
-          tone: "positive",
-        },
-      ]);
-    }
-
-    setAttempts(nextAttempts);
-    setResumedNotice(false);
-    setWasReviewRun(wasAlreadyDone);
-    setJustCompleted(true);
-    setFeedback({ ok: true, text: chosen.feedback });
-    setGuideIntervention(null);
-    triggerCelebration();
   }
 
   function handleRestartReview() {
@@ -613,6 +658,7 @@ export function MissionWorkspace({
     setShowHint(false);
     setGuideIntervention(null);
     setFeedback(null);
+    setDeferredSaveError(null);
     setChatLog(
       buildInitialChatLog(
         activity!,
@@ -815,14 +861,18 @@ export function MissionWorkspace({
                     {wasReviewRun ? "REVIEW COMPLETE" : "MISSION COMPLETED"}
                   </span>
                   <h3>
-                    {wasReviewRun
-                      ? "미션 복습을 마쳤어요!"
-                      : "실무 미션을 완료했어요!"}
+                    {deferCompletion && !wasReviewRun
+                      ? "실무 판단 활동을 마쳤어요!"
+                      : wasReviewRun
+                        ? "미션 복습을 마쳤어요!"
+                        : "실무 미션을 완료했어요!"}
                   </h3>
                   <p>
-                    {wasReviewRun
-                      ? "기존 완료 기록을 그대로 유지하며 업무 흐름을 다시 확인했습니다 (중복 집계 없음)."
-                      : "방금 완료한 기록이 온보딩 여정 지도와 담당자 현황에 즉시 반영되었습니다."}
+                    {deferCompletion && !wasReviewRun
+                      ? "대강의장 강의 화면으로 돌아가 남은 세션과 최종 수료 기록을 완료해 주세요."
+                      : wasReviewRun
+                        ? "기존 완료 기록을 그대로 유지하며 업무 흐름을 다시 확인했습니다 (중복 집계 없음)."
+                        : "방금 완료한 기록이 온보딩 여정 지도와 담당자 현황에 즉시 반영되었습니다."}
                   </p>
                 </div>
               </div>
@@ -866,7 +916,7 @@ export function MissionWorkspace({
                     className="btn btn-primary"
                     onClick={onClose}
                   >
-                    가상 오피스로 돌아가기
+                    {returnLabel ?? "가상 오피스로 돌아가기"}
                   </button>
                 ) : (
                   <Link
@@ -990,7 +1040,25 @@ export function MissionWorkspace({
                     })}
                   </div>
 
-                  {feedback && !feedback.ok && (
+                  {deferredSaveError ? (
+                    <div
+                      className="mw-inline-guide-tip ojt-feedback-box ojt-feedback-retry"
+                      role="alert"
+                      data-deferred-save-error="true"
+                    >
+                      <strong>실습 통과 저장 실패</strong>
+                      <p>{deferredSaveError}</p>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        data-deferred-retry="true"
+                        disabled={submitting}
+                        onClick={() => void handleSendResponse()}
+                      >
+                        {submitting ? "저장 재시도 중..." : "다시 저장하기"}
+                      </button>
+                    </div>
+                  ) : feedback && !feedback.ok ? (
                     <div
                       className="mw-inline-guide-tip ojt-feedback-box ojt-feedback-retry"
                       role="status"
@@ -998,7 +1066,7 @@ export function MissionWorkspace({
                       <strong>업무 판단 포인트</strong>
                       <p>{feedback.text}</p>
                     </div>
-                  )}
+                  ) : null}
 
                   {feedback && feedback.ok && (
                     <div
@@ -1023,11 +1091,14 @@ export function MissionWorkspace({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={handleSendResponse}
+                      disabled={submitting}
+                      onClick={() => void handleSendResponse()}
                     >
-                      {stepIndex + 1 < totalSteps
-                        ? "답장 보내고 이어가기 →"
-                        : "답장 보내고 미션 완료"}
+                      {submitting
+                        ? "저장 확인 중..."
+                        : stepIndex + 1 < totalSteps
+                          ? "답장 보내고 이어가기 →"
+                          : "답장 보내고 미션 완료"}
                     </button>
                   </div>
 
@@ -1077,7 +1148,25 @@ export function MissionWorkspace({
                     })}
                   </div>
 
-                  {feedback && (
+                  {deferredSaveError ? (
+                    <div
+                      className="mw-inline-guide-tip ojt-feedback-box ojt-feedback-retry"
+                      role="alert"
+                      data-deferred-save-error="true"
+                    >
+                      <strong>실습 통과 저장 실패</strong>
+                      <p>{deferredSaveError}</p>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        data-deferred-retry="true"
+                        disabled={submitting}
+                        onClick={() => void handleSendResponse()}
+                      >
+                        {submitting ? "저장 재시도 중..." : "다시 저장하기"}
+                      </button>
+                    </div>
+                  ) : feedback ? (
                     <div
                       className={`mw-inline-guide-tip ojt-feedback-box ${
                         feedback.ok ? "ojt-feedback-ok" : "ojt-feedback-retry"
@@ -1091,7 +1180,7 @@ export function MissionWorkspace({
                       </strong>
                       <p>{feedback.text}</p>
                     </div>
-                  )}
+                  ) : null}
 
                   <div className="mw-composer-footer ojt-composer-foot">
                     {mode === "page" && (
@@ -1106,13 +1195,16 @@ export function MissionWorkspace({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={handleSendResponse}
+                      disabled={submitting}
+                      onClick={() => void handleSendResponse()}
                     >
-                      {isHandbook
-                        ? "내용 확인하고 완료하기"
-                        : stepIndex + 1 < totalSteps
-                          ? "선택 확정하고 다음 단계 →"
-                          : "선택 확정하고 미션 완료"}
+                      {submitting
+                        ? "저장 확인 중..."
+                        : isHandbook
+                          ? "내용 확인하고 완료하기"
+                          : stepIndex + 1 < totalSteps
+                            ? "선택 확정하고 다음 단계 →"
+                            : "선택 확정하고 미션 완료"}
                     </button>
                   </div>
 

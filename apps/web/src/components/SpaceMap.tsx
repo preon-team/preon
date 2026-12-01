@@ -41,6 +41,9 @@ interface SpaceMapProps {
   isMoving: boolean;
   onSelectRoom: (room: SpaceRoom) => void;
   onWalkToWaypoint: (waypointId: string) => void;
+  onEnterAuditoriumPortal?: () => void;
+  auditoriumPending?: boolean;
+  enteringPortal?: boolean;
   onZoomChange?: (zoom: number) => void;
 }
 
@@ -60,6 +63,9 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
       isMoving,
       onSelectRoom,
       onWalkToWaypoint,
+      onEnterAuditoriumPortal,
+      auditoriumPending = false,
+      enteringPortal = false,
       onZoomChange,
     },
     ref,
@@ -483,6 +489,31 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
               </button>
             );
           })}
+          {/* LAYER 4B: Physical In-Office Portal to Virtual Auditorium (Hanbit Hall) */}
+          {onEnterAuditoriumPortal && (
+            <button
+              type="button"
+              className={`vo-auditorium-portal ${enteringPortal ? "vo-portal-active" : ""}`}
+              style={{ left: "51.8%", top: "36.2%", zIndex: 102 }}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                onEnterAuditoriumPortal();
+              }}
+              aria-label="가상 대강의장 한빛홀 포탈로 이동하기"
+              title="클릭하여 한빛홀 대강의장으로 이동"
+            >
+              <span className="vo-portal-ring" aria-hidden="true">
+                <span className="vo-portal-core">⇧</span>
+              </span>
+              <span className="vo-portal-pill">
+                <span className="vo-portal-title">대강의장 포탈</span>
+                <span className="vo-portal-sub">한빛홀 ↗</span>
+                {auditoriumPending && (
+                  <span className="vo-portal-badge">환영식</span>
+                )}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     );
