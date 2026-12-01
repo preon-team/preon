@@ -2430,6 +2430,25 @@
   max-width: calc(100vw - 32px);
 }
 
+.aud-save-error-toast {
+  border-radius: 14px;
+  background: rgba(127, 29, 29, 0.94);
+  border-color: rgba(252, 165, 165, 0.72);
+  color: #fef2f2;
+  flex-wrap: wrap;
+}
+
+.aud-retry-btn {
+  flex-shrink: 0;
+  background: #ffffff;
+  color: #991b1b;
+  border-color: rgba(254, 202, 202, 0.85);
+}
+
+.aud-retry-btn:hover {
+  background: #fef2f2;
+}
+
 /* Isometric Auditorium Miniature Live Screen & Overlays */
 .aud-iso-mini-screen {
   position: absolute;

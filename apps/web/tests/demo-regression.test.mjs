@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const demoSrcDir = path.resolve(__dirname, "../src/demo");
+const componentsSrcDir = path.resolve(__dirname, "../src/components");
 
 let tempDir = "";
 let engineMod;
@@ -15,6 +16,8 @@ let seedMod;
 let validateMod;
 let helpersMod;
 let spaceMapMod;
+let auditoriumMapMod;
+let modalFocusMod;
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -46,6 +49,7 @@ before(async () => {
     "engine.ts",
     "mockAi.ts",
     "spaceMap.ts",
+    "auditoriumMap.ts",
   ];
   for (const file of files) {
     const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
@@ -71,6 +75,21 @@ before(async () => {
   );
   spaceMapMod = await import(
     pathToFileURL(path.join(tempDir, "spaceMap.js")).href
+  );
+  auditoriumMapMod = await import(
+    pathToFileURL(path.join(tempDir, "auditoriumMap.js")).href
+  );
+
+  const modalFocusSrc = fs.readFileSync(
+    path.join(componentsSrcDir, "modalFocus.ts"),
+    "utf8",
+  );
+  fs.writeFileSync(
+    path.join(tempDir, "modalFocus.js"),
+    stripTypeScriptTypes(modalFocusSrc, { mode: "strip" }),
+  );
+  modalFocusMod = await import(
+    pathToFileURL(path.join(tempDir, "modalFocus.js")).href
   );
 });
 
@@ -1752,5 +1771,362 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.equal(assignedSeatValues.length, 96);
     assert.equal(new Set(assignedSeatValues).size, 96);
     assert.equal(alloc.overflowHireIds.length, 4);
+  });
+
+  it("EMP73-01: modal focus trap wraps Tab/Shift+Tab inside dialog and reference-counts background inert lock", () => {
+    const dialog = { id: "dialog" };
+    const firstBtn = { id: "btn-first" };
+    const midBtn = { id: "btn-mid" };
+    const lastBtn = { id: "btn-last" };
+    const outsideNav = { id: "outside-nav" };
+    const focusables = [firstBtn, midBtn, lastBtn];
+    const contains = (_parent, child) =>
+      child === dialog || focusables.includes(child);
+
+    // Shift+Tab from dialog or first focusable wraps to last
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        dialog,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        firstBtn,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+
+    // Tab from last focusable or dialog wraps to first
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        lastBtn,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        dialog,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+
+    // Middle element allows native movement (returns null)
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        midBtn,
+        false,
+        contains,
+      ),
+      null,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        midBtn,
+        true,
+        contains,
+      ),
+      null,
+    );
+
+    // Focus outside modal is clamped back inside
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        outsideNav,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        outsideNav,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+
+    // Empty focusables stays pinned to dialog container
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(dialog, [], dialog, false, contains),
+      dialog,
+    );
+
+    // Background inert locking & reference-counted restoration
+    function makeFakeEl(tagName, initialAttrs = {}, initialInert = false) {
+      const attrs = new Map(Object.entries(initialAttrs));
+      return {
+        tagName,
+        inert: initialInert,
+        getAttribute(k) {
+          return attrs.has(k) ? attrs.get(k) : null;
+        },
+        setAttribute(k, v) {
+          attrs.set(k, String(v));
+        },
+        removeAttribute(k) {
+          attrs.delete(k);
+        },
+      };
+    }
+
+    const appRoot = makeFakeEl("DIV");
+    const existingHidden = makeFakeEl("DIV", { "aria-hidden": "true" }, false);
+    const scriptNode = makeFakeEl("SCRIPT");
+    const portalHost = makeFakeEl("DIV");
+    const fakeBody = {
+      children: [appRoot, existingHidden, scriptNode, portalHost],
+    };
+
+    const release1 = modalFocusMod.lockBackgroundInert(portalHost, fakeBody);
+    assert.equal(appRoot.inert, true);
+    assert.equal(appRoot.getAttribute("inert"), "");
+    assert.equal(appRoot.getAttribute("aria-hidden"), "true");
+    assert.equal(portalHost.inert, false);
+    assert.equal(scriptNode.inert, false);
+
+    // Nested lock keeps inert active until both release
+    const release2 = modalFocusMod.lockBackgroundInert(portalHost, fakeBody);
+    release1();
+    assert.equal(appRoot.inert, true);
+    release2();
+    // Idempotent second call must not underflow
+    release2();
+
+    assert.equal(appRoot.inert, false);
+    assert.equal(appRoot.getAttribute("inert"), null);
+    assert.equal(appRoot.getAttribute("aria-hidden"), null);
+    // Preserved prior aria-hidden on sibling
+    assert.equal(existingHidden.inert, false);
+    assert.equal(existingHidden.getAttribute("aria-hidden"), "true");
+  });
+
+  it("EMP74-01: auditorium deferred practice pass blocks confirmation on storage/lock failure, preserves prior checkpoint, and restores after retry + reload", async () => {
+    const backing = createMemoryStorage();
+    const lockProvider = engineMod.createInMemoryLockProvider();
+    let failWrites = false;
+
+    const flakyStorage = {
+      getItem(key) {
+        return backing.getItem(key);
+      },
+      setItem(key, value) {
+        if (failWrites) {
+          const err = new Error("Simulated QuotaExceededError");
+          err.name = "QuotaExceededError";
+          throw err;
+        }
+        backing.setItem(key, value);
+      },
+    };
+
+    const boot = await engineMod.initializePersistedDemoStateLocked(
+      flakyStorage,
+      { lockProvider },
+    );
+    let currentState = boot.state;
+    const targetHire = currentState.hires.find(
+      (h) => h.id === currentState.activeHireId,
+    );
+    assert.ok(targetHire, "Active hire must exist in seed state");
+    const audActivity = targetHire.assignedActivities.find(
+      (a) => a.zoneId === "auditorium",
+    );
+    assert.ok(audActivity, "Assigned auditorium activity must exist");
+
+    // 1. Save initial seated checkpoint at SESSION 04 (practiceDone=false)
+    const initialAttempt = {
+      sessionIndex: 3,
+      practiceDone: false,
+      seated: true,
+      visitedIndices: [0, 1, 2, 3],
+    };
+    const cpSave1 = await engineMod.commitDemoMutationLocked(
+      flakyStorage,
+      currentState,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: targetHire.id,
+          activityId: audActivity.id,
+          assignedJourneyVersion: targetHire.assignedJourneyVersion,
+          contentId: audActivity.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 0,
+          replyBox: auditoriumMapMod.encodeAuditoriumCheckpoint(initialAttempt),
+        }),
+      { lockProvider },
+    );
+    assert.equal(cpSave1.ok, true);
+    currentState = cpSave1.state;
+    const persisted = auditoriumMapMod.resolveAuditoriumCheckpointSync(
+      { sessionIndex: 0, practiceDone: false, seated: false },
+      initialAttempt,
+      cpSave1,
+    );
+    assert.equal(persisted.error, null);
+    assert.deepEqual(persisted.persisted, initialAttempt);
+
+    // 2. Inject QuotaExceededError during deferred practice pass -> must NOT confirm practiceDone
+    failWrites = true;
+    const practiceAttempt = {
+      sessionIndex: 3,
+      practiceDone: true,
+      seated: true,
+      visitedIndices: [0, 1, 2, 3],
+    };
+    const failedPass = await engineMod.commitDemoMutationLocked(
+      flakyStorage,
+      currentState,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: targetHire.id,
+          activityId: audActivity.id,
+          assignedJourneyVersion: targetHire.assignedJourneyVersion,
+          contentId: audActivity.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox:
+            auditoriumMapMod.encodeAuditoriumCheckpoint(practiceAttempt),
+        }),
+      { lockProvider },
+    );
+    assert.equal(failedPass.ok, false);
+    assert.equal(failedPass.kind, "storage_error");
+
+    const afterFail = auditoriumMapMod.resolveAuditoriumCheckpointSync(
+      persisted.persisted,
+      practiceAttempt,
+      failedPass,
+    );
+    assert.equal(afterFail.persisted.practiceDone, false);
+    assert.equal(afterFail.persisted.sessionIndex, 3);
+    assert.ok(afterFail.error && afterFail.error.length > 0);
+
+    // 3. Transient session navigation to SESSION 05 while storage fails preserves last saved resume position (SESSION 04)
+    const navAttempt = {
+      sessionIndex: 4,
+      practiceDone: false,
+      seated: true,
+      visitedIndices: [0, 1, 2, 3, 4],
+    };
+    const failedNav = await engineMod.commitDemoMutationLocked(
+      flakyStorage,
+      currentState,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: targetHire.id,
+          activityId: audActivity.id,
+          assignedJourneyVersion: targetHire.assignedJourneyVersion,
+          contentId: audActivity.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 0,
+          replyBox: auditoriumMapMod.encodeAuditoriumCheckpoint(navAttempt),
+        }),
+      { lockProvider },
+    );
+    assert.equal(failedNav.ok, false);
+    const afterFailedNav = auditoriumMapMod.resolveAuditoriumCheckpointSync(
+      afterFail.persisted,
+      navAttempt,
+      failedNav,
+    );
+    assert.equal(afterFailedNav.persisted.sessionIndex, 3);
+    assert.equal(afterFailedNav.persisted.practiceDone, false);
+
+    // 4. Web Locks absent also fails closed without confirming practiceDone
+    failWrites = false;
+    const lockFail = await engineMod.commitDemoMutationLocked(
+      flakyStorage,
+      currentState,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: targetHire.id,
+          activityId: audActivity.id,
+          assignedJourneyVersion: targetHire.assignedJourneyVersion,
+          contentId: audActivity.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox:
+            auditoriumMapMod.encodeAuditoriumCheckpoint(practiceAttempt),
+        }),
+      { lockProvider: null },
+    );
+    assert.equal(lockFail.ok, false);
+    assert.equal(lockFail.kind, "lock_unavailable");
+    const afterLockFail = auditoriumMapMod.resolveAuditoriumCheckpointSync(
+      afterFailedNav.persisted,
+      practiceAttempt,
+      lockFail,
+    );
+    assert.equal(afterLockFail.persisted.practiceDone, false);
+
+    // 5. Retry succeeds -> confirms practiceDone and survives reload from storage
+    const retryPass = await engineMod.commitDemoMutationLocked(
+      flakyStorage,
+      currentState,
+      (prev) =>
+        engineMod.buildSaveLearningCheckpoint(prev, {
+          hireId: targetHire.id,
+          activityId: audActivity.id,
+          assignedJourneyVersion: targetHire.assignedJourneyVersion,
+          contentId: audActivity.contentId,
+          contentVersion: 1,
+          stepIndex: 0,
+          attempts: 1,
+          replyBox:
+            auditoriumMapMod.encodeAuditoriumCheckpoint(practiceAttempt),
+        }),
+      { lockProvider },
+    );
+    assert.equal(retryPass.ok, true);
+    const afterRetry = auditoriumMapMod.resolveAuditoriumCheckpointSync(
+      afterLockFail.persisted,
+      practiceAttempt,
+      retryPass,
+    );
+    assert.equal(afterRetry.error, null);
+    assert.equal(afterRetry.persisted.practiceDone, true);
+
+    // Reload from disk and verify restored auditorium checkpoint
+    const reloaded = engineMod.loadPersistedDemoState(flakyStorage);
+    const key = helpersMod.checkpointKey(targetHire.id, audActivity.id);
+    const restoredCp = auditoriumMapMod.parseAuditoriumCheckpoint(
+      reloaded.state.learningCheckpoints[key]?.replyBox,
+    );
+    assert.deepEqual(restoredCp, {
+      sessionIndex: 3,
+      practiceDone: true,
+      seated: true,
+      visitedIndices: [0, 1, 2, 3],
+    });
   });
 });

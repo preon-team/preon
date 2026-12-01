@@ -185,6 +185,7 @@ export function AuditoriumSeatedView({
               <button
                 type="button"
                 className="btn btn-primary btn-sm aud-led-cta"
+                data-aud-practice-trigger="true"
                 onClick={onOpenPracticeModal}
               >
                 {practiceDone || isCompleted
