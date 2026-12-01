@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const demoSrcDir = path.resolve(__dirname, "../src/demo");
+const componentsSrcDir = path.resolve(__dirname, "../src/components");
 
 let tempDir = "";
 let engineMod;
@@ -15,6 +16,7 @@ let seedMod;
 let validateMod;
 let helpersMod;
 let spaceMapMod;
+let modalFocusMod;
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -71,6 +73,18 @@ before(async () => {
   );
   spaceMapMod = await import(
     pathToFileURL(path.join(tempDir, "spaceMap.js")).href
+  );
+
+  const modalFocusSrc = fs.readFileSync(
+    path.join(componentsSrcDir, "modalFocus.ts"),
+    "utf8",
+  );
+  fs.writeFileSync(
+    path.join(tempDir, "modalFocus.js"),
+    stripTypeScriptTypes(modalFocusSrc, { mode: "strip" }),
+  );
+  modalFocusMod = await import(
+    pathToFileURL(path.join(tempDir, "modalFocus.js")).href
   );
 });
 
@@ -1409,5 +1423,158 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       validateMod.isValidDemoState(engineMod.readValidDiskState(corruptStore)),
       true,
     );
+  });
+
+  it("EMP73-01: modal focus trap wraps Tab/Shift+Tab inside dialog and reference-counts background inert lock", () => {
+    const dialog = { id: "dialog" };
+    const firstBtn = { id: "btn-first" };
+    const midBtn = { id: "btn-mid" };
+    const lastBtn = { id: "btn-last" };
+    const outsideNav = { id: "outside-nav" };
+    const focusables = [firstBtn, midBtn, lastBtn];
+    const contains = (_parent, child) =>
+      child === dialog || focusables.includes(child);
+
+    // Shift+Tab from dialog or first focusable wraps to last
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        dialog,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        firstBtn,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+
+    // Tab from last focusable or dialog wraps to first
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        lastBtn,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        dialog,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+
+    // Middle element allows native movement (returns null)
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        midBtn,
+        false,
+        contains,
+      ),
+      null,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        midBtn,
+        true,
+        contains,
+      ),
+      null,
+    );
+
+    // Focus outside modal is clamped back inside
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        outsideNav,
+        false,
+        contains,
+      ),
+      firstBtn,
+    );
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(
+        dialog,
+        focusables,
+        outsideNav,
+        true,
+        contains,
+      ),
+      lastBtn,
+    );
+
+    // Empty focusables stays pinned to dialog container
+    assert.equal(
+      modalFocusMod.computeNextFocusTarget(dialog, [], dialog, false, contains),
+      dialog,
+    );
+
+    // Background inert locking & reference-counted restoration
+    function makeFakeEl(tagName, initialAttrs = {}, initialInert = false) {
+      const attrs = new Map(Object.entries(initialAttrs));
+      return {
+        tagName,
+        inert: initialInert,
+        getAttribute(k) {
+          return attrs.has(k) ? attrs.get(k) : null;
+        },
+        setAttribute(k, v) {
+          attrs.set(k, String(v));
+        },
+        removeAttribute(k) {
+          attrs.delete(k);
+        },
+      };
+    }
+
+    const appRoot = makeFakeEl("DIV");
+    const existingHidden = makeFakeEl("DIV", { "aria-hidden": "true" }, false);
+    const scriptNode = makeFakeEl("SCRIPT");
+    const portalHost = makeFakeEl("DIV");
+    const fakeBody = {
+      children: [appRoot, existingHidden, scriptNode, portalHost],
+    };
+
+    const release1 = modalFocusMod.lockBackgroundInert(portalHost, fakeBody);
+    assert.equal(appRoot.inert, true);
+    assert.equal(appRoot.getAttribute("inert"), "");
+    assert.equal(appRoot.getAttribute("aria-hidden"), "true");
+    assert.equal(portalHost.inert, false);
+    assert.equal(scriptNode.inert, false);
+
+    // Nested lock keeps inert active until both release
+    const release2 = modalFocusMod.lockBackgroundInert(portalHost, fakeBody);
+    release1();
+    assert.equal(appRoot.inert, true);
+    release2();
+    // Idempotent second call must not underflow
+    release2();
+
+    assert.equal(appRoot.inert, false);
+    assert.equal(appRoot.getAttribute("inert"), null);
+    assert.equal(appRoot.getAttribute("aria-hidden"), null);
+    // Preserved prior aria-hidden on sibling
+    assert.equal(existingHidden.inert, false);
+    assert.equal(existingHidden.getAttribute("aria-hidden"), "true");
   });
 });

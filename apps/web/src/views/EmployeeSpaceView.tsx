@@ -74,6 +74,8 @@ export function EmployeeSpaceView() {
   // EMP-007: In-office interactive mission modal (keeps Virtual Office mounted underneath!)
   const [activeMissionId, setActiveMissionId] = useState<string | null>(null);
   const [enteringPortal, setEnteringPortal] = useState<boolean>(false);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const restoreMissionFocusIdRef = useRef<string | null>(null);
 
   const timerRef = useRef<number | null>(null);
   const currentWpRef = useRef<string>(currentWaypointId);
@@ -351,11 +353,32 @@ export function EmployeeSpaceView() {
     return room?.label ?? selectedRoom.label;
   }, [activeMission, selectedRoom.label]);
 
+  const restoreSpaceFocusAfterModal = useCallback((): boolean => {
+    const shell = shellRef.current;
+    if (!shell) return false;
+    const targetActivityId = restoreMissionFocusIdRef.current;
+    const targetBtn = targetActivityId
+      ? shell.querySelector<HTMLElement>(
+          `[data-mission-trigger="${targetActivityId}"]`,
+        )
+      : null;
+    const fallback =
+      targetBtn ??
+      shell.querySelector<HTMLElement>('[data-drawer-close="true"]') ??
+      shell.querySelector<HTMLElement>(".vo-hud-btn");
+    if (fallback && typeof fallback.focus === "function") {
+      fallback.focus({ preventScroll: true });
+      return true;
+    }
+    return false;
+  }, []);
+
   const handleNavigateNextFromMission = useCallback(
     (nextActivityId: string) => {
       const targetAct = activeHire.assignedActivities.find(
         (a) => a.id === nextActivityId,
       );
+      restoreMissionFocusIdRef.current = nextActivityId;
       setActiveMissionId(null);
       if (!targetAct) return;
       const targetRoom = SPACE_ROOMS.find((r) => r.zoneId === targetAct.zoneId);
@@ -395,12 +418,17 @@ export function EmployeeSpaceView() {
 
   return (
     <div
+      ref={shellRef}
       className={`vo-fullscreen-shell ${visibleDrawer ? "vo-has-drawer" : ""} ${activeMission ? "vo-mission-active" : ""}`}
       data-drawer-open={visibleDrawer ? "true" : "false"}
       data-mission-open={activeMission ? "true" : "false"}
     >
       {/* FULL-VIEWPORT 2.5D VIRTUAL OFFICE CAMERA STAGE (Preserved live beneath mission popup) */}
-      <div className="vo-stage-surface" aria-hidden={Boolean(activeMission)}>
+      <div
+        className="vo-stage-surface"
+        aria-hidden={Boolean(activeMission)}
+        inert={Boolean(activeMission)}
+      >
         <SpaceMap
           ref={mapRef}
           hire={activeHire}
@@ -434,7 +462,12 @@ export function EmployeeSpaceView() {
       )}
 
       {/* TOP-LEFT FLOATING HUD (Minimal Space Context + Quick Jump + Back to Journey) */}
-      <div className="vo-hud-tl" aria-label="가상 오피스 현재 위치 및 이동">
+      <div
+        className="vo-hud-tl"
+        aria-label="가상 오피스 현재 위치 및 이동"
+        aria-hidden={Boolean(activeMission)}
+        inert={Boolean(activeMission)}
+      >
         <Link
           to="/employee/journey"
           className="vo-hud-pill vo-hud-back"
@@ -522,7 +555,12 @@ export function EmployeeSpaceView() {
       </div>
 
       {/* TOP-RIGHT FLOATING MAP CONTROLS */}
-      <div className="vo-hud-tr" aria-label="지도 확대 축소 및 동행 조작">
+      <div
+        className="vo-hud-tr"
+        aria-label="지도 확대 축소 및 동행 조작"
+        aria-hidden={Boolean(activeMission)}
+        inert={Boolean(activeMission)}
+      >
         <div className="vo-map-toolbar">
           <button
             type="button"
@@ -602,6 +640,7 @@ export function EmployeeSpaceView() {
             <button
               type="button"
               className="guide-icon-btn"
+              data-drawer-close="true"
               onClick={() => setDrawerOpen(false)}
               aria-label="공간 상세 패널 닫기"
               title="닫기 (Esc)"
@@ -689,8 +728,10 @@ export function EmployeeSpaceView() {
                       </p>
                       <button
                         type="button"
+                        data-mission-trigger={act.id}
                         onClick={() => {
                           setQuickMenuOpen(false);
+                          restoreMissionFocusIdRef.current = act.id;
                           setActiveMissionId(act.id);
                         }}
                         className={`btn btn-sm ${done ? "btn-secondary" : "btn-primary"}`}
@@ -719,6 +760,7 @@ export function EmployeeSpaceView() {
           roomLabel={activeMissionRoomLabel}
           onClose={() => setActiveMissionId(null)}
           onNavigateNextActivity={handleNavigateNextFromMission}
+          onRestoreFocus={restoreSpaceFocusAfterModal}
         />
       )}
 
