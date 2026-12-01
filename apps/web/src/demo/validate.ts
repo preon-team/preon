@@ -1,10 +1,17 @@
 import type {
+  ActivityType,
+  AttendanceRecord,
   AuditEvent,
+  AuditoriumCourseConfig,
+  AuditoriumSessionItem,
   BuildingFloor,
   ChecklistItem,
+  CohortRoleAddon,
+  CompletionPolicy,
   CompletionRecord,
   ContentKind,
   ContentStatus,
+  DeliveryMode,
   DemoState,
   DocumentSubmission,
   FirstDayEvent,
@@ -17,20 +24,31 @@ import type {
   LearningStep,
   OjtCatalogEntry,
   OjtCode,
+  OnboardingCohort,
   OnboardingPhase,
+  OnboardingProgram,
   OrgDepartment,
   PreboardingConfig,
+  ProgramStage,
   ResubmitNoticeRecord,
   ReviewStatus,
   RoleMode,
   ScanState,
+  SpaceSpotId,
   StageId,
   SyntheticHire,
   SyntheticSource,
   TeamMemberProfile,
+  VirtualSpaceOverride,
+  VirtualSpaceState,
   WelcomeKitChoice,
   ZoneId,
 } from "./contracts";
+import {
+  createInitialCohorts,
+  createInitialPrograms,
+  createInitialVirtualSpaceState,
+} from "./seed";
 
 const ROLE_MODES = new Set<RoleMode>(["CA", "EM"]);
 const CONTENT_KINDS = new Set<ContentKind>(["A", "B", "C"]);
@@ -47,13 +65,49 @@ const ZONE_IDS = new Set<ZoneId>([
   "handoff-lounge",
   "auditorium",
 ]);
-const OFFICE_SPOTS = new Set<TeamMemberProfile["officeSpotId"]>([
+const OFFICE_SPOTS = new Set<SpaceSpotId>([
   "lobby",
   "hr-office",
   "team-library",
   "break-lounge",
   "ops-board",
   "handoff-lounge",
+]);
+const ACTIVITY_TYPES = new Set<ActivityType>([
+  "auditorium",
+  "office_explore",
+  "online_learning",
+  "offline_training",
+  "team_meeting",
+  "ojt_mission",
+  "project_task",
+]);
+const DELIVERY_MODES = new Set<DeliveryMode>(["online", "offline", "hybrid"]);
+const COMPLETION_POLICIES = new Set<CompletionPolicy>([
+  "learning_pass",
+  "auditorium_sessions",
+  "office_visit_pass",
+  "ojt_pass",
+  "admin_attendance",
+  "admin_review",
+]);
+const COMPLETION_CHANNELS = new Set<CompletionRecord["channel"]>([
+  "journey",
+  "space",
+  "admin_attendance",
+  "admin_review",
+]);
+const SESSION_FORMATS = new Set<AuditoriumSessionItem["format"]>([
+  "video",
+  "slides",
+  "mission",
+  "summary",
+]);
+const ATTENDANCE_STATUSES = new Set<AttendanceRecord["status"]>([
+  "pending",
+  "attended",
+  "absent",
+  "reviewed",
 ]);
 const MEMBER_RELATIONS = new Set<TeamMemberProfile["relation"]>([
   "팀장",
@@ -92,6 +146,10 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
+function isInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value);
+}
+
 function isNonNegInt(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
@@ -114,7 +172,7 @@ function isValidTeamMember(value: unknown): value is TeamMemberProfile {
     isString(value.helpWhen) &&
     isString(value.firstDayTime) &&
     isString(value.firstDayPlace) &&
-    OFFICE_SPOTS.has(value.officeSpotId as TeamMemberProfile["officeSpotId"])
+    OFFICE_SPOTS.has(value.officeSpotId as SpaceSpotId)
   );
 }
 
@@ -253,6 +311,17 @@ function isValidOjtEntry(value: unknown): value is OjtCatalogEntry {
   );
 }
 
+function isValidProgramStage(value: unknown): value is ProgramStage {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.title) &&
+    isInt(value.dayOffset) &&
+    isPosInt(value.durationDays) &&
+    STAGE_IDS.has(value.legacyStageId as StageId)
+  );
+}
+
 function isValidActivity(
   value: unknown,
   contentIds: Set<string>,
@@ -267,7 +336,104 @@ function isValidActivity(
     CONTENT_KINDS.has(value.kind as ContentKind) &&
     (value.ojtCode === undefined || OJT_CODES.has(value.ojtCode as OjtCode)) &&
     typeof value.required === "boolean" &&
-    ZONE_IDS.has(value.zoneId as ZoneId)
+    ZONE_IDS.has(value.zoneId as ZoneId) &&
+    (value.stageKey === undefined || isNonEmptyString(value.stageKey)) &&
+    (value.activityType === undefined ||
+      ACTIVITY_TYPES.has(value.activityType as ActivityType)) &&
+    (value.deliveryMode === undefined ||
+      DELIVERY_MODES.has(value.deliveryMode as DeliveryMode)) &&
+    (value.dayOffset === undefined || isInt(value.dayOffset)) &&
+    (value.startTime === undefined || isString(value.startTime)) &&
+    (value.durationMinutes === undefined || isPosInt(value.durationMinutes)) &&
+    (value.ownerName === undefined || isString(value.ownerName)) &&
+    (value.locationLabel === undefined || isString(value.locationLabel)) &&
+    (value.completionPolicy === undefined ||
+      COMPLETION_POLICIES.has(value.completionPolicy as CompletionPolicy)) &&
+    (value.auditoriumCourseId === undefined ||
+      isNonEmptyString(value.auditoriumCourseId)) &&
+    (value.description === undefined || isString(value.description))
+  );
+}
+
+function isValidSpaceOverride(value: unknown): value is VirtualSpaceOverride {
+  if (!isRecord(value)) return false;
+  return (
+    OFFICE_SPOTS.has(value.roomId as SpaceSpotId) &&
+    isNonEmptyString(value.label) &&
+    isNonEmptyString(value.shortTag) &&
+    isString(value.detail) &&
+    isString(value.npcName) &&
+    (value.linkedContentId === null ||
+      isNonEmptyString(value.linkedContentId)) &&
+    (value.linkedOjtCode === null ||
+      OJT_CODES.has(value.linkedOjtCode as OjtCode)) &&
+    isString(value.guideMessage) &&
+    typeof value.visible === "boolean"
+  );
+}
+
+function isValidAuditoriumSession(
+  value: unknown,
+): value is AuditoriumSessionItem {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.code) &&
+    isNonEmptyString(value.title) &&
+    isString(value.subtitle) &&
+    SESSION_FORMATS.has(value.format as AuditoriumSessionItem["format"]) &&
+    isNonEmptyString(value.headline) &&
+    isString(value.leadCopy) &&
+    Array.isArray(value.bullets) &&
+    value.bullets.every(isString) &&
+    (value.linkedContentId === undefined ||
+      value.linkedContentId === null ||
+      isNonEmptyString(value.linkedContentId)) &&
+    typeof value.required === "boolean" &&
+    isString(value.guideMessage)
+  );
+}
+
+function isValidAuditoriumCourse(
+  value: unknown,
+): value is AuditoriumCourseConfig {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.title) &&
+    isString(value.ownerName) &&
+    isString(value.objective) &&
+    isNonEmptyString(value.linkedContentId) &&
+    typeof value.required === "boolean" &&
+    (value.completionRule === "all_required_and_practice" ||
+      value.completionRule === "practice_only") &&
+    Array.isArray(value.sessions) &&
+    value.sessions.length > 0 &&
+    value.sessions.every(isValidAuditoriumSession)
+  );
+}
+
+function isValidVirtualSpaceState(value: unknown): value is VirtualSpaceState {
+  if (!isRecord(value)) return false;
+  if (
+    !isRecord(value.draftRooms) ||
+    !isRecord(value.publishedRooms) ||
+    !isRecord(value.draftCourses) ||
+    !isRecord(value.publishedCourses) ||
+    typeof value.dirty !== "boolean" ||
+    (value.lastPublishedAt !== null && !isString(value.lastPublishedAt))
+  ) {
+    return false;
+  }
+  const checkRooms = (rec: Record<string, unknown>) =>
+    Object.values(rec).every(isValidSpaceOverride);
+  const checkCourses = (rec: Record<string, unknown>) =>
+    Object.values(rec).every(isValidAuditoriumCourse);
+  return (
+    checkRooms(value.draftRooms) &&
+    checkRooms(value.publishedRooms) &&
+    checkCourses(value.draftCourses) &&
+    checkCourses(value.publishedCourses)
   );
 }
 
@@ -278,13 +444,102 @@ function isValidJourneyVersion(
 ): value is JourneyVersion {
   if (!isRecord(value)) return false;
   if (requirePublished && value.published !== true) return false;
+  const stagesValid =
+    value.stages === undefined ||
+    (Array.isArray(value.stages) && value.stages.every(isValidProgramStage));
+  const coursesSnapValid =
+    value.auditoriumCoursesSnapshot === undefined ||
+    (isRecord(value.auditoriumCoursesSnapshot) &&
+      Object.values(value.auditoriumCoursesSnapshot).every(
+        isValidAuditoriumCourse,
+      ));
+  const roomsSnapValid =
+    value.spaceOverridesSnapshot === undefined ||
+    (isRecord(value.spaceOverridesSnapshot) &&
+      Object.values(value.spaceOverridesSnapshot).every(isValidSpaceOverride));
+
   return (
     isPosInt(value.version) &&
     isNonEmptyString(value.title) &&
     typeof value.published === "boolean" &&
     (value.publishedAt === null || isString(value.publishedAt)) &&
     Array.isArray(value.activities) &&
-    value.activities.every((act) => isValidActivity(act, contentIds))
+    value.activities.every((act) => isValidActivity(act, contentIds)) &&
+    (value.programId === undefined || isNonEmptyString(value.programId)) &&
+    stagesValid &&
+    coursesSnapValid &&
+    roomsSnapValid
+  );
+}
+
+function isValidOnboardingProgram(
+  value: unknown,
+  contentIds: Set<string>,
+): value is OnboardingProgram {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.name) &&
+    isString(value.description) &&
+    Array.isArray(value.stages) &&
+    value.stages.length > 0 &&
+    value.stages.every(isValidProgramStage) &&
+    Array.isArray(value.draftActivities) &&
+    value.draftActivities.every((act) => isValidActivity(act, contentIds)) &&
+    typeof value.dirty === "boolean" &&
+    (value.savedAt === null || isString(value.savedAt)) &&
+    Array.isArray(value.publishedVersions) &&
+    value.publishedVersions.every(isPosInt)
+  );
+}
+
+function isValidCohortRoleAddon(value: unknown): value is CohortRoleAddon {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.department) &&
+    (value.extraContentId === null || isNonEmptyString(value.extraContentId)) &&
+    (value.extraActivityTitle === null || isString(value.extraActivityTitle)) &&
+    (value.extraZoneId === undefined ||
+      ZONE_IDS.has(value.extraZoneId as ZoneId))
+  );
+}
+
+function isValidCohort(
+  value: unknown,
+  hireIds: Set<string>,
+): value is OnboardingCohort {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.name) &&
+    isNonEmptyString(value.startDate) &&
+    (value.status === "active" || value.status === "completed") &&
+    isNonEmptyString(value.programId) &&
+    (value.targetJourneyVersion === null ||
+      isPosInt(value.targetJourneyVersion)) &&
+    Array.isArray(value.hireIds) &&
+    value.hireIds.every((id) => isNonEmptyString(id) && hireIds.has(id)) &&
+    Array.isArray(value.roleAddons) &&
+    value.roleAddons.every(isValidCohortRoleAddon) &&
+    isString(value.createdAt)
+  );
+}
+
+function isValidAttendanceRecord(
+  value: unknown,
+  hireIds: Set<string>,
+): value is AttendanceRecord {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.key) &&
+    isNonEmptyString(value.hireId) &&
+    hireIds.has(value.hireId) &&
+    isPosInt(value.assignedJourneyVersion) &&
+    isNonEmptyString(value.activityId) &&
+    ATTENDANCE_STATUSES.has(value.status as AttendanceRecord["status"]) &&
+    isNonEmptyString(value.confirmedBy) &&
+    isString(value.confirmedAt) &&
+    (value.note === undefined || isString(value.note))
   );
 }
 
@@ -293,8 +548,9 @@ function isValidCompletion(value: unknown): value is CompletionRecord {
   return (
     isNonEmptyString(value.activityId) &&
     isString(value.completedAt) &&
-    (value.channel === "journey" || value.channel === "space") &&
-    isNonNegInt(value.attempts)
+    COMPLETION_CHANNELS.has(value.channel as CompletionRecord["channel"]) &&
+    isNonNegInt(value.attempts) &&
+    (value.confirmedBy === undefined || isString(value.confirmedBy))
   );
 }
 
@@ -456,6 +712,17 @@ function isValidAuditEvent(value: unknown): value is AuditEvent {
   );
 }
 
+function isValidSynchronousSeats(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  for (const [sessionKey, mapping] of Object.entries(value)) {
+    if (!isNonEmptyString(sessionKey) || !isRecord(mapping)) return false;
+    for (const [hId, seatId] of Object.entries(mapping)) {
+      if (!isNonEmptyString(hId) || !isNonEmptyString(seatId)) return false;
+    }
+  }
+  return true;
+}
+
 export function isValidDemoState(value: unknown): value is DemoState {
   if (!isRecord(value)) return false;
   if (
@@ -552,6 +819,41 @@ export function isValidDemoState(value: unknown): value is DemoState {
     return false;
   }
 
+  // Validate v4 Onboarding Builder structures
+  if (
+    !Array.isArray(value.programs) ||
+    value.programs.length === 0 ||
+    !value.programs.every((p) => isValidOnboardingProgram(p, contentIds)) ||
+    !isNonEmptyString(value.activeProgramId) ||
+    !value.programs.some((p) => p.id === value.activeProgramId)
+  ) {
+    return false;
+  }
+
+  if (!isValidVirtualSpaceState(value.virtualSpaces)) {
+    return false;
+  }
+
+  if (
+    !Array.isArray(value.cohorts) ||
+    !value.cohorts.every((c) => isValidCohort(c, hireIds))
+  ) {
+    return false;
+  }
+
+  if (!isRecord(value.attendanceRecords)) {
+    return false;
+  }
+  for (const [key, rec] of Object.entries(value.attendanceRecords)) {
+    if (!isNonEmptyString(key) || !isValidAttendanceRecord(rec, hireIds)) {
+      return false;
+    }
+  }
+
+  if (!isValidSynchronousSeats(value.synchronousSeats)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -571,9 +873,10 @@ export interface MigrateStateResult {
 
 /**
  * Deterministically migrates valid prior v3 payloads (e.g., head 3fbc4a4 missing
- * `writeId` or head c48b08a missing per-content `editRevision`) while preserving
- * 100% of existing business data (companyName, hires, documents, submissions,
- * completions, drafts, assignments, checkpoints, preboardingConfig, auditLogs).
+ * `writeId`, head c48b08a missing per-content `editRevision`, or PR #73/#74 payloads
+ * prior to v4 Onboarding Builder fields) while preserving 100% of existing business
+ * data (companyName, hires, documents, submissions, completions, drafts, assignments,
+ * checkpoints, preboardingConfig, auditLogs).
  * Returns null for any corrupted or unrecognized payload.
  */
 export function migratePersistedDemoState(
@@ -617,6 +920,53 @@ export function migratePersistedDemoState(
       candidate.contents = migratedContents;
       changed = true;
     }
+  }
+
+  // Backfill v4 Onboarding Builder fields for valid prior v3 payloads
+  if (candidate.programs === undefined) {
+    const draftActs =
+      isRecord(candidate.draftJourney) &&
+      Array.isArray(candidate.draftJourney.activities)
+        ? (candidate.draftJourney.activities as JourneyActivity[])
+        : undefined;
+    const pubVersions = Array.isArray(candidate.publishedJourneys)
+      ? candidate.publishedJourneys
+          .map((j) => (isRecord(j) && isPosInt(j.version) ? j.version : null))
+          .filter((v): v is number => v !== null)
+      : [1];
+    candidate.programs = createInitialPrograms(draftActs, pubVersions);
+    candidate.activeProgramId = "prog-standard";
+    changed = true;
+  }
+  if (
+    candidate.activeProgramId === undefined &&
+    Array.isArray(candidate.programs)
+  ) {
+    const firstProg = candidate.programs[0];
+    candidate.activeProgramId =
+      isRecord(firstProg) && isNonEmptyString(firstProg.id)
+        ? firstProg.id
+        : "prog-standard";
+    changed = true;
+  }
+  if (candidate.virtualSpaces === undefined) {
+    candidate.virtualSpaces = createInitialVirtualSpaceState();
+    changed = true;
+  }
+  if (candidate.cohorts === undefined) {
+    const existingHires = Array.isArray(candidate.hires)
+      ? (candidate.hires as SyntheticHire[])
+      : undefined;
+    candidate.cohorts = createInitialCohorts(existingHires);
+    changed = true;
+  }
+  if (candidate.attendanceRecords === undefined) {
+    candidate.attendanceRecords = {};
+    changed = true;
+  }
+  if (candidate.synchronousSeats === undefined) {
+    candidate.synchronousSeats = {};
+    changed = true;
   }
 
   if (!changed) {

@@ -10,7 +10,9 @@ import { AdminHiresView } from "./views/AdminHiresView";
 import { AdminJourneyView } from "./views/AdminJourneyView";
 import { AdminOjtView } from "./views/AdminOjtView";
 import { AdminPreboardingView } from "./views/AdminPreboardingView";
+import { AdminScheduleView } from "./views/AdminScheduleView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
+import { AdminSpacesView } from "./views/AdminSpacesView";
 import { AdminStudioView } from "./views/AdminStudioView";
 import { EmployeeAuditoriumView } from "./views/EmployeeAuditoriumView";
 import { EmployeeHomeView } from "./views/EmployeeHomeView";
@@ -61,6 +63,8 @@ export function App() {
             <Route path="documents" element={<AdminDocumentsView />} />
             <Route path="journey" element={<AdminJourneyView />} />
             <Route path="studio" element={<AdminStudioView />} />
+            <Route path="spaces" element={<AdminSpacesView />} />
+            <Route path="schedule" element={<AdminScheduleView />} />
             <Route path="ojt" element={<AdminOjtView />} />
             <Route path="settings" element={<AdminSettingsView />} />
           </Route>

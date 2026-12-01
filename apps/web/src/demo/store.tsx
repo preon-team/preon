@@ -8,13 +8,21 @@ import {
   type ReactNode,
 } from "react";
 import type {
+  ActivityType,
+  AttendanceRecord,
+  AuditoriumCourseConfig,
+  CompletionPolicy,
   ContentKind,
+  DeliveryMode,
   DemoState,
   LearningCheckpoint,
   LearningContent,
+  OnboardingCohort,
   PreboardingConfig,
+  SpaceSpotId,
   StageId,
   SyntheticHire,
+  VirtualSpaceOverride,
   WelcomeKitChoice,
   ZoneId,
 } from "./contracts";
@@ -22,24 +30,51 @@ import {
   appendAudit,
   buildAcceptOffer,
   buildAddActivityToDraftJourney,
+  buildAddBuilderActivity,
+  buildAddHiresToCohort,
+  buildAddProgramStage,
   buildAiDraftAppend,
   buildAssignJourneyToHire,
+  buildBulkAssignCohortProgram,
+  buildBulkImportHiresCsv,
   buildCompleteActivity,
   buildCompletePreboardingStep,
+  buildConfirmActivityAttendance,
+  buildCreateAuditoriumCourseDraft,
+  buildCreateCohort,
+  buildCreateProgram,
+  buildDeleteProgramStage,
   buildDiscoverSpace,
+  buildDuplicateBuilderActivity,
+  buildDuplicateProgram,
   buildFinishPreboarding,
   buildForkContentAsNewDraft,
+  buildMoveBuilderActivity,
+  buildMoveProgramStage,
+  buildPublishActiveProgram,
+  buildPublishVirtualSpaces,
   buildRegisterSyntheticHire,
+  buildRemoveBuilderActivity,
+  buildRenameProgram,
   buildResetState,
+  buildSaveActiveProgramDraft,
   buildSaveLearningCheckpoint,
+  buildSelectProgram,
   buildSelectWelcomeKit,
   buildSendResubmitNotice,
+  buildSetCohortRoleAddon,
   buildSetHireSpaceEnabled,
   buildSetPreboardingStep,
   buildStartOnboardingPhase,
+  buildSubmitProjectTask,
   buildSubmitSyntheticDocument,
+  buildUpdateAuditoriumCourseDraft,
+  buildUpdateBuilderActivity,
+  buildUpdateCohort,
   buildUpdateDraftSummary,
   buildUpdatePreboardingConfig,
+  buildUpdateProgramStage,
+  buildUpdateVirtualRoomDraft,
   commitDemoMutationLocked,
   initializePersistedDemoStateLocked,
   loadPersistedDemoState,
@@ -48,6 +83,7 @@ import {
   recoverCorruptedStateLocked,
   shouldSyncIncomingState,
   STORAGE_KEY,
+  type CsvImportRowInput,
 } from "./engine";
 import { generateMockAiDraft } from "./mockAi";
 import { createInitialDemoState } from "./seed";
@@ -179,6 +215,132 @@ export interface DemoContextValue {
     activityId: string,
     channel: "journey" | "space",
     attempts: number,
+  ) => Promise<ActionFeedback>;
+  // v4 Onboarding Builder actions
+  selectProgram: (programId: string) => Promise<ActionFeedback>;
+  createProgram: (
+    name: string,
+    description?: string,
+  ) => Promise<ActionFeedback>;
+  duplicateProgram: (sourceProgramId: string) => Promise<ActionFeedback>;
+  renameProgram: (
+    programId: string,
+    nextName: string,
+    nextDescription?: string,
+  ) => Promise<ActionFeedback>;
+  addProgramStage: (
+    title: string,
+    dayOffset: number,
+    durationDays: number,
+  ) => Promise<ActionFeedback>;
+  updateProgramStage: (
+    stageId: string,
+    title: string,
+    dayOffset: number,
+    durationDays: number,
+  ) => Promise<ActionFeedback>;
+  deleteProgramStage: (stageId: string) => Promise<ActionFeedback>;
+  moveProgramStage: (
+    stageId: string,
+    direction: "up" | "down",
+  ) => Promise<ActionFeedback>;
+  addBuilderActivity: (params: {
+    activityType: ActivityType;
+    stageKey: string;
+    contentId?: string | undefined;
+    title?: string | undefined;
+    required?: boolean | undefined;
+    auditoriumCourseId?: string | undefined;
+  }) => Promise<ActionFeedback>;
+  updateBuilderActivity: (
+    activityId: string,
+    patch: Partial<{
+      title: string;
+      stageKey: string;
+      contentId: string;
+      activityType: ActivityType;
+      deliveryMode: DeliveryMode;
+      dayOffset: number;
+      startTime: string;
+      durationMinutes: number;
+      ownerName: string;
+      locationLabel: string;
+      zoneId: ZoneId;
+      required: boolean;
+      completionPolicy: CompletionPolicy;
+      auditoriumCourseId: string;
+      description: string;
+    }>,
+  ) => Promise<ActionFeedback>;
+  duplicateBuilderActivity: (activityId: string) => Promise<ActionFeedback>;
+  removeBuilderActivity: (activityId: string) => Promise<ActionFeedback>;
+  moveBuilderActivity: (
+    activityId: string,
+    targetStageKey: string,
+    beforeActivityId?: string | null,
+  ) => Promise<ActionFeedback>;
+  saveActiveProgramDraft: () => Promise<ActionFeedback>;
+  publishActiveProgram: (titleOverride?: string) => Promise<ActionFeedback>;
+  updateVirtualRoomDraft: (
+    roomId: SpaceSpotId,
+    patch: Partial<Omit<VirtualSpaceOverride, "roomId">>,
+  ) => Promise<ActionFeedback>;
+  updateAuditoriumCourseDraft: (
+    course: AuditoriumCourseConfig,
+  ) => Promise<ActionFeedback>;
+  createAuditoriumCourseDraft: (
+    title: string,
+    linkedContentId: string,
+  ) => Promise<ActionFeedback>;
+  publishVirtualSpaces: () => Promise<ActionFeedback>;
+  createCohort: (
+    name: string,
+    startDate: string,
+    programId: string,
+    initialHireIds?: string[],
+  ) => Promise<ActionFeedback>;
+  updateCohort: (
+    cohortId: string,
+    patch: Partial<
+      Pick<
+        OnboardingCohort,
+        "name" | "startDate" | "status" | "programId" | "targetJourneyVersion"
+      >
+    >,
+  ) => Promise<ActionFeedback>;
+  addHiresToCohort: (
+    cohortId: string,
+    hireIds: string[],
+  ) => Promise<ActionFeedback>;
+  setCohortRoleAddon: (
+    cohortId: string,
+    department: string,
+    extraContentId: string | null,
+    extraActivityTitle: string | null,
+    extraZoneId?: ZoneId,
+  ) => Promise<ActionFeedback>;
+  bulkImportHiresCsv: (
+    cohortId: string | null,
+    rows: CsvImportRowInput[],
+  ) => Promise<ActionFeedback>;
+  bulkAssignCohortProgram: (params: {
+    cohortId: string;
+    hireIds: string[];
+    journeyVersion: number;
+    spaceEnabled: boolean;
+    includeRoleAddons: boolean;
+  }) => Promise<ActionFeedback>;
+  confirmActivityAttendance: (params: {
+    hireId: string;
+    activityId: string;
+    status: AttendanceRecord["status"];
+    confirmedBy: string;
+    note?: string | undefined;
+  }) => Promise<ActionFeedback>;
+  submitProjectTask: (
+    hireId: string,
+    activityId: string,
+    submissionNote: string,
   ) => Promise<ActionFeedback>;
 }
 
@@ -995,6 +1157,263 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  // v4 Onboarding Builder Store Actions
+  async function selectProgram(programId: string): Promise<ActionFeedback> {
+    return runCommit((prev) => buildSelectProgram(prev, programId), {
+      silentSuccess: true,
+    });
+  }
+
+  async function createProgram(
+    name: string,
+    description = "",
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildCreateProgram(prev, name, description));
+  }
+
+  async function duplicateProgram(
+    sourceProgramId: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildDuplicateProgram(prev, sourceProgramId));
+  }
+
+  async function renameProgram(
+    programId: string,
+    nextName: string,
+    nextDescription?: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildRenameProgram(prev, programId, nextName, nextDescription),
+    );
+  }
+
+  async function addProgramStage(
+    title: string,
+    dayOffset: number,
+    durationDays: number,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildAddProgramStage(prev, title, dayOffset, durationDays),
+    );
+  }
+
+  async function updateProgramStage(
+    stageId: string,
+    title: string,
+    dayOffset: number,
+    durationDays: number,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildUpdateProgramStage(prev, stageId, title, dayOffset, durationDays),
+    );
+  }
+
+  async function deleteProgramStage(stageId: string): Promise<ActionFeedback> {
+    return runCommit((prev) => buildDeleteProgramStage(prev, stageId));
+  }
+
+  async function moveProgramStage(
+    stageId: string,
+    direction: "up" | "down",
+  ): Promise<ActionFeedback> {
+    return runCommit(
+      (prev) => buildMoveProgramStage(prev, stageId, direction),
+      {
+        silentSuccess: true,
+      },
+    );
+  }
+
+  async function addBuilderActivity(params: {
+    activityType: ActivityType;
+    stageKey: string;
+    contentId?: string | undefined;
+    title?: string | undefined;
+    required?: boolean | undefined;
+    auditoriumCourseId?: string | undefined;
+  }): Promise<ActionFeedback> {
+    return runCommit((prev) => buildAddBuilderActivity(prev, params));
+  }
+
+  async function updateBuilderActivity(
+    activityId: string,
+    patch: Partial<{
+      title: string;
+      stageKey: string;
+      contentId: string;
+      activityType: ActivityType;
+      deliveryMode: DeliveryMode;
+      dayOffset: number;
+      startTime: string;
+      durationMinutes: number;
+      ownerName: string;
+      locationLabel: string;
+      zoneId: ZoneId;
+      required: boolean;
+      completionPolicy: CompletionPolicy;
+      auditoriumCourseId: string;
+      description: string;
+    }>,
+  ): Promise<ActionFeedback> {
+    return runCommit(
+      (prev) => buildUpdateBuilderActivity(prev, activityId, patch),
+      { silentSuccess: true },
+    );
+  }
+
+  async function duplicateBuilderActivity(
+    activityId: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildDuplicateBuilderActivity(prev, activityId));
+  }
+
+  async function removeBuilderActivity(
+    activityId: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildRemoveBuilderActivity(prev, activityId));
+  }
+
+  async function moveBuilderActivity(
+    activityId: string,
+    targetStageKey: string,
+    beforeActivityId?: string | null,
+  ): Promise<ActionFeedback> {
+    return runCommit(
+      (prev) =>
+        buildMoveBuilderActivity(
+          prev,
+          activityId,
+          targetStageKey,
+          beforeActivityId,
+        ),
+      { silentSuccess: true },
+    );
+  }
+
+  async function saveActiveProgramDraft(): Promise<ActionFeedback> {
+    return runCommit((prev) => buildSaveActiveProgramDraft(prev));
+  }
+
+  async function publishActiveProgram(
+    titleOverride?: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildPublishActiveProgram(prev, titleOverride));
+  }
+
+  async function updateVirtualRoomDraft(
+    roomId: SpaceSpotId,
+    patch: Partial<Omit<VirtualSpaceOverride, "roomId">>,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildUpdateVirtualRoomDraft(prev, roomId, patch),
+    );
+  }
+
+  async function updateAuditoriumCourseDraft(
+    course: AuditoriumCourseConfig,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildUpdateAuditoriumCourseDraft(prev, course));
+  }
+
+  async function createAuditoriumCourseDraft(
+    title: string,
+    linkedContentId: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildCreateAuditoriumCourseDraft(prev, title, linkedContentId),
+    );
+  }
+
+  async function publishVirtualSpaces(): Promise<ActionFeedback> {
+    return runCommit((prev) => buildPublishVirtualSpaces(prev));
+  }
+
+  async function createCohort(
+    name: string,
+    startDate: string,
+    programId: string,
+    initialHireIds: string[] = [],
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildCreateCohort(prev, name, startDate, programId, initialHireIds),
+    );
+  }
+
+  async function updateCohort(
+    cohortId: string,
+    patch: Partial<
+      Pick<
+        OnboardingCohort,
+        "name" | "startDate" | "status" | "programId" | "targetJourneyVersion"
+      >
+    >,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildUpdateCohort(prev, cohortId, patch));
+  }
+
+  async function addHiresToCohort(
+    cohortId: string,
+    hireIds: string[],
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildAddHiresToCohort(prev, cohortId, hireIds));
+  }
+
+  async function setCohortRoleAddon(
+    cohortId: string,
+    department: string,
+    extraContentId: string | null,
+    extraActivityTitle: string | null,
+    extraZoneId: ZoneId = "team-library",
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildSetCohortRoleAddon(
+        prev,
+        cohortId,
+        department,
+        extraContentId,
+        extraActivityTitle,
+        extraZoneId,
+      ),
+    );
+  }
+
+  async function bulkImportHiresCsv(
+    cohortId: string | null,
+    rows: CsvImportRowInput[],
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) => buildBulkImportHiresCsv(prev, cohortId, rows));
+  }
+
+  async function bulkAssignCohortProgram(params: {
+    cohortId: string;
+    hireIds: string[];
+    journeyVersion: number;
+    spaceEnabled: boolean;
+    includeRoleAddons: boolean;
+  }): Promise<ActionFeedback> {
+    return runCommit((prev) => buildBulkAssignCohortProgram(prev, params));
+  }
+
+  async function confirmActivityAttendance(params: {
+    hireId: string;
+    activityId: string;
+    status: AttendanceRecord["status"];
+    confirmedBy: string;
+    note?: string | undefined;
+  }): Promise<ActionFeedback> {
+    return runCommit((prev) => buildConfirmActivityAttendance(prev, params));
+  }
+
+  async function submitProjectTask(
+    hireId: string,
+    activityId: string,
+    submissionNote: string,
+  ): Promise<ActionFeedback> {
+    return runCommit((prev) =>
+      buildSubmitProjectTask(prev, hireId, activityId, submissionNote),
+    );
+  }
+
   return (
     <DemoContext.Provider
       value={{
@@ -1036,6 +1455,33 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         sendResubmitNotice,
         saveLearningCheckpoint,
         completeActivity,
+        selectProgram,
+        createProgram,
+        duplicateProgram,
+        renameProgram,
+        addProgramStage,
+        updateProgramStage,
+        deleteProgramStage,
+        moveProgramStage,
+        addBuilderActivity,
+        updateBuilderActivity,
+        duplicateBuilderActivity,
+        removeBuilderActivity,
+        moveBuilderActivity,
+        saveActiveProgramDraft,
+        publishActiveProgram,
+        updateVirtualRoomDraft,
+        updateAuditoriumCourseDraft,
+        createAuditoriumCourseDraft,
+        publishVirtualSpaces,
+        createCohort,
+        updateCohort,
+        addHiresToCohort,
+        setCohortRoleAddon,
+        bulkImportHiresCsv,
+        bulkAssignCohortProgram,
+        confirmActivityAttendance,
+        submitProjectTask,
       }}
     >
       {children}

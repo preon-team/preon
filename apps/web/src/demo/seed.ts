@@ -1,10 +1,17 @@
 import type {
+  AuditoriumCourseConfig,
   DemoState,
   JourneyActivity,
   LearningContent,
   OjtCatalogEntry,
+  OnboardingCohort,
+  OnboardingProgram,
   PreboardingConfig,
+  ProgramStage,
+  SyntheticHire,
   SyntheticSource,
+  VirtualSpaceOverride,
+  VirtualSpaceState,
 } from "./contracts";
 
 export const SYNTHETIC_SOURCES: SyntheticSource[] = [
@@ -746,46 +753,705 @@ export const INITIAL_CONTENTS: LearningContent[] = [
   },
 ];
 
+export const INITIAL_PROGRAM_STAGES: ProgramStage[] = [
+  {
+    id: "stg-day1",
+    title: "Day 1 · 회사 이해",
+    dayOffset: 0,
+    durationDays: 1,
+    legacyStageId: "day1",
+  },
+  {
+    id: "stg-day2",
+    title: "Day 2 · 조직 적응",
+    dayOffset: 1,
+    durationDays: 1,
+    legacyStageId: "week1",
+  },
+  {
+    id: "stg-day3",
+    title: "Day 3 · 실무 경험",
+    dayOffset: 2,
+    durationDays: 2,
+    legacyStageId: "week1",
+  },
+  {
+    id: "stg-week2",
+    title: "Week 2 · 협업 심화",
+    dayOffset: 7,
+    durationDays: 5,
+    legacyStageId: "month1",
+  },
+  {
+    id: "stg-month1",
+    title: "Month 1 · 인계·마무리",
+    dayOffset: 14,
+    durationDays: 14,
+    legacyStageId: "month1",
+  },
+];
+
 export const INITIAL_JOURNEY_V1_ACTIVITIES: JourneyActivity[] = [
   {
     id: "act-1",
     stageId: "day1",
+    stageKey: "stg-day1",
     contentId: "cnt-welcome",
     title: "신규 입사자 환영식 · 공통교육",
     kind: "A",
     required: true,
     zoneId: "auditorium",
+    activityType: "auditorium",
+    deliveryMode: "online",
+    dayOffset: 0,
+    startTime: "09:30",
+    durationMinutes: 60,
+    ownerName: "정민호 매니저 (HR)",
+    locationLabel: "가상 대강의장 · 한빛홀",
+    completionPolicy: "auditorium_sessions",
+    auditoriumCourseId: "course-welcome",
+    description:
+      "한빛홀 가상 대강의장에서 회사 미션·비전·핵심가치와 일하는 방식을 함께 익히는 공통교육입니다.",
+  },
+  {
+    id: "act-5",
+    stageId: "day1",
+    stageKey: "stg-day1",
+    contentId: "cnt-collab",
+    title: "팀장 및 버디 만나기",
+    kind: "B",
+    required: false,
+    zoneId: "team-library",
+    activityType: "team_meeting",
+    deliveryMode: "offline",
+    dayOffset: 0,
+    startTime: "14:00",
+    durationMinutes: 45,
+    ownerName: "서유진 팀장 · 윤하늘 버디",
+    locationLabel: "본사 3층 미팅룸",
+    completionPolicy: "admin_attendance",
+    description:
+      "소속 팀장·버디와 대면으로 첫 인사를 나누고 첫 주 적응 일정을 함께 조율합니다.",
   },
   {
     id: "act-2",
     stageId: "week1",
+    stageKey: "stg-day2",
     contentId: "cnt-collab",
     title: "팀의 협업 방식",
     kind: "B",
     required: true,
     zoneId: "team-library",
+    activityType: "office_explore",
+    deliveryMode: "online",
+    dayOffset: 1,
+    startTime: "10:00",
+    durationMinutes: 30,
+    ownerName: "서유진 팀장",
+    locationLabel: "가상 오피스 · 소속팀 업무 공간",
+    completionPolicy: "office_visit_pass",
+    description:
+      "가상 오피스 소속팀 공간을 둘러보고 공유 보드 기반 협업 기준을 확인합니다.",
   },
   {
     id: "act-3",
     stageId: "week1",
+    stageKey: "stg-day3",
     contentId: "cnt-ojt-01",
     title: "OJT-01 · 모호한 요청 접수",
     kind: "C",
     ojtCode: "OJT-01",
     required: true,
     zoneId: "ops-board",
+    activityType: "ojt_mission",
+    deliveryMode: "online",
+    dayOffset: 2,
+    startTime: "14:00",
+    durationMinutes: 40,
+    ownerName: "박도현 사수",
+    locationLabel: "프로젝트룸 · 요청 보드",
+    completionPolicy: "ojt_pass",
+    description:
+      "박도현 사수의 실무 요청을 해석하고 목적·산출물·중간 일정을 합의하는 실무 OJT입니다.",
   },
   {
     id: "act-4",
     stageId: "month1",
+    stageKey: "stg-month1",
     contentId: "cnt-ojt-27",
     title: "OJT-27 · 업무 인계와 수신 확인",
     kind: "C",
     ojtCode: "OJT-27",
     required: false,
     zoneId: "handoff-lounge",
+    activityType: "ojt_mission",
+    deliveryMode: "online",
+    dayOffset: 14,
+    startTime: "15:00",
+    durationMinutes: 40,
+    ownerName: "윤하늘 버디",
+    locationLabel: "교육 라운지 · 회의실",
+    completionPolicy: "ojt_pass",
+    description:
+      "최종본과 남은 과제를 정리해 다음 담당자의 명시적 수신 확인까지 마무리하는 OJT입니다.",
   },
 ];
+
+export const INITIAL_HYBRID_TEMPLATE_ACTIVITIES: JourneyActivity[] = [
+  {
+    id: "hyb-1",
+    stageId: "day1",
+    stageKey: "stg-day1",
+    contentId: "cnt-welcome",
+    title: "신규 입사자 환영식 · 공통교육",
+    kind: "A",
+    required: true,
+    zoneId: "auditorium",
+    activityType: "auditorium",
+    deliveryMode: "online",
+    dayOffset: 0,
+    startTime: "09:30",
+    durationMinutes: 60,
+    ownerName: "정민호 매니저 (HR)",
+    locationLabel: "가상 대강의장 · 한빛홀",
+    completionPolicy: "auditorium_sessions",
+    auditoriumCourseId: "course-welcome",
+    description:
+      "한빛테크 비전·미션·핵심가치 및 협업 기준을 대강의장 세션으로 학습합니다.",
+  },
+  {
+    id: "hyb-2",
+    stageId: "day1",
+    stageKey: "stg-day1",
+    contentId: "cnt-collab",
+    title: "팀장 및 버디 오프라인 미팅",
+    kind: "B",
+    required: true,
+    zoneId: "team-library",
+    activityType: "team_meeting",
+    deliveryMode: "offline",
+    dayOffset: 0,
+    startTime: "14:00",
+    durationMinutes: 45,
+    ownerName: "서유진 팀장 · 윤하늘 버디",
+    locationLabel: "본사 3층 미팅룸",
+    completionPolicy: "admin_attendance",
+    description:
+      "대면 팀장·버디 미팅 참석 후 담당자의 확인을 통해 완료 반영됩니다.",
+  },
+  {
+    id: "hyb-3",
+    stageId: "week1",
+    stageKey: "stg-day2",
+    contentId: "cnt-collab",
+    title: "가상 오피스 탐험 및 팀 협업 방식",
+    kind: "B",
+    required: true,
+    zoneId: "team-library",
+    activityType: "office_explore",
+    deliveryMode: "online",
+    dayOffset: 1,
+    startTime: "10:00",
+    durationMinutes: 35,
+    ownerName: "서유진 팀장",
+    locationLabel: "가상 오피스 · 소속팀 업무 공간",
+    completionPolicy: "office_visit_pass",
+    description:
+      "2.5D 가상 오피스의 주요 공간과 소속팀 협업 방식을 직접 탐험하며 익힙니다.",
+  },
+  {
+    id: "hyb-4",
+    stageId: "week1",
+    stageKey: "stg-day2",
+    contentId: "cnt-welcome",
+    title: "사내 보안·협업 핸드북 집합 워크숍",
+    kind: "A",
+    required: false,
+    zoneId: "handoff-lounge",
+    activityType: "offline_training",
+    deliveryMode: "offline",
+    dayOffset: 1,
+    startTime: "15:00",
+    durationMinutes: 60,
+    ownerName: "정민호 매니저 (HR)",
+    locationLabel: "본사 4층 교육 라운지",
+    completionPolicy: "admin_attendance",
+    description:
+      "기수 입사자들이 함께 참여하는 오프라인 Q&A 및 보안 가이드 워크숍입니다.",
+  },
+  {
+    id: "hyb-5",
+    stageId: "week1",
+    stageKey: "stg-day3",
+    contentId: "cnt-ojt-01",
+    title: "OJT-01 · 모호한 요청 접수",
+    kind: "C",
+    ojtCode: "OJT-01",
+    required: true,
+    zoneId: "ops-board",
+    activityType: "ojt_mission",
+    deliveryMode: "online",
+    dayOffset: 2,
+    startTime: "14:00",
+    durationMinutes: 40,
+    ownerName: "박도현 사수",
+    locationLabel: "프로젝트룸 · 요청 보드",
+    completionPolicy: "ojt_pass",
+    description: "실무 메신저 시뮬레이션으로 요청 해석과 합의 회신을 익힙니다.",
+  },
+  {
+    id: "hyb-6",
+    stageId: "month1",
+    stageKey: "stg-week2",
+    contentId: "cnt-ojt-16",
+    title: "OJT-16 · 검토 요청과 피드백 반영",
+    kind: "B",
+    ojtCode: "OJT-16",
+    required: true,
+    zoneId: "team-library",
+    activityType: "ojt_mission",
+    deliveryMode: "online",
+    dayOffset: 7,
+    startTime: "11:00",
+    durationMinutes: 35,
+    ownerName: "박도현 사수",
+    locationLabel: "소속팀 업무 공간",
+    completionPolicy: "ojt_pass",
+    description: "초안 검토 요청과 확정/미결 항목 분리 보고를 연습합니다.",
+  },
+  {
+    id: "hyb-7",
+    stageId: "month1",
+    stageKey: "stg-month1",
+    contentId: "cnt-ojt-27",
+    title: "첫 달 적응 미니 프로젝트 정리",
+    kind: "C",
+    ojtCode: "OJT-27",
+    required: false,
+    zoneId: "handoff-lounge",
+    activityType: "project_task",
+    deliveryMode: "hybrid",
+    dayOffset: 14,
+    startTime: "15:00",
+    durationMinutes: 60,
+    ownerName: "서유진 팀장 · 박도현 사수",
+    locationLabel: "프로젝트룸 / 공유 보드",
+    completionPolicy: "admin_review",
+    description:
+      "첫 달 학습 내용을 1페이지 요약으로 제출하고 담당자 검토 확인을 받습니다.",
+  },
+];
+
+export function createInitialVirtualSpaceRooms(): Record<
+  string,
+  VirtualSpaceOverride
+> {
+  return {
+    lobby: {
+      roomId: "lobby",
+      label: "웰컴 로비 · 리셉션",
+      shortTag: "로비",
+      detail:
+        "한빛테크의 일하는 방식과 온보딩 시작 안내를 확인할 수 있는 메인 리셉션 공간입니다.",
+      npcName: "안내 리셉션 데스크",
+      linkedContentId: "cnt-welcome",
+      linkedOjtCode: null,
+      guideMessage:
+        "첫 출근 날 로비 데스크에서 출입증과 웰컴 키트를 수령하고 온보딩을 시작해요.",
+      visible: true,
+    },
+    "hr-office": {
+      roomId: "hr-office",
+      label: "HR 오피스",
+      shortTag: "HR 오피스",
+      detail:
+        "입사 서류, 장비 지급, 전자근로계약 등 온보딩 행정 문의를 지원하는 전용 오피스입니다.",
+      npcName: "정민호 매니저 (인사 담당자)",
+      linkedContentId: null,
+      linkedOjtCode: null,
+      guideMessage:
+        "피플·운영팀 정민호 매니저가 입사 첫 달 적응과 행정 절차를 전담 지원해요.",
+      visible: true,
+    },
+    "team-library": {
+      roomId: "team-library",
+      label: "소속팀 업무 공간",
+      shortTag: "팀 공간",
+      detail:
+        "팀의 협업 방식과 문서 검토·피드백 반영 등 실무 협업 미션을 진행하는 업무 공간입니다.",
+      npcName: "서유진 팀장",
+      linkedContentId: "cnt-collab",
+      linkedOjtCode: "OJT-16",
+      guideMessage:
+        "서유진 팀장과 함께 공유 보드 기반 협업 기준과 검토 요청 방식을 확인해 보세요.",
+      visible: true,
+    },
+    "break-lounge": {
+      roomId: "break-lounge",
+      label: "휴게 라운지 · 커피 바",
+      shortTag: "휴게 라운지",
+      detail:
+        "동료들과 가볍게 커피를 나누며 팀 문화를 익히는 편안한 라운지 공간입니다.",
+      npcName: "윤하늘 매니저 (버디)",
+      linkedContentId: null,
+      linkedOjtCode: null,
+      guideMessage:
+        "버디 윤하늘 매니저와 웰컴 커피챗을 나누며 사내 생활 팁을 편하게 물어보세요.",
+      visible: true,
+    },
+    "ops-board": {
+      roomId: "ops-board",
+      label: "프로젝트룸 · 요청 보드",
+      shortTag: "프로젝트룸",
+      detail:
+        "모호한 요청 접수(OJT-01) 등 실제 업무 요청을 해석하고 합의하는 유리 벽면 프로젝트룸입니다.",
+      npcName: "박도현 사수",
+      linkedContentId: "cnt-ojt-01",
+      linkedOjtCode: "OJT-01",
+      guideMessage:
+        "프로젝트룸에서 박도현 사수와 함께 첫 실무 업무 요청 대응(OJT-01)을 경험해 보세요.",
+      visible: true,
+    },
+    "handoff-lounge": {
+      roomId: "handoff-lounge",
+      label: "교육 라운지 · 회의실",
+      shortTag: "교육 라운지",
+      detail:
+        "업무 인계와 수신 확인(OJT-27) 및 심화 온보딩 세션을 진행하는 대형 회의 공간입니다.",
+      npcName: "윤하늘 매니저 (버디)",
+      linkedContentId: "cnt-ojt-27",
+      linkedOjtCode: "OJT-27",
+      guideMessage:
+        "업무 인계 시 최종본·남은 과제·수신 확인을 함께 남기는 표준 절차를 익혀 보세요.",
+      visible: true,
+    },
+  };
+}
+
+export function createInitialAuditoriumCourses(): Record<
+  string,
+  AuditoriumCourseConfig
+> {
+  return {
+    "course-welcome": {
+      id: "course-welcome",
+      title: "한빛테크 신규 입사자 환영식 · 공통교육",
+      ownerName: "정민호 매니저 (피플·운영팀)",
+      objective:
+        "신규 입사자가 한빛테크의 미션·비전·핵심가치와 일하는 방식 3원칙을 이해하고 실무 판단 활동을 완료합니다.",
+      linkedContentId: "cnt-welcome",
+      required: true,
+      completionRule: "all_required_and_practice",
+      sessions: [
+        {
+          id: "aud-s1",
+          code: "SESSION 01",
+          title: "새로운 시작",
+          subtitle: "신규 입사자 환영식 · 환영 인사",
+          format: "video",
+          headline: "한빛테크 합류를 진심으로 환영합니다",
+          leadCopy:
+            "오늘 한빛홀 공통교육에서는 회사의 미션과 핵심가치, 함께 일하는 방식을 살펴보고 소속팀 업무 공간으로 여정을 이어갑니다.",
+          bullets: [
+            "최종 합격을 축하합니다. 함께할 팀과 온보딩 여정을 소개합니다.",
+            "진행: 피플·운영팀 정민호 매니저",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: true,
+          guideMessage:
+            "자리에 도착했어요. 이제 앞쪽 대형 스크린에서 환영 영상과 메시지를 확인해 보세요.",
+        },
+        {
+          id: "aud-s2",
+          code: "SESSION 02",
+          title: "우리 회사의 미션과 비전",
+          subtitle: "한빛테크가 해결하는 문제와 방향",
+          format: "slides",
+          headline: "복잡한 업무를 명쾌하게, 팀이 본질에 집중하도록 돕습니다.",
+          leadCopy:
+            "한빛테크는 일하는 사람들의 작은 불편을 해결하는 협업 도구와 프로덕트를 만드는 기술 기업입니다.",
+          bullets: [
+            "미션: 복잡한 업무를 명쾌하게, 팀이 본질에 집중하도록 돕습니다.",
+            "비전: 사람 중심의 워크테크로 가장 신뢰받는 디지털 협업 파트너가 됩니다.",
+            "소속 팀과 함께 매주 짧은 실행과 리뷰로 고객 문제를 해결합니다.",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: true,
+          guideMessage:
+            "우리 회사의 미션과 비전이 소속 팀의 실제 일과 어떻게 연결되는지 확인해 보세요.",
+        },
+        {
+          id: "aud-s3",
+          code: "SESSION 03",
+          title: "우리의 인재상과 핵심가치",
+          subtitle: "함께 성장하는 한빛테크의 3가지 기준",
+          format: "slides",
+          headline: "고객 중심 · 협업과 신뢰 · 지속적인 학습과 성장",
+          leadCopy:
+            "우리가 매일 의사결정을 내리고 동료와 협업할 때 기준으로 삼는 핵심가치입니다.",
+          bullets: [
+            "고객 중심 — 사용자가 망설이는 지점을 데이터와 인터뷰로 확인해 우선순위를 정합니다.",
+            "협업과 신뢰 — 디자인·개발·운영 부서가 공유 보드에서 투명하게 일정을 맞춥니다.",
+            "지속적인 학습과 성장 — 출시 이후 지표를 회고하고 다음 개선안으로 연결합니다.",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: true,
+          guideMessage:
+            "세 가지 핵심가치는 앞으로 진행할 팀 협업과 실무 OJT의 판단 기준이 돼요.",
+        },
+        {
+          id: "aud-s4",
+          code: "SESSION 04",
+          title: "우리가 일하는 방식",
+          subtitle: "협업 원칙 및 상황별 판단 활동",
+          format: "mission",
+          headline: "투명한 공유 · 안전한 정보 관리 · 명확한 선확인",
+          leadCopy:
+            "한빛테크의 일하는 방식 원칙을 확인한 뒤, 실제 업무 상황 판단 활동을 완료해 주세요.",
+          bullets: [
+            "원칙 1 · 모든 일정 변경과 결정 근거는 개인 메신저가 아닌 팀 공유 보드에 1차 기록합니다.",
+            "원칙 2 · HR 개인정보·서류는 전용 보안 경로로만 제출하며 외부 도구에 입력하지 않습니다.",
+            "원칙 3 · 불명확한 요청은 추측으로 시작하지 않고 목적·산출물·기한을 먼저 확인합니다.",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: true,
+          guideMessage:
+            "방금 배운 한빛테크 협업 원칙을 실제 업무 상황 판단 활동에 적용해 볼까요?",
+        },
+        {
+          id: "aud-s5",
+          code: "SESSION 05",
+          title: "앞으로의 온보딩 여정",
+          subtitle: "소속팀 동료 · 가상 오피스 · 실무 OJT 연결",
+          format: "slides",
+          headline: "함께할 팀 동료와 앞으로의 온보딩 여정",
+          leadCopy:
+            "공통교육이 끝나면 2.5D 가상 오피스의 소속팀 공간과 프로젝트룸에서 동료들과 실무 OJT를 이어가게 됩니다.",
+          bullets: [
+            "1단계 · 공통교육: 한빛홀 대강의장에서 회사 미션·가치·일하는 방식 이수",
+            "2단계 · 소속팀 & 협업: 가상 오피스 소속팀 업무 공간에서 팀 협업 방식 확인",
+            "3단계 · 실무 OJT: 프로젝트룸에서 박도현 사수와 실무 메신저 OJT-01 수행",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: false,
+          guideMessage:
+            "곧 만나게 될 팀장·사수·버디와 다음 가상 오피스 미션 흐름을 미리 확인해 보세요.",
+        },
+        {
+          id: "aud-s6",
+          code: "SESSION 06",
+          title: "교육 완료",
+          subtitle: "핵심 요약 · 이수 기록 반영 · 다음 공간 이동",
+          format: "summary",
+          headline: "신규 입사자 환영식 · 공통교육 수료 확인",
+          leadCopy:
+            "필수 세션과 실무 판단 활동을 모두 마치셨다면 아래 ‘공통교육 완료 기록하기’를 눌러 온보딩 여정 지도와 담당자 현황에 반영해 주세요.",
+          bullets: [
+            "환영 메시지 및 기업 미션·비전·핵심가치 확인",
+            "팀 공유 보드 기록 · 보안 수칙 · 선확인 후착수 원칙 학습 및 판단 활동 완료",
+            "완료 기록은 온보딩 Journey Map 및 기업 관리자 현황에 실시간 반영됩니다.",
+          ],
+          linkedContentId: "cnt-welcome",
+          required: true,
+          guideMessage:
+            "필수 세션을 모두 마쳤어요! 완료를 기록한 뒤 이제 우리 팀의 업무 공간으로 이동해 볼까요?",
+        },
+      ],
+    },
+    "course-collab-townhall": {
+      id: "course-collab-townhall",
+      title: "사내 협업·보안 수칙 심화 세션",
+      ownerName: "서유진 팀장 · 정민호 매니저",
+      objective:
+        "부서 간 협업 보드 운영 기준과 문서 보안 수칙을 사례 중심으로 점검하는 추가 대강의장 과정입니다.",
+      linkedContentId: "cnt-collab",
+      required: true,
+      completionRule: "all_required_and_practice",
+      sessions: [
+        {
+          id: "aud-c1",
+          code: "SESSION 01",
+          title: "부서 간 협업 보드 운영",
+          subtitle: "단일 기준 출처(SSOT) 협업 원칙",
+          format: "slides",
+          headline: "일정·결정 근거는 팀 공유 보드에 한 번에 남깁니다",
+          leadCopy:
+            "여러 부서가 동시에 일할 때 개인 메모나 구두 전달만 남기면 기준이 어긋납니다.",
+          bullets: [
+            "출시·회의 일정 변경 시 공유 작업 보드에 사유와 새 일정을 함께 기록합니다.",
+            "승인된 확정 사항과 확인 대기 중인 미결 항목을 구분해 표시합니다.",
+          ],
+          linkedContentId: "cnt-collab",
+          required: true,
+          guideMessage:
+            "여러 팀과 협업할 때 기준이 어긋나지 않는 기록 원칙을 확인해 보세요.",
+        },
+        {
+          id: "aud-c2",
+          code: "SESSION 02",
+          title: "협업 상황 실무 판단",
+          subtitle: "팀 일정 변경 대응 퀴즈",
+          format: "mission",
+          headline: "출시 일정 변경 시 가장 안전한 공유 방식은?",
+          leadCopy:
+            "실제 팀 협업 상황에서 관련 부서 전체가 최신 기준을 확인하도록 판단 활동을 완료하세요.",
+          bullets: [
+            "변경 사유와 새 일정을 단일 공유 보드에 기록하는 습관을 점검합니다.",
+          ],
+          linkedContentId: "cnt-collab",
+          required: true,
+          guideMessage:
+            "실무 판단 미션을 완료해 부서 협업 원칙을 점검해 보세요.",
+        },
+        {
+          id: "aud-c3",
+          code: "SESSION 03",
+          title: "심화 세션 수료 확인",
+          subtitle: "학습 요약 및 이수 기록",
+          format: "summary",
+          headline: "사내 협업·보안 수칙 심화 세션 완료",
+          leadCopy:
+            "필수 세션과 실무 판단을 마치셨다면 완료 기록을 남겨 온보딩 여정에 반영해 주세요.",
+          bullets: [
+            "단일 공유 보드 기록 및 변경 이력 공유 원칙 확인",
+            "상황별 판단 활동 완료 및 이수 기록 반영",
+          ],
+          linkedContentId: "cnt-collab",
+          required: true,
+          guideMessage: "수료 기록을 저장하면 여정 지도에 바로 반영돼요.",
+        },
+      ],
+    },
+  };
+}
+
+export function createInitialVirtualSpaceState(): VirtualSpaceState {
+  const cloneRooms = (
+    src: Record<string, VirtualSpaceOverride>,
+  ): Record<string, VirtualSpaceOverride> =>
+    Object.fromEntries(Object.entries(src).map(([k, v]) => [k, { ...v }]));
+  const cloneCourses = (
+    src: Record<string, AuditoriumCourseConfig>,
+  ): Record<string, AuditoriumCourseConfig> =>
+    Object.fromEntries(
+      Object.entries(src).map(([k, c]) => [
+        k,
+        {
+          ...c,
+          sessions: c.sessions.map((s) => ({ ...s, bullets: [...s.bullets] })),
+        },
+      ]),
+    );
+  const rooms = createInitialVirtualSpaceRooms();
+  const courses = createInitialAuditoriumCourses();
+  return {
+    draftRooms: cloneRooms(rooms),
+    publishedRooms: cloneRooms(rooms),
+    draftCourses: cloneCourses(courses),
+    publishedCourses: cloneCourses(courses),
+    dirty: false,
+    lastPublishedAt: "2026-11-29 09:35",
+  };
+}
+
+export function createInitialPrograms(
+  standardDraftActivities?: JourneyActivity[],
+  publishedVersionNumbers?: number[],
+): OnboardingProgram[] {
+  const cloneStages = () => INITIAL_PROGRAM_STAGES.map((s) => ({ ...s }));
+  const stdActs = (
+    standardDraftActivities ?? INITIAL_JOURNEY_V1_ACTIVITIES
+  ).map((a) => ({ ...a }));
+  return [
+    {
+      id: "prog-standard",
+      name: "신규 입사자 표준 온보딩",
+      description:
+        "한빛테크 전사 신규 입사자를 위한 기본 온보딩 프로그램입니다. 대강의장 환영식, 팀장·버디 미팅, 가상 오피스 탐험, 실무 OJT로 구성됩니다.",
+      stages: cloneStages(),
+      draftActivities: stdActs,
+      dirty: false,
+      savedAt: "2026-11-29 09:35",
+      publishedVersions: publishedVersionNumbers?.length
+        ? [...publishedVersionNumbers]
+        : [1],
+    },
+    {
+      id: "prog-hybrid",
+      name: "한빛테크 하이브리드 5일 온보딩",
+      description:
+        "온라인(가상 대강의장·오피스·OJT)과 오프라인(팀장·버디 미팅·집합 워크숍)을 통합 운영하는 5일 예시 커리큘럼입니다.",
+      stages: cloneStages(),
+      draftActivities: INITIAL_HYBRID_TEMPLATE_ACTIVITIES.map((a) => ({
+        ...a,
+      })),
+      dirty: true,
+      savedAt: null,
+      publishedVersions: [],
+    },
+  ];
+}
+
+export function createInitialCohorts(
+  hires?: SyntheticHire[],
+): OnboardingCohort[] {
+  const hireIds = hires ? hires.map((h) => h.id) : null;
+  const decMembers = hireIds
+    ? hireIds.filter((id) => id !== "hire-haeun")
+    : ["hire-jimin", "hire-seoyeon", "hire-junho", "hire-minsu"];
+  const novMembers = hireIds
+    ? hireIds.filter((id) => id === "hire-haeun")
+    : ["hire-haeun"];
+  return [
+    {
+      id: "cohort-2026-12",
+      name: "2026년 12월 신규 입사자",
+      startDate: "2026-12-07",
+      status: "active",
+      programId: "prog-standard",
+      targetJourneyVersion: 1,
+      hireIds: decMembers,
+      roleAddons: [
+        {
+          department: "프로덕트 디자인팀",
+          extraContentId: "cnt-ojt-16",
+          extraActivityTitle: "OJT-16 · 디자인 검토 요청과 피드백 반영",
+          extraZoneId: "team-library",
+        },
+        {
+          department: "플랫폼 개발팀",
+          extraContentId: "cnt-ojt-16",
+          extraActivityTitle: "OJT-16 · 코드·문서 검토 요청과 피드백 반영",
+          extraZoneId: "ops-board",
+        },
+        {
+          department: "비즈니스 분석팀",
+          extraContentId: "cnt-ojt-27",
+          extraActivityTitle: "OJT-27 · 분석 리포트 인계와 수신 확인",
+          extraZoneId: "handoff-lounge",
+        },
+        {
+          department: "피플·운영팀",
+          extraContentId: "cnt-ojt-27",
+          extraActivityTitle: "OJT-27 · 운영 업무 인계와 수신 확인",
+          extraZoneId: "handoff-lounge",
+        },
+      ],
+      createdAt: "2026-11-29 09:30",
+    },
+    {
+      id: "cohort-2026-11",
+      name: "2026년 11월 수시 입사자",
+      startDate: "2026-11-25",
+      status: "completed",
+      programId: "prog-standard",
+      targetJourneyVersion: 1,
+      hireIds: novMembers,
+      roleAddons: [],
+      createdAt: "2026-11-20 09:00",
+    },
+  ];
+}
 
 function clonePreboardingConfig(): PreboardingConfig {
   return {
@@ -808,6 +1474,26 @@ function clonePreboardingConfig(): PreboardingConfig {
 export function createInitialDemoState(): DemoState {
   const cloneActivities = (): JourneyActivity[] =>
     INITIAL_JOURNEY_V1_ACTIVITIES.map((item) => ({ ...item }));
+  const virtualSpaces = createInitialVirtualSpaceState();
+  const cloneStages = (): ProgramStage[] =>
+    INITIAL_PROGRAM_STAGES.map((s) => ({ ...s }));
+  const cloneCoursesSnap = () =>
+    Object.fromEntries(
+      Object.entries(virtualSpaces.publishedCourses).map(([k, c]) => [
+        k,
+        {
+          ...c,
+          sessions: c.sessions.map((s) => ({ ...s, bullets: [...s.bullets] })),
+        },
+      ]),
+    );
+  const cloneRoomsSnap = () =>
+    Object.fromEntries(
+      Object.entries(virtualSpaces.publishedRooms).map(([k, v]) => [
+        k,
+        { ...v },
+      ]),
+    );
 
   return {
     version: 3,
@@ -834,6 +1520,8 @@ export function createInitialDemoState(): DemoState {
       published: false,
       publishedAt: null,
       activities: cloneActivities(),
+      programId: "prog-standard",
+      stages: cloneStages(),
     },
     publishedJourneys: [
       {
@@ -842,6 +1530,10 @@ export function createInitialDemoState(): DemoState {
         published: true,
         publishedAt: "2026-11-29 09:35",
         activities: cloneActivities(),
+        programId: "prog-standard",
+        stages: cloneStages(),
+        auditoriumCoursesSnapshot: cloneCoursesSnap(),
+        spaceOverridesSnapshot: cloneRoomsSnap(),
       },
     ],
     hires: [
@@ -1406,5 +2098,17 @@ export function createInitialDemoState(): DemoState {
         detail: "팀의 협업 방식 완료 (가상 오피스)",
       },
     ],
+    programs: createInitialPrograms(cloneActivities(), [1]),
+    activeProgramId: "prog-standard",
+    virtualSpaces,
+    cohorts: createInitialCohorts(),
+    attendanceRecords: {},
+    synchronousSeats: {
+      "cohort-2026-12::act-1": {
+        "hire-jimin": "D-07",
+        "hire-seoyeon": "D-09",
+        "hire-junho": "C-07",
+      },
+    },
   };
 }
