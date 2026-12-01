@@ -9,39 +9,24 @@ import {
   IconPlay,
   IconUsers,
 } from "../components/Icons";
-import type {
-  ActivityType,
-  JourneyActivity,
-  SyntheticHire,
-} from "../demo/contracts";
+import type { ActivityType } from "../demo/contracts";
 import {
   activityTypeLabel,
   addDaysToIsoDate,
   attendanceKey,
+  buildOperationalScheduleItems,
   checkpointKey,
   completionPolicyLabel,
   deliveryModeLabel,
   formatKoreanDate,
   getWeekStartMonday,
   isAdminConfirmedPolicy,
-  isHireAssigned,
   resolveActivityMeta,
+  type OperationalScheduleItem,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
-interface ScheduleItem {
-  id: string;
-  activity: JourneyActivity;
-  stageTitle: string;
-  stageOrder: number;
-  dateIso: string;
-  meta: ReturnType<typeof resolveActivityMeta>;
-  attendees: {
-    hire: SyntheticHire;
-    activity: JourneyActivity;
-  }[];
-  isDraftOnly: boolean;
-}
+type ScheduleItem = OperationalScheduleItem;
 
 function renderToneIcon(type: ActivityType) {
   if (type === "auditorium") return <IconAuditorium size={13} />;
@@ -89,7 +74,7 @@ export function AdminScheduleView() {
     state.programs[0]!;
 
   // Build schedule items strictly from either:
-  // (A) Live Published & Assigned Hires' Snapshots, OR
+  // (A) Live Published & Assigned Hires' Snapshots (preserving version, cohort, actual date, time & policy), OR
   // (B) Program Draft Preview (clearly separated!)
   const scheduleItems = useMemo<ScheduleItem[]>(() => {
     if (sourceMode === "draft") {
@@ -109,6 +94,9 @@ export function AdminScheduleView() {
         return {
           id: `draft::${act.id}`,
           activity: act,
+          assignedJourneyVersion: null,
+          cohortId: selectedCohort?.id ?? null,
+          cohortName: selectedCohort?.name ?? null,
           stageTitle: stage?.title ?? "교육 단계",
           stageOrder: Math.max(0, stIdx),
           dateIso,
@@ -119,59 +107,15 @@ export function AdminScheduleView() {
       });
     }
 
-    // Live mode: group assigned activities across assigned hires in scope
-    const assignedHires = cohortHires.filter(isHireAssigned);
-    const grouped = new Map<string, ScheduleItem>();
-
-    for (const hire of assignedHires) {
-      const jv = state.publishedJourneys.find(
-        (j) => j.version === hire.assignedJourneyVersion,
-      );
-      const stages = jv?.stages ?? activeProgram.stages;
-      for (const act of hire.assignedActivities) {
-        const meta = resolveActivityMeta(act);
-        const byKeyIdx = act.stageKey
-          ? stages.findIndex((s) => s.id === act.stageKey)
-          : -1;
-        const stIdx =
-          byKeyIdx >= 0
-            ? byKeyIdx
-            : stages.findIndex((s) => s.legacyStageId === act.stageId);
-        const stage = stages[Math.max(0, stIdx)];
-        const groupKey = act.id;
-        const existing = grouped.get(groupKey);
-        if (existing) {
-          existing.attendees.push({ hire, activity: act });
-        } else {
-          grouped.set(groupKey, {
-            id: `live::${act.id}`,
-            activity: act,
-            stageTitle: stage?.title ?? "교육 단계",
-            stageOrder: Math.max(0, stIdx),
-            dateIso: addDaysToIsoDate(
-              selectedCohort?.startDate ?? hire.startDate,
-              meta.dayOffset,
-            ),
-            meta,
-            attendees: [{ hire, activity: act }],
-            isDraftOnly: false,
-          });
-        }
-      }
-    }
-
-    return [...grouped.values()].sort((a, b) => {
-      if (a.dateIso !== b.dateIso) return a.dateIso.localeCompare(b.dateIso);
-      return a.meta.startTime.localeCompare(b.meta.startTime);
-    });
+    return buildOperationalScheduleItems(state, selectedCohort?.id ?? null);
   }, [
     activeProgram.draftActivities,
     activeProgram.stages,
     baseAnchorDate,
-    cohortHires,
-    selectedCohort?.startDate,
+    selectedCohort?.id,
+    selectedCohort?.name,
     sourceMode,
-    state.publishedJourneys,
+    state,
   ]);
 
   const filteredItems = useMemo(() => {
@@ -442,6 +386,7 @@ export function AdminScheduleView() {
                         <button
                           key={item.id}
                           type="button"
+                          data-schedule-item-id={item.id}
                           className={`v4-timeline-event ${isSel ? "v4-timeline-event-selected" : ""}`}
                           onClick={() => setSelectedItemId(item.id)}
                           aria-pressed={isSel}
@@ -476,6 +421,13 @@ export function AdminScheduleView() {
                             >
                               {item.meta.locationLabel} · {item.meta.ownerName}{" "}
                               · {item.meta.durationMinutes}분
+                              {!item.isDraftOnly &&
+                                item.assignedJourneyVersion !== null &&
+                                ` · v${item.assignedJourneyVersion}`}
+                              {!item.isDraftOnly &&
+                                !selectedCohort &&
+                                item.cohortName &&
+                                ` · ${item.cohortName}`}
                               {!item.isDraftOnly &&
                                 ` · 이수 ${completedCount}/${item.attendees.length}명`}
                             </small>
@@ -609,6 +561,14 @@ export function AdminScheduleView() {
                   <span className="v4-badge">
                     {selectedItem.activity.required ? "필수" : "선택"}
                   </span>
+                  {selectedItem.assignedJourneyVersion !== null && (
+                    <span className="v4-badge">
+                      배정 v{selectedItem.assignedJourneyVersion}
+                    </span>
+                  )}
+                  {selectedItem.cohortName && (
+                    <span className="v4-badge">{selectedItem.cohortName}</span>
+                  )}
                 </div>
 
                 <div className="v4-list-row">
@@ -666,191 +626,193 @@ export function AdminScheduleView() {
                       )}
                     </div>
 
-                    {selectedItem.attendees.map(({ hire, activity }) => {
-                      const completion = hire.completions[activity.id];
-                      const attKey =
-                        hire.assignedJourneyVersion !== null
-                          ? attendanceKey(
-                              hire.id,
-                              hire.assignedJourneyVersion,
-                              activity.id,
-                            )
-                          : "";
-                      const attRec = attKey
-                        ? state.attendanceRecords[attKey]
-                        : undefined;
-                      const isAdminPolicy = isAdminConfirmedPolicy(
-                        selectedItem.meta.completionPolicy,
-                      );
-                      const isReviewPolicy =
-                        selectedItem.meta.completionPolicy === "admin_review";
-                      const cp =
-                        state.learningCheckpoints[
-                          checkpointKey(hire.id, activity.id)
-                        ];
-                      const submittedNote = cp?.replyBox?.startsWith(
-                        "project_submitted:",
-                      )
-                        ? cp.replyBox.slice("project_submitted:".length)
-                        : null;
+                    {selectedItem.attendees.map(
+                      ({ hire, activity, meta: attendeeMeta }) => {
+                        const completion = hire.completions[activity.id];
+                        const attKey =
+                          hire.assignedJourneyVersion !== null
+                            ? attendanceKey(
+                                hire.id,
+                                hire.assignedJourneyVersion,
+                                activity.id,
+                              )
+                            : "";
+                        const attRec = attKey
+                          ? state.attendanceRecords[attKey]
+                          : undefined;
+                        const isAdminPolicy = isAdminConfirmedPolicy(
+                          attendeeMeta.completionPolicy,
+                        );
+                        const isReviewPolicy =
+                          attendeeMeta.completionPolicy === "admin_review";
+                        const cp =
+                          state.learningCheckpoints[
+                            checkpointKey(hire.id, activity.id)
+                          ];
+                        const submittedNote = cp?.replyBox?.startsWith(
+                          "project_submitted:",
+                        )
+                          ? cp.replyBox.slice("project_submitted:".length)
+                          : null;
 
-                      return (
-                        <div
-                          key={`${hire.id}-${activity.id}`}
-                          style={{
-                            border: "1px solid #e3eaf2",
-                            borderRadius: 9,
-                            padding: "10px 11px",
-                            marginBottom: 8,
-                            background: "#fafcff",
-                          }}
-                        >
+                        return (
                           <div
+                            key={`${hire.id}-${hire.assignedJourneyVersion}-${activity.id}`}
                             style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 8,
+                              border: "1px solid #e3eaf2",
+                              borderRadius: 9,
+                              padding: "10px 11px",
+                              marginBottom: 8,
+                              background: "#fafcff",
                             }}
                           >
-                            <div>
-                              <strong style={{ fontSize: 13.5 }}>
-                                {hire.name}
-                              </strong>
-                              <span
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 8,
+                              }}
+                            >
+                              <div>
+                                <strong style={{ fontSize: 13.5 }}>
+                                  {hire.name}
+                                </strong>
+                                <span
+                                  style={{
+                                    fontSize: 11.5,
+                                    color: "#586c7d",
+                                    marginLeft: 6,
+                                  }}
+                                >
+                                  {hire.department} · 배정 v
+                                  {hire.assignedJourneyVersion}
+                                </span>
+                              </div>
+                              {completion ? (
+                                <span className="v4-badge v4-badge-green">
+                                  {isReviewPolicy
+                                    ? "검토 완료"
+                                    : isAdminPolicy
+                                      ? "참석 확인"
+                                      : "학습 이수"}
+                                </span>
+                              ) : attRec?.status === "absent" ? (
+                                <span className="v4-badge v4-badge-red">
+                                  결석
+                                </span>
+                              ) : submittedNote ? (
+                                <span className="v4-badge v4-badge-purple">
+                                  과제 제출됨 · 검토 대기
+                                </span>
+                              ) : (
+                                <span className="v4-badge v4-badge-amber">
+                                  {isAdminPolicy ? "확인 대기" : "미완료"}
+                                </span>
+                              )}
+                            </div>
+
+                            {submittedNote && (
+                              <div
                                 style={{
-                                  fontSize: 11.5,
-                                  color: "#586c7d",
-                                  marginLeft: 6,
+                                  marginTop: 6,
+                                  fontSize: 12,
+                                  color: "#3e4f63",
+                                  background: "#ffffff",
+                                  border: "1px solid #e0e7f0",
+                                  borderRadius: 6,
+                                  padding: "6px 8px",
                                 }}
                               >
-                                {hire.department} · 배정 v
-                                {hire.assignedJourneyVersion}
-                              </span>
-                            </div>
-                            {completion ? (
-                              <span className="v4-badge v4-badge-green">
-                                {isReviewPolicy
-                                  ? "검토 완료"
-                                  : isAdminPolicy
-                                    ? "참석 확인"
-                                    : "학습 이수"}
-                              </span>
-                            ) : attRec?.status === "absent" ? (
-                              <span className="v4-badge v4-badge-red">
-                                결석
-                              </span>
-                            ) : submittedNote ? (
-                              <span className="v4-badge v4-badge-purple">
-                                과제 제출됨 · 검토 대기
-                              </span>
-                            ) : (
-                              <span className="v4-badge v4-badge-amber">
-                                {isAdminPolicy ? "확인 대기" : "미완료"}
-                              </span>
+                                제출 요약: {submittedNote}
+                              </div>
                             )}
-                          </div>
 
-                          {submittedNote && (
-                            <div
-                              style={{
-                                marginTop: 6,
-                                fontSize: 12,
-                                color: "#3e4f63",
-                                background: "#ffffff",
-                                border: "1px solid #e0e7f0",
-                                borderRadius: 6,
-                                padding: "6px 8px",
-                              }}
-                            >
-                              제출 요약: {submittedNote}
-                            </div>
-                          )}
+                            {attRec && (
+                              <div
+                                style={{
+                                  marginTop: 5,
+                                  fontSize: 11.5,
+                                  color: "#586c7d",
+                                }}
+                              >
+                                확인 담당: {attRec.confirmedBy} (
+                                {attRec.confirmedAt})
+                              </div>
+                            )}
 
-                          {attRec && (
-                            <div
-                              style={{
-                                marginTop: 5,
-                                fontSize: 11.5,
-                                color: "#586c7d",
-                              }}
-                            >
-                              확인 담당: {attRec.confirmedBy} (
-                              {attRec.confirmedAt})
-                            </div>
-                          )}
-
-                          {isAdminPolicy && (
-                            <div
-                              style={{
-                                marginTop: 8,
-                                display: "flex",
-                                gap: 6,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {!completion ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="v4-btn v4-btn-compact v4-btn-primary"
-                                    onClick={() =>
-                                      void confirmActivityAttendance({
-                                        hireId: hire.id,
-                                        activityId: activity.id,
-                                        status: isReviewPolicy
-                                          ? "reviewed"
-                                          : "attended",
-                                        confirmedBy:
-                                          selectedItem.meta.ownerName ||
-                                          "정민호 (HR)",
-                                      })
-                                    }
-                                  >
-                                    {isReviewPolicy
-                                      ? "검토 완료 · 이수 반영"
-                                      : "참석 확인 · 이수 반영"}
-                                  </button>
-                                  {!isReviewPolicy && (
+                            {isAdminPolicy && (
+                              <div
+                                style={{
+                                  marginTop: 8,
+                                  display: "flex",
+                                  gap: 6,
+                                  flexWrap: "wrap",
+                                }}
+                              >
+                                {!completion ? (
+                                  <>
                                     <button
                                       type="button"
-                                      className="v4-btn v4-btn-compact"
+                                      className="v4-btn v4-btn-compact v4-btn-primary"
                                       onClick={() =>
                                         void confirmActivityAttendance({
                                           hireId: hire.id,
                                           activityId: activity.id,
-                                          status: "absent",
+                                          status: isReviewPolicy
+                                            ? "reviewed"
+                                            : "attended",
                                           confirmedBy:
-                                            selectedItem.meta.ownerName ||
+                                            attendeeMeta.ownerName ||
                                             "정민호 (HR)",
                                         })
                                       }
                                     >
-                                      결석 기록
+                                      {isReviewPolicy
+                                        ? "검토 완료 · 이수 반영"
+                                        : "참석 확인 · 이수 반영"}
                                     </button>
-                                  )}
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="v4-btn v4-btn-compact"
-                                  onClick={() =>
-                                    void confirmActivityAttendance({
-                                      hireId: hire.id,
-                                      activityId: activity.id,
-                                      status: "pending",
-                                      confirmedBy: "정민호 (HR)",
-                                    })
-                                  }
-                                >
-                                  확인 대기로 되돌리기
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                                    {!isReviewPolicy && (
+                                      <button
+                                        type="button"
+                                        className="v4-btn v4-btn-compact"
+                                        onClick={() =>
+                                          void confirmActivityAttendance({
+                                            hireId: hire.id,
+                                            activityId: activity.id,
+                                            status: "absent",
+                                            confirmedBy:
+                                              attendeeMeta.ownerName ||
+                                              "정민호 (HR)",
+                                          })
+                                        }
+                                      >
+                                        결석 기록
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="v4-btn v4-btn-compact"
+                                    onClick={() =>
+                                      void confirmActivityAttendance({
+                                        hireId: hire.id,
+                                        activityId: activity.id,
+                                        status: "pending",
+                                        confirmedBy: "정민호 (HR)",
+                                      })
+                                    }
+                                  >
+                                    확인 대기로 되돌리기
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      },
+                    )}
 
                     {!isAdminConfirmedPolicy(
                       selectedItem.meta.completionPolicy,

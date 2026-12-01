@@ -2129,4 +2129,151 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       visitedIndices: [0, 1, 2, 3],
     });
   });
+
+  it("ADM75-01: operational schedule separates same activity across assigned versions, completion policies, cohorts, and hire start dates", () => {
+    const storage = createMemoryStorage();
+    const { state: s0 } = engineMod.loadPersistedDemoState(storage);
+
+    // 1. Default all-cohort view must NOT merge different cohorts or different hire startDates for same act-1
+    const allItems = helpersMod.buildOperationalScheduleItems(s0, null);
+    const act1Items = allItems.filter((it) => it.activity.id === "act-1");
+    // cohort-2026-12 has hires starting 2026-12-07 (jimin) & 2026-12-01 (seoyeon, junho); cohort-2026-11 has 2026-11-25 (haeun)
+    assert.ok(
+      act1Items.length >= 3,
+      `Expected >=3 distinct act-1 items across cohorts/startDates, got ${act1Items.length}`,
+    );
+    assert.ok(
+      act1Items.some(
+        (it) => it.cohortId === "cohort-2026-11" && it.dateIso === "2026-11-25",
+      ),
+    );
+    assert.ok(
+      act1Items.some(
+        (it) => it.cohortId === "cohort-2026-12" && it.dateIso === "2026-12-01",
+      ),
+    );
+    assert.ok(
+      act1Items.some(
+        (it) => it.cohortId === "cohort-2026-12" && it.dateIso === "2026-12-07",
+      ),
+    );
+
+    // 2. Same act-1 modified from online 09:30 in v2 to +4d 16:00 admin_attendance in v3
+    //    assigned to two hires in the same cohort with identical startDate must stay completely separate
+    const draftV2 = engineMod.buildUpdateBuilderActivity(s0, "act-1", {
+      activityType: "online_learning",
+      deliveryMode: "online",
+      dayOffset: 0,
+      startTime: "09:30",
+      durationMinutes: 45,
+      completionPolicy: "quiz_or_confirm",
+    });
+    assert.equal(draftV2.ok, true);
+    const pubV2 = engineMod.buildPublishActiveProgram(
+      draftV2.next,
+      "v2 online act-1",
+    );
+    assert.equal(pubV2.ok, true);
+    const v2Ver = pubV2.next.publishedJourneys[0].version;
+    assert.equal(v2Ver, 2);
+    const assignV2 = engineMod.buildAssignJourneyToHire(
+      pubV2.next,
+      "hire-minsu",
+      v2Ver,
+      true,
+    );
+    assert.equal(assignV2.ok, true);
+
+    // Register another hire in same cohort with same startDate as hire-minsu (2026-12-08)
+    const regNew = engineMod.buildRegisterSyntheticHire(
+      assignV2.next,
+      "이도윤",
+      "백엔드 엔지니어",
+      "플랫폼개발팀",
+      null,
+      true,
+    );
+    assert.equal(regNew.ok, true);
+    const newHire = regNew.next.hires.find((h) => h.name === "이도윤");
+    assert.ok(newHire);
+    const alignedState = {
+      ...regNew.next,
+      hires: regNew.next.hires.map((h) =>
+        h.id === newHire.id ? { ...h, startDate: "2026-12-08" } : h,
+      ),
+      cohorts: regNew.next.cohorts.map((c) =>
+        c.id === "cohort-2026-12"
+          ? { ...c, hireIds: [...c.hireIds, newHire.id] }
+          : c,
+      ),
+    };
+
+    // Edit same act-1 to +4 days, 16:00, offline admin_attendance -> publish v3 -> assign to 이도윤
+    const draftV3 = engineMod.buildUpdateBuilderActivity(
+      alignedState,
+      "act-1",
+      {
+        activityType: "offline_training",
+        deliveryMode: "offline",
+        dayOffset: 4,
+        startTime: "16:00",
+        durationMinutes: 60,
+        completionPolicy: "admin_attendance",
+        locationLabel: "본사 3층 대회의실",
+      },
+    );
+    assert.equal(draftV3.ok, true);
+    const pubV3 = engineMod.buildPublishActiveProgram(
+      draftV3.next,
+      "v3 offline act-1",
+    );
+    assert.equal(pubV3.ok, true);
+    const v3Ver = pubV3.next.publishedJourneys[0].version;
+    assert.equal(v3Ver, 3);
+    const assignV3 = engineMod.buildAssignJourneyToHire(
+      pubV3.next,
+      newHire.id,
+      v3Ver,
+      true,
+    );
+    assert.equal(assignV3.ok, true);
+
+    const cohort12Items = helpersMod.buildOperationalScheduleItems(
+      assignV3.next,
+      "cohort-2026-12",
+    );
+    const v2Item = cohort12Items.find(
+      (it) =>
+        it.activity.id === "act-1" &&
+        it.assignedJourneyVersion === v2Ver &&
+        it.attendees.some((a) => a.hire.id === "hire-minsu"),
+    );
+    const v3Item = cohort12Items.find(
+      (it) =>
+        it.activity.id === "act-1" &&
+        it.assignedJourneyVersion === v3Ver &&
+        it.attendees.some((a) => a.hire.id === newHire.id),
+    );
+    assert.ok(v2Item, "v2 operational schedule item must exist");
+    assert.ok(v3Item, "v3 operational schedule item must exist");
+    assert.notEqual(v2Item.id, v3Item.id);
+    assert.equal(v2Item.dateIso, "2026-12-08");
+    assert.equal(v2Item.meta.startTime, "09:30");
+    assert.equal(v2Item.meta.completionPolicy, "quiz_or_confirm");
+    assert.equal(v3Item.dateIso, "2026-12-12");
+    assert.equal(v3Item.meta.startTime, "16:00");
+    assert.equal(v3Item.meta.completionPolicy, "admin_attendance");
+    assert.equal(
+      helpersMod.isAdminConfirmedPolicy(
+        v3Item.attendees[0].meta.completionPolicy,
+      ),
+      true,
+    );
+    assert.equal(
+      helpersMod.isAdminConfirmedPolicy(
+        v2Item.attendees[0].meta.completionPolicy,
+      ),
+      false,
+    );
+  });
 });

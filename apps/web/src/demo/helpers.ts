@@ -616,3 +616,150 @@ export function currentStageLabel(hire: SyntheticHire): string {
   if (!next) return "온보딩 완료";
   return stageLabel(next.stageId);
 }
+
+export interface OperationalScheduleAttendee {
+  hire: SyntheticHire;
+  activity: JourneyActivity;
+  meta: ReturnType<typeof resolveActivityMeta>;
+  cohortId: string | null;
+  cohortName: string | null;
+  dateIso: string;
+}
+
+export interface OperationalScheduleItem {
+  id: string;
+  activity: JourneyActivity;
+  assignedJourneyVersion: number | null;
+  cohortId: string | null;
+  cohortName: string | null;
+  stageTitle: string;
+  stageOrder: number;
+  dateIso: string;
+  meta: ReturnType<typeof resolveActivityMeta>;
+  attendees: OperationalScheduleAttendee[];
+  isDraftOnly: boolean;
+}
+
+/**
+ * Collision-free operational schedule grouping key preserving assigned journey version,
+ * cohort, actual scheduled date/time/duration, completion policy, delivery mode, and activity ID.
+ */
+export function buildOperationalScheduleKey(params: {
+  assignedJourneyVersion: number;
+  cohortId: string | null;
+  dateIso: string;
+  startTime: string;
+  durationMinutes: number;
+  completionPolicy: CompletionPolicy;
+  deliveryMode: DeliveryMode;
+  activityType: ActivityType;
+  activityId: string;
+}): string {
+  return [
+    `v${params.assignedJourneyVersion}`,
+    `cohort=${params.cohortId ?? "none"}`,
+    `date=${params.dateIso}`,
+    `time=${params.startTime}`,
+    `dur=${params.durationMinutes}`,
+    `policy=${params.completionPolicy}`,
+    `mode=${params.deliveryMode}`,
+    `type=${params.activityType}`,
+    `act=${params.activityId}`,
+  ].join("|");
+}
+
+/**
+ * Builds live operational schedule items strictly from each assigned hire's snapshotted
+ * activities, preserving version, cohort, actual start date, time, and completion policy.
+ */
+export function buildOperationalScheduleItems(
+  state: DemoState,
+  cohortFilterId: string | null,
+): OperationalScheduleItem[] {
+  const selectedCohort = cohortFilterId
+    ? (state.cohorts.find((c) => c.id === cohortFilterId) ?? null)
+    : null;
+  const scopedHires = selectedCohort
+    ? state.hires.filter((h) => selectedCohort.hireIds.includes(h.id))
+    : state.hires;
+  const assignedHires = scopedHires.filter(isHireAssigned);
+  const fallbackProgram =
+    (selectedCohort
+      ? state.programs.find((p) => p.id === selectedCohort.programId)
+      : undefined) ??
+    state.programs.find((p) => p.id === state.activeProgramId) ??
+    state.programs[0];
+  const grouped = new Map<string, OperationalScheduleItem>();
+
+  for (const hire of assignedHires) {
+    const version = hire.assignedJourneyVersion!;
+    const hireCohort =
+      state.cohorts.find((c) => c.hireIds.includes(hire.id)) ?? null;
+    const jv = state.publishedJourneys.find((j) => j.version === version);
+    const stages = jv?.stages ?? fallbackProgram?.stages ?? [];
+    const anchorDate = hire.startDate || hireCohort?.startDate || "2026-12-07";
+
+    for (const act of hire.assignedActivities) {
+      const meta = resolveActivityMeta(act);
+      const byKeyIdx = act.stageKey
+        ? stages.findIndex((s) => s.id === act.stageKey)
+        : -1;
+      const stIdx =
+        byKeyIdx >= 0
+          ? byKeyIdx
+          : stages.findIndex((s) => s.legacyStageId === act.stageId);
+      const stage = stages[Math.max(0, stIdx)];
+      const dateIso = addDaysToIsoDate(anchorDate, meta.dayOffset);
+      const opKey = buildOperationalScheduleKey({
+        assignedJourneyVersion: version,
+        cohortId: hireCohort?.id ?? null,
+        dateIso,
+        startTime: meta.startTime,
+        durationMinutes: meta.durationMinutes,
+        completionPolicy: meta.completionPolicy,
+        deliveryMode: meta.deliveryMode,
+        activityType: meta.activityType,
+        activityId: act.id,
+      });
+
+      const attendee: OperationalScheduleAttendee = {
+        hire,
+        activity: act,
+        meta,
+        cohortId: hireCohort?.id ?? null,
+        cohortName: hireCohort?.name ?? null,
+        dateIso,
+      };
+
+      const existing = grouped.get(opKey);
+      if (existing) {
+        existing.attendees.push(attendee);
+      } else {
+        grouped.set(opKey, {
+          id: `live::${opKey}`,
+          activity: act,
+          assignedJourneyVersion: version,
+          cohortId: hireCohort?.id ?? null,
+          cohortName: hireCohort?.name ?? null,
+          stageTitle: stage?.title ?? "교육 단계",
+          stageOrder: Math.max(0, stIdx),
+          dateIso,
+          meta,
+          attendees: [attendee],
+          isDraftOnly: false,
+        });
+      }
+    }
+  }
+
+  return [...grouped.values()].sort((a, b) => {
+    if (a.dateIso !== b.dateIso) return a.dateIso.localeCompare(b.dateIso);
+    if (a.meta.startTime !== b.meta.startTime) {
+      return a.meta.startTime.localeCompare(b.meta.startTime);
+    }
+    const verA = a.assignedJourneyVersion ?? 0;
+    const verB = b.assignedJourneyVersion ?? 0;
+    if (verA !== verB) return verA - verB;
+    return a.id.localeCompare(b.id);
+  });
+}
