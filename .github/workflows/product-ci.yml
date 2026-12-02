@@ -1,0 +1,130 @@
+name: Product workspace CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preon-product-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  env-filename-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Guard against tracked secret env filenames
+        run: |
+          set -euo pipefail
+          tracked_file="$(mktemp)"
+          trap 'rm -f -- "$tracked_file"' EXIT
+          if ! git ls-files -z > "$tracked_file"; then
+            echo "Git tracked-file listing failed." >&2
+            exit 2
+          fi
+          bad=0
+          while IFS= read -r -d '' path; do
+            filename="${path##*/}"
+            case "$filename" in
+              .env|.env.*)
+                if [ "$filename" != ".env.example" ]; then
+                  printf 'Disallowed tracked env filename: %q\n' "$path"
+                  bad=1
+                fi
+                ;;
+            esac
+          done < "$tracked_file"
+          if [ "$bad" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Tracked secret env filename check passed."
+
+  root-workspace-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - name: Pin and verify Node.js and npm toolchain
+        run: |
+          expected_node="v$(tr -d '[:space:]' < .nvmrc)"
+          expected_npm="$(node --input-type=module -e "import fs from 'node:fs'; const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); const m = String(pkg.packageManager ?? '').match(/^npm@(.+)$/); if (!m) process.exit(1); console.log(m[1]);")"
+          npm install --global --no-audit --no-fund "npm@${expected_npm}"
+          hash -r
+          actual_node="$(node -v)"
+          actual_npm="$(npm -v)"
+          echo "Node: ${actual_node} (expected ${expected_node})"
+          echo "npm:  ${actual_npm} (expected ${expected_npm})"
+          if [ "${actual_node}" != "${expected_node}" ]; then
+            echo "Node.js version mismatch: got ${actual_node}, expected ${expected_node}"
+            exit 1
+          fi
+          if [ "${actual_npm}" != "${expected_npm}" ]; then
+            echo "npm version mismatch: got ${actual_npm}, expected ${expected_npm}"
+            exit 1
+          fi
+      - name: Install locked workspace dependencies
+        run: npm ci --engine-strict
+      - name: Typecheck workspaces
+        run: npm run typecheck
+      - name: Lint workspaces
+        run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
+      - name: Run workspace tests
+        run: npm test
+      - name: Build workspaces
+        run: npm run build
+
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - name: Pin and verify Node.js and npm toolchain
+        run: |
+          expected_node="v$(tr -d '[:space:]' < .nvmrc)"
+          expected_npm="$(node --input-type=module -e "import fs from 'node:fs'; const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); const m = String(pkg.packageManager ?? '').match(/^npm@(.+)$/); if (!m) process.exit(1); console.log(m[1]);")"
+          npm install --global --no-audit --no-fund "npm@${expected_npm}"
+          hash -r
+          actual_node="$(node -v)"
+          actual_npm="$(npm -v)"
+          echo "Node: ${actual_node} (expected ${expected_node})"
+          echo "npm:  ${actual_npm} (expected ${expected_npm})"
+          if [ "${actual_node}" != "${expected_node}" ]; then
+            echo "Node.js version mismatch: got ${actual_node}, expected ${expected_node}"
+            exit 1
+          fi
+          if [ "${actual_npm}" != "${expected_npm}" ]; then
+            echo "npm version mismatch: got ${actual_npm}, expected ${expected_npm}"
+            exit 1
+          fi
+      - name: Audit locked dependencies (moderate+)
+        run: npm audit --audit-level=moderate

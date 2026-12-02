@@ -1,6 +1,16 @@
 # 제품 로드맵
 
-## W0 1단계 병합 및 2단계 준비 · 2026-11-29
+## W0 2단계 착수 인계 및 W0 3단계 병렬 CI · 2026-11-29
+
+- 기준 `main` `f4e7fb27ede85abab1e365f32d4634292225119d`: [PR #69](https://github.com/preon-team/preon/pull/69) 병합 완료([병합 기록](https://github.com/preon-team/preon/issues/34#issuecomment-7251354582)).
+- **역할 및 착수 조건 조정(사용자 결정)**: [Issue #34 등록](https://github.com/preon-team/preon/issues/34#issuecomment-7251430291) · [Issue #36 기록](https://github.com/preon-team/preon/issues/36#issuecomment-7251435833). 사용자(남성수) 결정에 따라 남성수가 Backend 개발 책임을 직접 인수하고 배정호는 Backend Reviewer·기술 자문 및 후속 검토를 맡는다. *(배정호가 기술 인수를 완료했거나 변경에 동의했다고 기록하지 않는다.)* 배정호의 후속 검토는 로컬·합성 데이터 개발을 차단하지 않으나, **실제 운영 배포 및 실제 고객 데이터 사용 전 필수 기술 검토**로 관리한다.
+- **병렬 진행 및 순차 통합**:
+  1. `W0-2`: **Codex 작성**(`feat/34-w0-db-schema-rls`) / **Antigravity 독립 검토** — `db/migrations/0001`~`0006` 및 DB/RLS 검증.
+  2. `W0-3A`: **Antigravity 작성**(`ci/34-w0-root-linux-ci`) / **Codex 독립 검토** — 루트 워크스페이스 Linux(`ubuntu-24.04`, Node `24.22.3`) CI(`.github/workflows/product-ci.yml`) 및 필수 역할·현황 문서 반영(`W0-2`와 파일 중첩 0건).
+  3. `W0-3B`: `W0-2` 병합 후 최신 `main` 기준으로 합성 시드 및 DB/RLS/로컬 Supabase CI 통합 확장.
+- 기존 `W0`~`W7` WBS, `ADR-001` 기술 스택, `ERD`/`API`/`SECURITY`/`QA` 계약, 독립 리뷰 및 호스팅·유료 인프라·실데이터·외부 AI 실자료·파일럿 관문은 변경 없이 유지한다.
+
+## W0 1단계 병합 및 2단계 준비 · 2026-11-29 (이전 이력)
 
 - 기준 main `d5e8dde696b3c639727931a6ecd62d1db6d82371`: [PR #68](https://github.com/preon-team/preon/pull/68) 승인 head `476a1dd7c325b3ce7b2bdd78758a5161cc7b12c8`를 merge commit으로 병합했다. [병합·인계 기록](https://github.com/preon-team/preon/issues/34#issuecomment-7251196903). 이전 현황은 시점별 이력으로 보존한다.
 - [회귀 Run 46228101064](https://github.com/preon-team/preon/actions/runs/46228101064): 해당 head의 Linux/Supabase 기존 실험 회귀 성공. 병합 main과 승인 head의 파일 트리 동일 확인. 새 main 전용 실행이나 제품 루트 Linux CI 완료를 의미하지 않는다. W0 3단계에서 제품 CI를 구축한다.
