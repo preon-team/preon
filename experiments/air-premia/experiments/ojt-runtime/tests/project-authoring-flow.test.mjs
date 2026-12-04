@@ -63,7 +63,17 @@ test('original Markdown and a Slack thread must both be collected before a keyle
   await authoring.collectProject(companyId, project.id);
   assert.deepEqual(queued, ['authoring.collect', 'authoring.generate']);
   await authoring.generateProject(companyId, project.id);
-  const { tasks: [task] } = authoring.publish(companyId, project.id, { approved: true }, { test: true });
+  const draft = store.list('tasks', companyId).find(row => row.projectId === project.id && row.status === 'draft');
+  store.put('tasks', { ...draft, id: 'other-draft', code: 'OJT-15', learnerBrief: '' });
+  const reviewState = authoring.validatePublish(companyId, project.id);
+  assert.equal(reviewState.ready, false);
+  assert.deepEqual(reviewState.taskBlockers[draft.id], []);
+  assert.ok(reviewState.taskBlockers['other-draft'].length > 0);
+  const { tasks: [task] } = authoring.publish(companyId, project.id, {
+    approved: true, taskId: draft.id, expectedReview: reviewState.reviewRevision,
+  }, { test: true });
+  assert.equal(store.get('tasks', 'other-draft', companyId).status, 'draft');
+  assert.notEqual(store.get('projects', project.id, companyId).status, 'published');
   assert.equal(task.code, 'OJT-16');
   assert.equal(task.reviewMode, 'manual');
   assert.equal(task.projectTestPublication, true);

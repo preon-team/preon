@@ -10,9 +10,9 @@ export type SpaceSpotId =
 
 export interface NavWaypoint {
   id: string;
-  /** Horizontal percentage (0..100) aligned to /media/hanbit-office.jpg */
+  /** Horizontal percentage (0..100) aligned to /media/air-spaces/hq.png */
   x: number;
-  /** Vertical percentage (0..100) aligned to /media/hanbit-office.jpg */
+  /** Vertical percentage (0..100) aligned to /media/air-spaces/hq.png */
   y: number;
   roomId?: SpaceSpotId | undefined;
 }
@@ -38,87 +38,51 @@ export interface SpaceRoom {
 
 /**
  * Spacious collision-free open-promenade navigation graph calibrated to the
- * expanded 16:9 isometric cutaway floorplan (/media/hanbit-office.jpg).
+ * expanded 16:9 isometric cutaway floorplan (/media/air-spaces/hq.png).
  * Wide central oak promenade + open room aisles let the employee stroll freely
  * between all 6 spaces and the Auditorium Portal without crossing partitions or desks.
  */
+// Synthetic HQ scene (1672x941); not an actual corporate floor plan.
 export const OFFICE_WAYPOINTS: ReadonlyArray<NavWaypoint> = [
-  // Reception & Main Entrance
-  { id: "wp-lobby", x: 48.5, y: 58.2, roomId: "lobby" },
-  { id: "wp-entry-foyer", x: 35.0, y: 73.5 },
-
-  // Wide Central Oak Promenade (high-density walkable spine)
-  { id: "wp-prom-nw", x: 36.5, y: 39.5 },
-  { id: "wp-prom-n", x: 47.2, y: 41.2 },
-  { id: "wp-portal", x: 51.8, y: 43.4 },
-  { id: "wp-prom-ne", x: 57.2, y: 44.8 },
-  { id: "wp-prom-w", x: 42.8, y: 51.4 },
-  { id: "wp-prom-c", x: 52.8, y: 51.2 },
-  { id: "wp-prom-e", x: 63.6, y: 53.8 },
-  { id: "wp-prom-s", x: 58.2, y: 62.2 },
-  { id: "wp-prom-se", x: 72.0, y: 80.5 },
-
-  // HR Office (Top-Center Glass Suite)
-  { id: "wp-hr", x: 43.8, y: 32.2, roomId: "hr-office" },
-
-  // Education Lounge (Top-Center-Right Seminar Nook)
-  { id: "wp-edu", x: 59.8, y: 36.2, roomId: "handoff-lounge" },
-
-  // Project Room / Conference Suite (Right-Wing Glass Room)
-  { id: "wp-proj-door", x: 70.4, y: 50.8 },
-  { id: "wp-proj", x: 76.2, y: 47.6, roomId: "ops-board" },
-
-  // Break Lounge & Espresso Bar (Bottom-Right)
-  { id: "wp-lounge", x: 64.8, y: 68.8, roomId: "break-lounge" },
-
-  // Team Open Workspace (Left-Wing Spacious Desk Islands)
-  { id: "wp-team", x: 35.8, y: 56.2, roomId: "team-library" },
-  { id: "wp-team-w", x: 26.8, y: 61.8 },
-  { id: "wp-team-nw", x: 23.5, y: 46.2 },
+  { id: "wp-lobby", x: 50, y: 76, roomId: "lobby" },
+  { id: "wp-entry-foyer", x: 50, y: 91 },
+  { id: "wp-prom-s", x: 33, y: 76 },
+  { id: "wp-prom-w", x: 33, y: 54 },
+  { id: "wp-prom-nw", x: 35, y: 42 },
+  { id: "wp-prom-n", x: 38, y: 40 },
+  { id: "wp-portal", x: 63, y: 43 },
+  { id: "wp-prom-ne", x: 67, y: 43 },
+  { id: "wp-prom-c", x: 50, y: 44 },
+  { id: "wp-prom-e", x: 67, y: 61 },
+  { id: "wp-prom-se", x: 69, y: 77 },
+  { id: "wp-hr", x: 32, y: 35, roomId: "hr-office" },
+  { id: "wp-edu", x: 73, y: 39, roomId: "handoff-lounge" },
+  { id: "wp-proj-door", x: 63, y: 38 },
+  { id: "wp-proj", x: 63, y: 32, roomId: "ops-board" },
+  { id: "wp-lounge", x: 74, y: 76, roomId: "break-lounge" },
+  { id: "wp-team", x: 30, y: 52, roomId: "team-library" },
+  { id: "wp-team-w", x: 22, y: 52 },
+  { id: "wp-team-nw", x: 30, y: 42 },
 ];
-
 export const OFFICE_EDGES: ReadonlyArray<[string, string]> = [
-  // Main Entrance & Reception to Central Promenade
   ["wp-entry-foyer", "wp-lobby"],
-  ["wp-entry-foyer", "wp-team-w"],
-  ["wp-lobby", "wp-prom-w"],
-  ["wp-lobby", "wp-prom-c"],
   ["wp-lobby", "wp-prom-s"],
-
-  // Wide Central Oak Promenade Mesh
+  ["wp-prom-s", "wp-prom-w"],
+  ["wp-prom-w", "wp-prom-nw"],
   ["wp-prom-nw", "wp-prom-n"],
-  ["wp-prom-nw", "wp-prom-w"],
-  ["wp-prom-n", "wp-portal"],
   ["wp-prom-n", "wp-prom-c"],
+  ["wp-prom-c", "wp-portal"],
   ["wp-portal", "wp-prom-ne"],
-  ["wp-portal", "wp-prom-c"],
   ["wp-prom-ne", "wp-prom-e"],
-  ["wp-prom-w", "wp-prom-c"],
-  ["wp-prom-c", "wp-prom-e"],
-  ["wp-prom-c", "wp-prom-s"],
-  ["wp-prom-e", "wp-prom-s"],
-
-  // HR Office
-  ["wp-prom-n", "wp-hr"],
-
-  // Education Lounge
+  ["wp-prom-e", "wp-prom-se"],
+  ["wp-prom-se", "wp-lounge"],
+  ["wp-prom-nw", "wp-hr"],
   ["wp-prom-ne", "wp-edu"],
-
-  // Project Room (through wide glass sliding door)
-  ["wp-prom-e", "wp-proj-door"],
+  ["wp-portal", "wp-proj-door"],
   ["wp-proj-door", "wp-proj"],
-
-  // Break Lounge & Espresso Bar
-  ["wp-prom-s", "wp-lounge"],
-  ["wp-prom-e", "wp-lounge"],
-  ["wp-lounge", "wp-prom-se"],
-
-  // Spacious Team Workspace Aisles
   ["wp-prom-w", "wp-team"],
   ["wp-team", "wp-team-w"],
-  ["wp-team", "wp-prom-nw"],
-  ["wp-team-w", "wp-team-nw"],
-  ["wp-team-nw", "wp-prom-nw"],
+  ["wp-team", "wp-team-nw"],
 ];
 
 const WAYPOINT_MAP = new Map(OFFICE_WAYPOINTS.map((w) => [w.id, w]));
@@ -228,8 +192,8 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "lobby",
     zoneId: "lobby",
     waypointId: "wp-lobby",
-    pinX: 48.5,
-    pinY: 66.2,
+    pinX: 50,
+    pinY: 59,
     label: "웰컴 로비 · 리셉션",
     shortTag: "로비",
     subtitle: "1층 · 에어프레미아 첫인사 & 방문 안내",
@@ -243,11 +207,11 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "hr-office",
     zoneId: null,
     waypointId: "wp-hr",
-    pinX: 41.2,
-    pinY: 16.5,
+    pinX: 23,
+    pinY: 24,
     npcId: "mem-hr",
-    npcX: 43.2,
-    npcY: 24.8,
+    npcX: 32,
+    npcY: 35,
     label: "HR 오피스",
     shortTag: "HR 오피스",
     subtitle: "4층 · 피플팀 입사 지원 데스크",
@@ -261,11 +225,11 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "team-library",
     zoneId: "team-library",
     waypointId: "wp-team",
-    pinX: 22.8,
-    pinY: 41.5,
+    pinX: 18,
+    pinY: 45,
     npcId: "mem-lead",
-    npcX: 33.8,
-    npcY: 49.5,
+    npcX: 29,
+    npcY: 52,
     label: "소속팀 업무 공간",
     shortTag: "팀 공간",
     subtitle: "2층 · 여객서비스 실습 공간",
@@ -279,11 +243,11 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "break-lounge",
     zoneId: null,
     waypointId: "wp-lounge",
-    pinX: 73.5,
-    pinY: 60.5,
+    pinX: 82,
+    pinY: 46,
     npcId: "mem-buddy",
-    npcX: 77.8,
-    npcY: 70.5,
+    npcX: 74,
+    npcY: 76,
     label: "휴게 라운지 · 커피 바",
     shortTag: "휴게 라운지",
     subtitle: "1층 · 에스프레소 바 & 버디 티타임",
@@ -297,11 +261,11 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "ops-board",
     zoneId: "ops-board",
     waypointId: "wp-proj",
-    pinX: 81.8,
-    pinY: 33.5,
+    pinX: 52,
+    pinY: 25,
     npcId: "mem-mentor",
-    npcX: 81.2,
-    npcY: 44.8,
+    npcX: 63,
+    npcY: 32,
     label: "프로젝트룸 · 요청 보드",
     shortTag: "프로젝트룸",
     subtitle: "3층 · 실무 요청 접수 & 칸반 협업",
@@ -315,8 +279,8 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     id: "handoff-lounge",
     zoneId: "handoff-lounge",
     waypointId: "wp-edu",
-    pinX: 61.5,
-    pinY: 22.8,
+    pinX: 79,
+    pinY: 25,
     label: "교육 라운지 · 회의실",
     shortTag: "교육 라운지",
     subtitle: "4층 · 업무 인계 · 리뷰 & 세미나",

@@ -24,6 +24,52 @@ function setup(options = {}) {
 
 test('all28 required, assignment idempotent, cards get distinct actual app threads',async()=>{const s=setup();const a=await s.assigned();assert.equal(a.items.length,28);assert.equal(new Set(a.items.map(i=>i.resourceId)).size,28);assert.equal(s.posts.filter(p=>p.m.text.includes('과제 안내')).length,28);const same=await s.runtime.assign(s.companyId,{learnerId:'신입',slackUserId:'U123',channelId:'C123'});assert.equal(same.id,a.id);await s.runtime.dispatch(s.companyId,a.id);assert.equal(s.posts.filter(p=>p.m.text.includes('과제 안내')).length,28);assert.equal(s.runtime.summary('other-company').length,0);});
 test('cannot assign only27 or post without actual handoff capability',async()=>{const s=setup();const t=s.store.get('tasks','task-28',s.companyId);t.status='draft';s.store.put('tasks',t);await assert.rejects(s.assigned,/28/);t.status='published';s.store.put('tasks',t);const cap=s.store.get('capabilities','slack',s.companyId);cap.handoff=false;s.store.put('capabilities',cap);await assert.rejects(s.assigned,/인계 이벤트/);});
+test('a single published assignment completes independently of the catalog', async () => {
+  const s = setup();
+  const input = { learnerId: '신입', slackUserId: 'U123', taskId: 'task-16' };
+  const missing = s.store.get('tasks', 'task-28', s.companyId);
+  s.store.put('tasks', { ...missing, status: 'draft' });
+  await assert.rejects(s.runtime.assign(s.companyId, { ...input, taskId: missing.id }), { code: 'TASK_NOT_READY' });
+  const a = await s.runtime.assign(s.companyId, input);
+  assert.equal((await s.runtime.assign(s.companyId, input)).id, a.id);
+  assert.equal(a.mode, 'single-task');
+  assert.deepEqual(a.items.map(({ code }) => code), ['OJT-16']);
+  assert.equal(s.posts.length, 0);
+  await s.runtime.dispatch(s.companyId, a.id);
+  const sent = s.store.get('assignments', a.id, s.companyId);
+  const event = await s.runtime.handleEvent(s.companyId, s.event(sent));
+  await s.runtime.processHandoff(s.companyId, event.id);
+  assert.equal(s.store.get('assignments', a.id, s.companyId).status, 'completed');
+});
+test('the first sequential card has the scoped workspace and retries do not prepare future lessons', async () => {
+  const opened = [];
+  const s = setup({
+    prepareLessonWorkspace: async (_assignment, item) => {
+      opened.push(item.code);
+      return {
+        links: [{ label: 'Google Docs 작업본', url: 'https://docs.google.com/document/d/TestDocumentID/edit' }],
+        workResources: [],
+      };
+    },
+  });
+  const id = 'training-sequential';
+  const taskIds = s.store.list('tasks', s.companyId).map(task => {
+    s.store.put('tasks', { ...task, mode: 'demo', reviewMode: 'manual', demoCourseId: id });
+    return task.id;
+  });
+  s.store.put('demoCourses', { id, companyId: s.companyId, status: 'published', sequential: true, taskIds });
+  const connection = s.store.get('connections', 'slack', s.companyId);
+  s.store.put('connections', { ...connection, trainingResourceId: 'C123' });
+  const assignment = await s.runtime.assign(s.companyId, { learnerId: '신입', slackUserId: 'U123' }, 'C123', id);
+  await s.runtime.dispatch(s.companyId, assignment.id);
+  await s.runtime.dispatch(s.companyId, assignment.id);
+  assert.deepEqual(opened, ['OJT-01']);
+  const cards = s.posts.filter(post => post.m.blocks?.[0]?.type === 'header');
+  assert.equal(cards.length, 1);
+  assert.match(JSON.stringify(cards[0].m.blocks), /TestDocumentID/);
+  const task = s.runtime.learnerTask(s.companyId, { slack: 'U123', subject: 'user-test' }, assignment.id, 'OJT-01');
+  assert.match(task.trainingLinks[0].url, /TestDocumentID/);
+});
 test('a question quoting the handoff phrase stays a question', async () => {
   const s = setup();
   const assignment = await s.assigned();

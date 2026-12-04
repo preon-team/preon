@@ -3,10 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import type {
   AuditoriumCourseConfig,
   AuditoriumSessionItem,
-  OjtCode,
   SpaceSpotId,
 } from "../demo/contracts";
 import { AUDITORIUM_SEAT_CAPACITY } from "../demo/helpers";
+import { AIRPORT_POINTS } from "../demo/airportMap";
 import { SPACE_ROOMS } from "../demo/spaceMap";
 import { useDemo } from "../demo/store";
 
@@ -16,6 +16,13 @@ const FORMAT_LABELS: Record<AuditoriumSessionItem["format"], string> = {
   mission: "실무 판단 미션",
   summary: "수료 요약",
 };
+
+const SPACES = [
+  { id: "office", label: "본사" },
+  { id: "airport", label: "인천공항" },
+  { id: "auditorium", label: "대강의장" },
+] as const;
+type SpaceMode = (typeof SPACES)[number]["id"];
 
 export function AdminSpacesView() {
   const {
@@ -27,11 +34,8 @@ export function AdminSpacesView() {
   } = useDemo();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab =
-    searchParams.get("tab") === "auditorium" ? "auditorium" : "office";
-  const [spaceMode, setSpaceMode] = useState<"office" | "auditorium">(
-    initialTab,
-  );
+  const tab = searchParams.get("tab");
+  const spaceMode = SPACES.find((space) => space.id === tab)?.id ?? "office";
   const [audVisualMode, setAudVisualMode] = useState<"seated" | "iso">(
     "seated",
   );
@@ -62,15 +66,6 @@ export function AdminSpacesView() {
     currentRoomDraft?.shortTag ?? "",
   );
   const [roomDetail, setRoomDetail] = useState(currentRoomDraft?.detail ?? "");
-  const [roomNpcName, setRoomNpcName] = useState(
-    currentRoomDraft?.npcName ?? "",
-  );
-  const [roomContentId, setRoomContentId] = useState<string>(
-    currentRoomDraft?.linkedContentId ?? "",
-  );
-  const [roomOjtCode, setRoomOjtCode] = useState<string>(
-    currentRoomDraft?.linkedOjtCode ?? "",
-  );
   const [roomGuideMsg, setRoomGuideMsg] = useState(
     currentRoomDraft?.guideMessage ?? "",
   );
@@ -99,8 +94,6 @@ export function AdminSpacesView() {
   );
 
   useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (tab === "auditorium") setSpaceMode("auditorium");
     const cid = searchParams.get("course");
     if (cid && state.virtualSpaces.draftCourses[cid]) {
       setSelectedCourseId(cid);
@@ -113,9 +106,6 @@ export function AdminSpacesView() {
     setRoomLabel(room.label);
     setRoomShortTag(room.shortTag);
     setRoomDetail(room.detail);
-    setRoomNpcName(room.npcName);
-    setRoomContentId(room.linkedContentId ?? "");
-    setRoomOjtCode(room.linkedOjtCode ?? "");
     setRoomGuideMsg(room.guideMessage);
     setRoomVisible(room.visible);
   }, [selectedRoomId, state.virtualSpaces.draftRooms]);
@@ -135,23 +125,19 @@ export function AdminSpacesView() {
   const activeSession =
     courseDraft.sessions[selectedSessionIdx] ?? courseDraft.sessions[0]!;
 
-  function switchSpaceMode(mode: "office" | "auditorium") {
-    setSpaceMode(mode);
+  function switchSpaceMode(mode: SpaceMode) {
     setSearchParams(
       mode === "auditorium"
         ? { tab: "auditorium", course: selectedCourseId }
-        : {},
+        : { tab: mode },
     );
   }
 
   async function handleSaveRoom() {
-    await updateVirtualRoomDraft(selectedRoomId, {
+    return updateVirtualRoomDraft(selectedRoomId, {
       label: roomLabel,
       shortTag: roomShortTag,
       detail: roomDetail,
-      npcName: roomNpcName,
-      linkedContentId: roomContentId || null,
-      linkedOjtCode: (roomOjtCode as OjtCode) || null,
       guideMessage: roomGuideMsg,
       visible: roomVisible,
     });
@@ -229,7 +215,7 @@ export function AdminSpacesView() {
   }
 
   async function handleSaveAuditoriumCourse() {
-    await updateAuditoriumCourseDraft(courseDraft);
+    return updateAuditoriumCourseDraft(courseDraft);
   }
 
   return (
@@ -248,8 +234,7 @@ export function AdminSpacesView() {
             </span>
           </div>
           <p className="v4-pagehead-sub">
-            반실사형 2.5D 가상 오피스 6개 공간과 96석 가상 대강의장의 교육
-            세션·LED 스크린 구성을 관리합니다.
+            입사자가 보는 본사와 인천공항을 확인하고 대강의장 세션을 관리하세요.
           </p>
         </div>
 
@@ -257,7 +242,7 @@ export function AdminSpacesView() {
           <Link to="/admin/journey" className="v4-btn">
             온보딩 프로그램 열기
           </Link>
-          {spaceMode === "office" ? (
+          {spaceMode !== "airport" && (spaceMode === "office" ? (
             <button
               type="button"
               className="v4-btn"
@@ -273,25 +258,53 @@ export function AdminSpacesView() {
             >
               세션 초안 저장
             </button>
+          ))}
+          {spaceMode !== "airport" && (
+            <button
+              type="button"
+              className="v4-btn v4-btn-primary"
+              onClick={async () => {
+                const saved = await (spaceMode === "office" ? handleSaveRoom() : handleSaveAuditoriumCourse());
+                if (saved.ok) await publishVirtualSpaces();
+              }}
+            >
+              설정 저장 및 게시
+            </button>
           )}
-          <button
-            type="button"
-            className="v4-btn v4-btn-primary"
-            onClick={async () => {
-              if (spaceMode === "office") {
-                await handleSaveRoom();
-              } else {
-                await handleSaveAuditoriumCourse();
-              }
-              await publishVirtualSpaces();
-            }}
-          >
-            설정 저장 및 게시
-          </button>
         </div>
       </div>
 
-      {spaceMode === "office" ? (
+      <div className="v4-seg" role="group" aria-label="가상 공간 전환" style={{ marginBottom: 16 }}>
+        {SPACES.map((space) => (
+          <button
+            key={space.id}
+            type="button"
+            aria-pressed={spaceMode === space.id}
+            className={`v4-seg-btn ${spaceMode === space.id ? "v4-seg-btn-active" : ""}`}
+            onClick={() => switchSpaceMode(space.id)}
+          >
+            {space.label}
+          </button>
+        ))}
+      </div>
+
+      {spaceMode === "airport" ? (
+        <section className="v4-panel" aria-label="인천공항 공간 미리보기">
+          <header className="v4-panelhead">
+            <div>
+              <h2>인천공항 C 카운터</h2>
+              <p className="v4-pagehead-sub">입사자가 둘러보는 시연용 공간입니다.</p>
+            </div>
+          </header>
+          <div className="v4-office-stage">
+            <img src="/media/air-spaces/airport.png" alt="입사자 인천공항 C 카운터 화면" className="v4-office-img" />
+          </div>
+          <div className="v4-pad">
+            <p>{AIRPORT_POINTS.filter(({ id }) => id === "counter" || id === "mentor" || id === "learning").map(({ label }) => label).join(" · ")}</p>
+            <p>공항의 학습 활동 안내는 입사자에게 배정된 온보딩 여정으로 이어집니다.</p>
+          </div>
+        </section>
+      ) : spaceMode === "office" ? (
         /* VIRTUAL OFFICE MANAGEMENT (Real EMP-006 Semi-Photorealistic Isometric Floorplan!) */
         <div className="v4-space-grid">
           <section className="v4-panel" aria-label="가상 오피스 공간 선택">
@@ -300,35 +313,11 @@ export function AdminSpacesView() {
                 <div className="v4-eyebrow">Space Template</div>
                 <h2>{state.companyName} 2.5D 가상 오피스</h2>
               </div>
-              <div
-                className="v4-seg"
-                role="tablist"
-                aria-label="가상 공간 전환"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected
-                  className="v4-seg-btn v4-seg-btn-active"
-                  onClick={() => switchSpaceMode("office")}
-                >
-                  가상 오피스
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={false}
-                  className="v4-seg-btn"
-                  onClick={() => switchSpaceMode("auditorium")}
-                >
-                  가상 대강의장
-                </button>
-              </div>
             </header>
 
             <div className="v4-office-stage">
               <img
-                src="/media/hanbit-office.jpg"
+                src="/media/air-spaces/hq.png"
                 alt="에어프레미아 반실사 2.5D 가상 오피스 전체 도면"
                 className="v4-office-img"
                 draggable={false}
@@ -427,47 +416,12 @@ export function AdminSpacesView() {
                 onChange={(e) => setRoomDetail(e.target.value)}
               />
 
-              <label className="v4-field-label" htmlFor="room-npc">
-                담당자 및 등장 직원
-              </label>
-              <input
-                id="room-npc"
-                className="v4-input"
-                value={roomNpcName}
-                onChange={(e) => setRoomNpcName(e.target.value)}
-              />
-
-              <label className="v4-field-label" htmlFor="room-content">
-                관련 교육 콘텐츠 (게시 완료본)
-              </label>
-              <select
-                id="room-content"
-                className="v4-select"
-                value={roomContentId}
-                onChange={(e) => setRoomContentId(e.target.value)}
-              >
-                <option value="">연결 없음</option>
-                {publishedContents.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} (v{c.version})
-                  </option>
-                ))}
-              </select>
-
-              <label className="v4-field-label" htmlFor="room-ojt">
-                연결 OJT 미션
-              </label>
-              <select
-                id="room-ojt"
-                className="v4-select"
-                value={roomOjtCode}
-                onChange={(e) => setRoomOjtCode(e.target.value)}
-              >
-                <option value="">연결 없음</option>
-                <option value="OJT-01">OJT-01 · 모호한 요청 접수</option>
-                <option value="OJT-16">OJT-16 · 검토 요청과 피드백 반영</option>
-                <option value="OJT-27">OJT-27 · 업무 인계와 수신 확인</option>
-              </select>
+              <div className="v4-hint-box">
+                <p>입사자에게 보이는 실습은 온보딩 프로그램에서 이 공간에 배정한 활동으로 정해져요.</p>
+                <Link to="/admin/journey">공간에 활동 연결하기</Link>
+                {" · "}
+                <Link to="/admin/ojt">공통 OJT 배정</Link>
+              </div>
 
               <label className="v4-field-label" htmlFor="room-guide">
                 PreOn Guide 안내 메시지
@@ -527,30 +481,6 @@ export function AdminSpacesView() {
               <div>
                 <div className="v4-eyebrow">Auditorium Studio</div>
                 <h2>가상 대강의장 ({AUDITORIUM_SEAT_CAPACITY}석)</h2>
-              </div>
-              <div
-                className="v4-seg"
-                role="tablist"
-                aria-label="가상 공간 전환"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={false}
-                  className="v4-seg-btn"
-                  onClick={() => switchSpaceMode("office")}
-                >
-                  가상 오피스
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected
-                  className="v4-seg-btn v4-seg-btn-active"
-                  onClick={() => switchSpaceMode("auditorium")}
-                >
-                  가상 대강의장
-                </button>
               </div>
             </header>
 
@@ -615,9 +545,9 @@ export function AdminSpacesView() {
 
             {/* Live LED Screen Preview inside EMP-008 Seated Auditorium Graphics */}
             {audVisualMode === "seated" ? (
-              <div className="v4-aud-preview-stage">
+              <div className="v4-aud-preview-stage v4-air-aud-preview">
                 <img
-                  src="/media/hanbit-auditorium-seated.jpg"
+                  src="/media/air-spaces/auditorium.png"
                   alt="가상 교육장 착석 시점 LED 스크린 미리보기"
                   className="v4-aud-preview-bg"
                   draggable={false}

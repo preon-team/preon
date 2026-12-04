@@ -26,13 +26,13 @@ export interface JourneyMilestone {
   title: string;
   summary: string;
   done: boolean;
-  action: string;
-  onOpen: () => void;
+  action?: string;
+  onOpen?: () => void;
 }
 
 interface FlightTask {
   completion: boolean;
-  start: () => void;
+  start?: () => void;
 }
 
 const point = (index: number, count: number) => ({
@@ -60,6 +60,7 @@ export function OjtFlightMap({
   flightTarget,
   onSelect,
   showMap,
+  preview = false,
 }: {
   catalog: readonly OjtCatalogEntry[];
   assignments: ReadonlyMap<string, FlightTask>;
@@ -69,6 +70,7 @@ export function OjtFlightMap({
   flightTarget: OjtStopId | null;
   onSelect: (stop: JourneyStopId) => void;
   showMap: boolean;
+  preview?: boolean;
 }) {
   const ojtStops = OJT_STOPS.map((stop) => {
     const entries = catalog.filter(({ code }) => getOjtStop(code)?.id === stop.id);
@@ -113,7 +115,7 @@ export function OjtFlightMap({
         <div className="ojt-flight-map">
           <div className="ojt-flight-brand">
             <img src="/ojt-brand/air-premia-logo.png" alt="AIR PREMIA" width="477" height="57" />
-            <strong>OJT {totalComplete}/{catalog.length} 완료</strong>
+            <strong>{preview ? "프로그램 초안" : `OJT ${totalComplete}/${catalog.length} 완료`}</strong>
           </div>
           <div className="ojt-flight-scroll" ref={viewportRef} tabIndex={0} aria-label="항로 지도">
             <div className="ojt-flight-sky">
@@ -155,18 +157,23 @@ export function OjtFlightMap({
         <section className="ojt-flight-card ojt-flight-milestone" key={stop.id}>
           <header>
             <h2>{stop.title}</h2>
-            <span>{stop.done ? "완료" : "미완료"}</span>
+            {!preview && <span>{stop.done ? "완료" : "미완료"}</span>}
           </header>
           <div>
             <p>{stop.summary}</p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={stop.onOpen}>{stop.action}</button>
+            {stop.onOpen && <button type="button" className="btn btn-primary btn-sm" onClick={stop.onOpen}>{stop.action}</button>}
           </div>
         </section>
       ) : (
         <section className="ojt-flight-card" key={stop.id} aria-label={`${stop.title} 과제 목록`}>
           <header>
             <h2>{stop.title}</h2>
-            <span>{stop.entries.length}개 과제{stop.assigned.length > 0 && ` · 배정 ${stop.doneCount}/${stop.assigned.length} 완료`}</span>
+            <span>
+              {stop.entries.length}개 과제
+              {preview
+                ? ` · 초안에 ${stop.assigned.length}개 포함`
+                : stop.assigned.length > 0 && ` · 배정 ${stop.doneCount}/${stop.assigned.length} 완료`}
+            </span>
           </header>
           <ul>
             {stop.entries.map(({ code, title }) => {
@@ -175,13 +182,13 @@ export function OjtFlightMap({
                 <li key={code}>
                   <span className="ojt-flight-code">{code}</span>
                   <strong>{title}</strong>
-                  {task ? (
+                  {task?.start ? (
                     <button type="button" className="btn btn-sm btn-secondary" onClick={task.start}
                       aria-label={`${title} ${task.completion ? "복습" : "실습 열기"}`}>
                       {task.completion ? "복습" : "실습 열기"}
                     </button>
                   ) : (
-                    <span className="ojt-flight-unassigned">미배정</span>
+                    <span className="ojt-flight-unassigned">{preview ? task ? "포함" : "—" : "미배정"}</span>
                   )}
                 </li>
               );

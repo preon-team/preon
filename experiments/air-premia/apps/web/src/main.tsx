@@ -8,6 +8,7 @@ import "./styles-v3.css";
 import "./styles-v31.css";
 import "./styles-v4-admin.css";
 import "./preon-theme.css";
+import "./air-spaces.css";
 import { App } from "./App";
 
 const queryClient = new QueryClient({

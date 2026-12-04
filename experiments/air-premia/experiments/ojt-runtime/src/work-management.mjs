@@ -211,10 +211,16 @@ export function createWorkManagement({ fetchImpl = fetch } = {}) {
     const { transitions, progress } = jiraProgress(fields.status, fields.resolution, changes);
     let notes = [];
     let approvals = [];
+    let portalUrl;
     if (provider === jiraService) {
       const request = '/rest/servicedeskapi/request/' + key;
       const result = await get(base, request, token);
       if (result.issueKey !== key) throw fail('이 업무는 승인된 Jira Service Management 요청에서 읽을 수 없어요.');
+      const portal = httpsUrl(result._links?.web);
+      if (portal && portal.origin === new URL(site.url).origin &&
+        /^\/servicedesk\/customer\/portal\/\d+\//.test(portal.pathname) && atlassianItem(provider, portal) === key) {
+        portalUrl = portal.origin + portal.pathname;
+      }
       approvals = (await offsetPages(base, request + '/approval', token, { limit: 50 })).map(row => ({
         id: row.id, name: row.name, decision: row.finalDecision, occurredAt: toEpoch(row.completedDate?.epochMillis ?? row.completedDate?.iso8601),
       }));
@@ -240,7 +246,7 @@ export function createWorkManagement({ fetchImpl = fetch } = {}) {
       ...relevantApprovals.map(row => '결재: ' + (statusOnly ? '' : (row.name || '승인 요청') + ' · ') + (row.decision || '미결정')),
       ...notes.filter(row => withinPeriod(row.at, period)).map(row => (row.at || '') + ' 댓글: ' + row.text)].filter(Boolean).join('\n');
     return { title, text, url: site.url + '/browse/' + key, version: versionOf([key, fields.updated, text, progress, relevantApprovals]),
-      metadata: { status: progress.status, progress, modifiedAt: fields.updated || null, approvals: relevantApprovals, resolution } };
+      metadata: { status: progress.status, progress, modifiedAt: fields.updated || null, approvals: relevantApprovals, resolution, ...(portalUrl && { portalUrl }) } };
   }
 
   async function confluenceRead(token, site, id) {

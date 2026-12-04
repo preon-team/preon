@@ -6,6 +6,30 @@ import trainingSimulations from './training-simulations.css?inline';
 
 const scopedStyles = css => css.replaceAll(':root', ':host').replace(/(^|[{}])(\s*)body(?=\s*\{)/g, '$1$2:host');
 
+export async function mountPreonSimulation(host, { id, mode, signal }) {
+  const { openTrainingSimulation } = await import('./air-premia-ui.js');
+  if (signal.aborted) return () => {};
+  const scope = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  const style = new CSSStyleSheet();
+  style.replaceSync(scopedStyles(baseStyles) + '\n' + airPremiaTheme + '\n' + trainingSimulations);
+  scope.adoptedStyleSheets = [style];
+  const panel = document.createElement('div');
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'btn btn-primary';
+  trigger.textContent = '실습 화면 열기';
+  panel.append(trigger);
+  scope.replaceChildren(panel);
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const open = () => openTrainingSimulation(panel, id, escape, trigger, mode);
+  trigger.addEventListener('click', open, { signal });
+  open();
+  return () => {
+    panel.querySelector('dialog[open]')?.close();
+    scope.replaceChildren();
+  };
+}
+
 export async function mountPreonOjt(host, { variant, ojtCode, signal, preview, practiceOnly }) {
   const runtime = variant === 'admin' ? await import('./app.js') : await import('./learner.js');
   if (signal.aborted) return () => {};

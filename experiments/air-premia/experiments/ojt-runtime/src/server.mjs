@@ -19,7 +19,7 @@ import { createStorageApps } from './storage-apps.mjs';
 import { createTypeform } from './typeform.mjs';
 import { createSlackPoller } from './slack-poll.mjs';
 import { importDemoTask } from './demo-task.mjs';
-import { createDemoCourse, publishDemoCourse } from './demo-course.mjs';
+import { createAirPremiaCourse, createDemoCourse, publishDemoCourse } from './demo-course.mjs';
 import { createGeminiMentor, validateGeminiKey } from './gemini-mentor.mjs';
 import { handleAuthoring, getPublishedBundle, saveAuthoringInput } from '../vendor/authoring/server.mjs';
 import { importAuthoringPublication } from './authoring-bridge.mjs';
@@ -193,7 +193,75 @@ export async function createApp(options = {}) {
   };
   const localSlackTestEnabled = !env.PUBLIC_URL && ['127.0.0.1', '::1', 'localhost'].includes(host) && /^[CG][A-Z0-9]+$/.test(env.OJT_TEST_SLACK_CHANNEL || '');
   const localSlackTest = connection => localSlackTestEnabled && connection.id === findDemoSlackConnection()?.id;
+  const realAirPremia = airPremia && env.OJT_AIR_PREMIA_REAL === 'true';
+  const practiceOrigin = httpsPublicOrigin(env.PUBLIC_URL) || (localMvp && /^http:\/\/127\.0\.0\.1:\d{4,5}$/.test(env.GOOGLE_LOCAL_ORIGIN || '') ? env.GOOGLE_LOCAL_ORIGIN : null);
+  async function prepareAirPremiaLesson(assignment, item, task) {
+    const tools = task.lessonTools || {};
+    const links = [];
+    if (tools.gmail) links.push({ label: '가상 회신 작성 · Gmail', url: 'https://mail.google.com/mail/u/0/#drafts' });
+    if (tools.calendar) links.push({ label: '교육 일정 작성 · Google Calendar', url: 'https://calendar.google.com/calendar/' });
+    for (const simulation of tools.simulations || []) {
+      if (practiceOrigin) links.push({ label: simulation.label, url: practiceOrigin + '/employee/practice/' + simulation.id + '?mode=' + simulation.mode });
+    }
+    if (!realAirPremia) return { links, workResources: [] };
+    const email = mailAddress(assignment.learnerId);
+    if (!email || !/^[UW][A-Z0-9]+$/.test(item.actorId || '') || assignment.slackUserId !== item.actorId) {
+      reject(409, '지정한 Slack 입사자와 별도의 Google 교육 실습자 계정을 확인해 주세요.');
+    }
+    const installId = authorizedApps()['google-training']?.installId;
+    if (!installId) reject(409, '관리자 설정에서 Google 교육 운영 계정을 먼저 연결해 주세요.');
+    if (tools.notion) {
+      const connection = store.list('connections', companyId).find(row => row.provider === 'notion' &&
+        row.status === 'active' && row.approved?.disclose && row.approved?.read &&
+        row.resourceIds?.length === 1 && /^[a-f0-9]{32}$/i.test(row.resourceIds[0]));
+      if (!connection) reject(409, '입사자가 열람할 Notion 교육 페이지를 연결해 주세요.');
+      await connectors.read(connection, connection.resourceIds[0]);
+      const guide = store.get('settings', 'air-premia-notion-guide', companyId);
+      const url = guide?.connectionId === connection.id ? guide.guide.url : 'https://www.notion.so/' + connection.resourceIds[0];
+      links.push({ label: '공통교육 참고 페이지 · Notion', url });
+    }
+    if (tools.jira) {
+      const issue = store.list('connections', companyId).find(row => row.provider === 'jira-service-management' &&
+        row.status === 'active' && row.approved?.read && row.approved?.disclose &&
+        row.resourceIds?.length === 1 && store.get('capabilities', row.id, companyId)?.sourceRead);
+      const site = URL.parse(issue?.sourceLocation || '');
+      const key = issue?.resourceIds[0].split(':').at(-1);
+      if (!site || site.protocol !== 'https:' || site.port || site.username || site.password ||
+        !/^[a-z0-9-]+\.atlassian\.net$/.test(site.hostname) || !/^[A-Z][A-Z0-9_]*-\d+$/.test(key || '')) {
+        reject(409, '입사자가 볼 수 있는 Jira Service Management 교육 요청을 먼저 연결해 주세요.');
+      }
+      const resource = await connectors.read(issue, issue.resourceIds[0]);
+      const portal = URL.parse(resource.metadata?.portalUrl || '');
+      const portalRoot = portal?.origin === site.origin && /^\/servicedesk\/customer\/portal\/\d+\//.test(portal.pathname)
+        ? portal.origin + portal.pathname.replace(/\/[^/]+\/?$/, '') : null;
+      links.push({ label: '교육용 지원 요청·상태 확인 · Jira', url: portalRoot ? portal.href : site.origin + '/browse/' + key });
+      if (task.code === 'OJT-19' && portalRoot) links.push({ label: '교육용 IT 지원 요청 열기 · Jira', url: portalRoot });
+    }
+    const token = await documents.token(installId);
+    let materials = store.get('settings', 'air-premia-materials', companyId)?.materials;
+    if (!materials?.folders?.[4]?.id) {
+      materials = await trainingGoogle.prepare(token, []);
+      store.put('settings', { id: 'air-premia-materials', companyId, materials });
+    }
+    const files = await trainingGoogle.lessonWorkspace(token, materials, email, assignment.id, task);
+    const resources = await Promise.all([files.doc, files.sheet].filter(Boolean).map(async resourceId => {
+      const id = createHash('sha256').update(JSON.stringify([companyId, assignment.id, item.code, resourceId])).digest('hex');
+      const connection = { id, companyId, provider: 'google', name: task.title + ' 작업본', status: 'active',
+        documentInstallId: installId, resourceIds: [resourceId], approved: { read: true, transform: false, ai: false, disclose: false } };
+      const capabilities = await connectors.probe(connection);
+      if (!capabilities.practiceRead) reject(409, '생성한 Google 작업본의 읽기 권한을 확인해 주세요.');
+      return { connection, capabilities, resourceId };
+    }));
+    store.transaction(() => {
+      for (const { connection, capabilities } of resources) {
+        store.put('connections', connection);
+        store.put('capabilities', { ...capabilities, id: connection.id, companyId, connectionId: connection.id });
+      }
+    });
+    return { links: [...files.resources, ...links], workResources: resources.map(({ connection, resourceId }) => ({ connectionId: connection.id, resourceId })) };
+  }
   const runtime = createRuntime({ store, connectors, ai, quizzes, enqueue: jobs.enqueue, readMicrosoftHandoff, readWorkProgress, localSlackTest,
+    prepareLessonWorkspace: prepareAirPremiaLesson,
     readTrainingWork: async training => trainingGoogle.mentorEvidence(await documents.token(training.installId), training),
     learnerOrigin: supabase && env.PUBLIC_URL, learnerPath: mountPath ? '/employee/ojt' : '/learner',
     featureEnabled, demoCardDelayMs: options.demoCardDelayMs, verifyPublication: ref => {
@@ -338,6 +406,8 @@ export async function createApp(options = {}) {
   }
   function overview() {
     runtime.reconcile(companyId);
+    const sequentialCourse = airPremia && createAirPremiaCourse(store, companyId);
+    const apps = authorizedApps();
     const tasks = store.list('tasks', companyId);
     const assignments = store.list('assignments', companyId);
     const events = store.list('events', companyId);
@@ -349,6 +419,8 @@ export async function createApp(options = {}) {
       companyId, catalog: CATALOG, progressProviders, projects: store.list('projects', companyId), tasks,
       companyApps: store.get('settings', 'company-apps', companyId)?.providers || [],
       ...(airPremia && { airPremia: { selected: selectedTrainingPrograms(), preparing: preparingTraining,
+        sequentialCourseId: sequentialCourse.id,
+        sequenceSetup: sequenceSetup(apps),
         pilot: pilot ? { status: pilot.status, completed: pilot.completed, total: pilot.items.length,
           pendingReview: pilot.items.some(item => item.status === 'manual_pending') } : null,
         slackChannelSetup: env.AIR_PREMIA_SLACK_AUTO_CHANNEL === 'true' && !env.AIR_PREMIA_SLACK_CHANNEL_ID,
@@ -358,7 +430,7 @@ export async function createApp(options = {}) {
       quizAttempts: store.list('educationQuizAttempts', companyId).map(({ assignmentId, code, unitIndex, correct, total, passed, updatedAt }) =>
         ({ assignmentId, code, unitIndex, correct, total, passed, updatedAt })),
       gaps: store.list('gaps', companyId), assignments, demoCourses: store.list('demoCourses', companyId),
-      connections: store.list('connections', companyId).filter(projectConnection).map(publicConnection), authorizedApps: authorizedApps(),
+      connections: store.list('connections', companyId).filter(projectConnection).map(publicConnection), authorizedApps: apps,
       jobs: store.list('jobs', companyId).slice(-100).map(({ payload, result, ...j }) => j),
       events: events.filter((e, index) => e.status === 'manual_pending' || index >= events.length - 30).map(({ text, evidence, ...e }) => e),
       readiness,
@@ -380,6 +452,40 @@ export async function createApp(options = {}) {
     const connection = findDemoSlackConnection();
     if (!connection) reject(409, 'Slack 테스트 채널을 먼저 연결해 주세요.');
     return connection;
+  }
+  function sequenceSetup(apps = authorizedApps()) {
+    const channel = findDemoSlackConnection();
+    const problems = [];
+    if (!featureEnabled('practice') || !featureEnabled('manualReview')) {
+      problems.push('회사 설정에서 실습 과제와 담당자 직접 평가를 켜 주세요.');
+    }
+    if (!channel) problems.push('Slack 비공개 교육 채널을 먼저 연결해 주세요.');
+    const recipient = realAirPremia && channel ? configuredSequenceRecipient(channel, apps) : null;
+    if (realAirPremia) {
+      if (!recipient) {
+        problems.push('지정된 Slack 실습자와 Google 실습자 계정을 확인해 주세요.');
+      }
+      if (!apps['google-training']?.installId) problems.push('Google 교육 운영 계정을 연결해 주세요.');
+    }
+    return {
+      ready: !problems.length, problems,
+      channel: channel ? { label: channel.sourceLabel || channel.name || '비공개 교육 채널', id: channel.trainingResourceId } : null,
+      recipient: recipient?.slackUserId || null,
+      requiresRecipientEmail: Boolean(realAirPremia && recipient && !recipient.email),
+    };
+  }
+  function configuredSequenceRecipient(channel, apps) {
+    const slackUserId = env.AIR_PREMIA_SLACK_LEARNER_ID;
+    const email = mailAddress(env.AIR_PREMIA_GOOGLE_LEARNER_EMAIL);
+    if (slackUserId) return /^[UW][A-Z0-9]+$/.test(slackUserId) ? { slackUserId, email } : null;
+    const previous = store.list('assignments', companyId).findLast(assignment => assignment.airPremiaPilot &&
+      assignment.status !== 'revoked' && /^[UW][A-Z0-9]+$/.test(assignment.slackUserId || '') &&
+      assignment.items?.some(item => item.code === 'OJT-16' && item.connectionId === channel.id &&
+        item.delivery?.status === 'sent' && item.resourceId?.startsWith(channel.trainingResourceId + ':')));
+    const item = previous?.items.find(row => row.code === 'OJT-16' && row.connectionId === channel.id);
+    const training = item && store.get('tasks', item.taskId, companyId)?.googleTraining;
+    return training?.folderId && training.installId === apps['google-training']?.installId
+      ? { slackUserId: previous.slackUserId, email, training } : null;
   }
   async function session(req) {
     const id = req.headers.cookie?.split(';').map(x => x.trim()).find(x => x.startsWith('gcs_session='))?.slice(12);
@@ -1305,6 +1411,40 @@ export async function createApp(options = {}) {
         if (path === '/api/demo/courses' && method === 'POST') {
           const input = await body(req);
           return json(res, 201, createDemoCourse(store, companyId, input.markdown));
+        }
+        if (airPremia && path === '/api/air-premia/sequential-assignment' && method === 'POST') {
+          const input = await body(req);
+          if (input.confirmed !== true) reject(400, '교육 자료와 비공개 Slack 채널을 확인해 주세요.');
+          ensureFeature('practice');
+          ensureFeature('manualReview');
+          const schedule = trainingSchedule(input.schedule);
+          const setup = sequenceSetup();
+          if (!setup.ready) reject(409, setup.problems[0]);
+          const connection = demoSlackConnection();
+          if (input.channelId && input.channelId !== connection.trainingResourceId) {
+            reject(409, '교육 채널이 바뀌었어요. 수신 위치를 다시 확인해 주세요.');
+          }
+          const actorId = await connectors.demoLearner(connection, connection.trainingResourceId);
+          let learnerId = '에어프레미아 교육용 입사자';
+          if (realAirPremia) {
+            const recipient = configuredSequenceRecipient(connection, authorizedApps());
+            if (!recipient || actorId !== recipient.slackUserId) {
+              reject(409, '현재 교육 채널에 있는 Slack 입사자가 교육용 계정과 일치하는지 확인해 주세요.');
+            }
+            const suppliedEmail = mailAddress(input.learnerEmail);
+            if (input.learnerEmail !== undefined && !suppliedEmail) reject(400, 'Google 실습자 이메일을 확인해 주세요.');
+            if (recipient.email && suppliedEmail && recipient.email !== suppliedEmail) reject(409, '등록된 Google 실습자 이메일과 일치해야 해요.');
+            learnerId = recipient.email || suppliedEmail || (recipient.training && await trainingGoogle.approvedLessonRecipient(
+              await documents.token(recipient.training.installId), recipient.training.folderId));
+            if (!learnerId || learnerId === mailAddress(env.AIR_PREMIA_GOOGLE_TRAINING_EMAIL)) {
+              reject(409, 'Google 운영 계정과 다른 실습자 이메일을 입력해 주세요.');
+            }
+          }
+          const course = createAirPremiaCourse(store, companyId);
+          publishDemoCourse(store, companyId, course.id, connection);
+          const assignment = await runtime.assign(companyId, { learnerId, slackUserId: actorId, schedule },
+            connection.trainingResourceId, course.id);
+          return json(res, 202, { assignmentId: assignment.id });
         }
         const demoCourseAction = path.match(/^\/api\/demo\/courses\/(course-demo-[a-f0-9]{32})\/(publish|assign)$/);
         if (demoCourseAction && method === 'POST') {

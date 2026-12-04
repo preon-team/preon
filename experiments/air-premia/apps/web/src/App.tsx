@@ -22,7 +22,9 @@ import { EmployeeJourneyView } from "./views/EmployeeJourneyView";
 import { EmployeeLearningView } from "./views/EmployeeLearningView";
 import { EmployeePreboardingView } from "./views/EmployeePreboardingView";
 import { EmployeeProfileView } from "./views/EmployeeProfileView";
+import { EmployeeAirportView } from "./views/EmployeeAirportView";
 import { EmployeeSpaceView } from "./views/EmployeeSpaceView";
+import { EmployeeWorkPracticeView } from "./views/EmployeeWorkPracticeView";
 import { PreviewRoleView } from "./views/PreviewRoleView";
 
 // Validate shared workspace contract binding at boot.
@@ -45,6 +47,8 @@ export function App() {
             <Route path="preboarding" element={<EmployeePreboardingView />} />
             <Route path="journey" element={<EmployeeJourneyView />} />
             <Route path="space" element={<EmployeeSpaceView />} />
+            <Route path="space/airport" element={<EmployeeAirportView />} />
+            <Route path="practice/:system" element={<EmployeeWorkPracticeView />} />
             <Route
               path="space/auditorium"
               element={<EmployeeAuditoriumView />}

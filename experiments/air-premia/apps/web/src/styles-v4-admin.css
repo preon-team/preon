@@ -1016,6 +1016,21 @@
   box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.16);
 }
 
+.v4-air-aud-preview {
+  aspect-ratio: 16 / 9;
+}
+
+.v4-air-aud-preview .v4-aud-preview-bg {
+  object-fit: fill;
+}
+
+.v4-air-aud-preview .v4-aud-preview-led {
+  left: 25.84%;
+  top: 20.3%;
+  width: 48.15%;
+  height: 41.66%;
+}
+
 .v4-aud-led-top {
   display: flex;
   align-items: center;

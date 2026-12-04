@@ -144,6 +144,76 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
     if (sheet) resources.push({ label: '분석 작업본 · Google Sheets', url: 'https://docs.google.com/spreadsheets/d/' + sheet + '/edit' });
     return { folderId, doc, sheet, resources };
   }
+
+  async function lessonWorkspace(token, materials, learnerEmail, assignmentId, task) {
+    const owner = (await verifyAccount(token)).toLowerCase();
+    if (!practiceEmail.test(learnerEmail || '') || learnerEmail === owner) {
+      throw trainingError('별도의 Google 실습자 계정을 설정해 주세요.');
+    }
+    const parentId = materials.folders?.[4]?.id;
+    if (!fileId.test(parentId || '')) throw trainingError('Google 제출 폴더를 다시 준비해 주세요.');
+    const key = createHash('sha256').update(JSON.stringify([assignmentId, learnerEmail])).digest('hex').slice(0, 24);
+    const folderId = await item(token, 'course-' + key, '에어프레미아 OJT · 입사자 작업본', folderMime, parentId);
+    const permissionsUrl = drive + '/' + folderId + '/permissions';
+    const permissions = await request(token, permissionsUrl, { query: { fields: 'nextPageToken,permissions(type,role,emailAddress)' } });
+    if (permissions.nextPageToken || !Array.isArray(permissions.permissions) ||
+      permissions.permissions.some(permission => permission.type !== 'user' ||
+        ![owner, learnerEmail].includes(permission.emailAddress?.toLowerCase()))) {
+      throw trainingError('교육 운영자와 해당 입사자만 폴더에 접근할 수 있어야 해요.');
+    }
+    if (!permissions.permissions.some(permission => permission.role === 'writer' && permission.emailAddress?.toLowerCase() === learnerEmail)) {
+      await request(token, permissionsUrl, { method: 'POST', query: { sendNotificationEmail: 'false' },
+        payload: { type: 'user', role: 'writer', emailAddress: learnerEmail } });
+    }
+    const name = task.code + ' · ' + task.title;
+    const suffix = key + '-' + task.code;
+    const doc = await item(token, 'lesson-doc-' + suffix, name + ' 작업본', documentMime, folderId);
+    const draft = await request(token, docs + '/' + doc);
+    const content = draft.body?.content;
+    if (!Array.isArray(content)) throw trainingError('입사자 작업본 상태를 확인할 수 없어요.');
+    const blank = content.every(row => row.sectionBreak || row.paragraph?.elements?.every(element =>
+      !element.textRun?.content?.trim() && !element.inlineObjectElement));
+    if (blank) {
+      if (!draft.revisionId) throw trainingError('작업본 버전을 확인할 수 없어요.');
+      const guide = (task.practiceSteps || []).map((step, index) => (index + 1) + '. ' + step.instruction).join('\n');
+      const text = [name, task.learnerBrief, guide, task.starter?.template].filter(Boolean).join('\n\n');
+      await request(token, docs + '/' + doc + ':batchUpdate', { method: 'POST',
+        payload: { writeControl: { requiredRevisionId: draft.revisionId }, requests: [{ insertText: { location: { index: 1 }, text } }] } });
+    }
+    const resources = [
+      { label: '과제 작업본 · Google Docs', url: 'https://docs.google.com/document/d/' + doc + '/edit' },
+      { label: '내 과제 폴더 · Google Drive', url: 'https://drive.google.com/drive/folders/' + folderId },
+    ];
+    let sheet;
+    if (task.lessonTools?.sheet?.length) {
+      sheet = await item(token, 'lesson-sheet-' + suffix, name + ' 실습 표', sheetMime, folderId);
+      const range = sheets + '/' + sheet + '/values/A1:K30';
+      const existing = await request(token, range);
+      if (!existing.values?.length) {
+        await request(token, range, { method: 'PUT', query: { valueInputOption: 'RAW' }, payload: { values: task.lessonTools.sheet } });
+      }
+      resources.push({ label: '분석·정리 작업본 · Google Sheets', url: 'https://docs.google.com/spreadsheets/d/' + sheet + '/edit' });
+    }
+    return { folderId, doc, sheet, resources };
+  }
+
+  async function approvedLessonRecipient(token, folderId) {
+    if (!fileId.test(folderId || '')) throw trainingError('이전 배정의 교육 폴더를 확인해 주세요.');
+    const owner = (await verifyAccount(token)).toLowerCase();
+    const result = await request(token, drive + '/' + folderId + '/permissions', {
+      query: { fields: 'nextPageToken,permissions(type,role,emailAddress)' },
+    });
+    const permissions = result.permissions;
+    const editors = Array.isArray(permissions) ? permissions.filter(permission =>
+      permission.type === 'user' && permission.role === 'writer' && permission.emailAddress?.toLowerCase() !== owner) : [];
+    const recipient = editors[0]?.emailAddress?.toLowerCase();
+    if (result.nextPageToken || editors.length !== 1 || !practiceEmail.test(recipient || '') ||
+      !permissions.some(permission => permission.type === 'user' && permission.role === 'owner' && permission.emailAddress?.toLowerCase() === owner) ||
+      permissions.some(permission => permission.type !== 'user' || ![owner, recipient].includes(permission.emailAddress?.toLowerCase()))) {
+      throw trainingError('이전 교육 폴더에서 운영자와 실습자 한 명의 공유 권한을 확인해 주세요.');
+    }
+    return recipient;
+  }
   async function inspect(token, { folderId, doc, sheet }, learnerEmail) {
     const account = (await verifyAccount(token)).toLowerCase();
     if (![folderId, doc, sheet].every(id => fileId.test(id || ''))) throw trainingError('실습 파일과 폴더를 확인해 주세요.');
@@ -293,6 +363,6 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
     return [{ id: 'gmail', label: '교육 담당자에게 지정 보고서 링크가 도착했어요', met: submitted },
       { id: 'calendar', label: '입사자가 교육 계정만 포함한 30분 회의를 만들었어요', met: scheduled }];
   }
-  return { prepare, learnerSpace, inspect, mentorEvidence, reference, sendTrainingMail, reserveTrainingSlot, checkComms,
+  return { prepare, learnerSpace, lessonWorkspace, approvedLessonRecipient, inspect, mentorEvidence, reference, sendTrainingMail, reserveTrainingSlot, checkComms,
     prepareWordCopy, sendSelfAssignmentMail };
 }

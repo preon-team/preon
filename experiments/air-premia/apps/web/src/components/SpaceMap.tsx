@@ -20,7 +20,7 @@ import {
   type SpaceRoom,
 } from "../demo/spaceMap";
 
-const OFFICE_ASPECT = 16 / 9;
+const OFFICE_ASPECT = 1672 / 941;
 const MIN_ZOOM = 0.85;
 const MAX_ZOOM = 2.2;
 
@@ -344,7 +344,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
         >
           {/* LAYER 1: Original Semi-Photorealistic Isometric Office (aspect ratio locked) */}
           <img
-            src="/media/hanbit-office.jpg"
+            src="/media/air-spaces/hq.png"
             alt="에어프레미아 2.5D 가상 오피스 건축 아이소메트릭 전경"
             className="vo-env-image vo-env-image-v31"
             draggable={false}
@@ -496,7 +496,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
             <button
               type="button"
               className={`vo-auditorium-portal ${enteringPortal ? "vo-portal-active" : ""}`}
-              style={{ left: "51.8%", top: "36.2%", zIndex: 102 }}
+              style={{ left: "63%", top: "43%", zIndex: 102 }}
               onClick={(ev) => {
                 ev.stopPropagation();
                 onEnterAuditoriumPortal();

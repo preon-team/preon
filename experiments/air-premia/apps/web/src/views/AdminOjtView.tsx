@@ -6,7 +6,7 @@ export function AdminOjtView() {
     <div className="air-ojt-page">
       <AirOjtHero
         title="공통 OJT 운영"
-        description="업무앱을 연결하고, 자료를 등록해 입사자에게 실습을 배정하세요."
+        description="교육자료를 만들고, 실습을 배정하고, 입사자가 넘긴 결과를 검토하세요."
       />
       <OjtRuntimePane variant="admin" />
     </div>
