@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CATALOG } from './catalog.mjs';
+import { AIR_PREMIA_COURSE_TITLE, AIR_PREMIA_LESSONS } from './air-premia-course.mjs';
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 const plain = text => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/[*_`]/g, '').trim();
@@ -67,6 +68,34 @@ export function createDemoCourse(store, companyId, markdown) {
     });
     store.audit(companyId, 'demo.course_drafted', { demoCourseId: id, count: taskIds.length });
     return store.put('demoCourses', { id, companyId, formatVersion: 2, status: 'draft', taskIds });
+  });
+}
+
+export function createAirPremiaCourse(store, companyId) {
+  return store.transaction(() => {
+    const fingerprint = createHash('sha256').update(JSON.stringify(AIR_PREMIA_LESSONS)).digest('hex');
+    const existing = store.list('demoCourses', companyId).find(course => course.sequential);
+    if (existing && (existing.status !== 'draft' || existing.fingerprint === fingerprint)) return existing;
+    const id = existing?.id || 'course-demo-' + fingerprint.slice(0, 32);
+    const taskIds = AIR_PREMIA_LESSONS.map(lesson => {
+      const taskId = id + '-' + lesson.code;
+      const reference = { evidenceId: taskId + '-source', resourceId: lesson.code, version: '1' };
+      store.put('evidence', { id: reference.evidenceId, companyId, resourceId: lesson.code, version: '1',
+        title: lesson.source.label, url: lesson.source.url, text: lesson.scenario, status: 'collected' });
+      store.put('tasks', {
+        id: taskId, companyId, demoCourseId: id, mode: 'demo', reviewMode: 'manual', code: lesson.code,
+        title: lesson.title, version: 1, status: 'draft', learnerBrief: lesson.scenario, lessonTools: lesson.tools,
+        sourceRefs: [reference], trainingLinks: [lesson.source],
+        practiceSteps: lesson.steps.map(step => ({ ...step, sourceRefs: [reference] })),
+        starter: { template: lesson.starter, containsAnswer: false },
+        roles: [{ role: '검토자', trigger: 'report', text: '중간 보고를 받았어요. 근거 링크와 수정할 내용을 남겨 주세요.', sourceRefs: [reference] }],
+        rubric: [{ id: lesson.code + '-review', label: lesson.check, sourceRefs: [reference] }],
+        handoff: { action: 'message', pattern: '최종 인계', signal: '최종 인계', receiver: lesson.receiver, requiresBody: true, reportBeforeHandoff: true },
+        disclosure: { approved: false },
+      });
+      return taskId;
+    });
+    return store.put('demoCourses', { id, companyId, title: AIR_PREMIA_COURSE_TITLE, sequential: true, fingerprint, formatVersion: 2, status: 'draft', taskIds });
   });
 }
 

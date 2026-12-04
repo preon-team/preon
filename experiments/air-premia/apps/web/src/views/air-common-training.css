@@ -1,0 +1,45 @@
+.air-training {
+  --training-ink: #182a43;
+  --training-muted: #465a74;
+  display: grid;
+  gap: 1.35rem;
+  width: min(100%, 70rem);
+  margin: auto;
+  color: var(--training-ink);
+  word-break: keep-all;
+}
+.air-training-hero { padding: clamp(1rem, 4vw, 2.35rem); border: 1px solid #e1d7cd; border-radius: 1.1rem; background: #faf4ee; }
+.air-training-hero h1 { margin: .55rem 0 .45rem; font-size: clamp(1.75rem, 3.6vw, 2.45rem); letter-spacing: -.04em; }
+.air-training-hero p, .air-training-section > p { margin: .28rem 0 .7rem; line-height: 1.56; color: var(--training-muted); }
+.air-training .air-training-note { margin-bottom: 0; font-size: .9rem; }
+.air-training h2, .air-training h3 { margin: 0; letter-spacing: -.024em; }
+.air-training-heading, .air-training-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: .65rem; }
+.air-training-heading strong { padding: .32rem .6rem; border-radius: .5rem; background: #ecf1f7; font-size: .91rem; }
+.air-case-grid, .air-handoff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.air-case, .air-handoff-form, .air-dispatch { min-width: 0; padding: clamp(.85rem, 2.5vw, 1.3rem); border: 1px solid #d7e0eb; border-radius: .95rem; background: #fff; }
+.air-case { display: flex; flex-direction: column; gap: .7rem; }
+.air-case p, .air-case-feedback p { margin: .15rem 0; line-height: 1.52; }
+.air-case > p { color: var(--training-muted); }
+.air-case form { display: grid; gap: .65rem; justify-items: start; }
+.air-case fieldset { margin: 0; border: 0; padding: 0; min-width: 0; display: grid; gap: .35rem; width: 100%; }
+.air-case legend { padding: 0; margin-bottom: .42rem; font-weight: 750; }
+.air-case label { display: flex; align-items: baseline; gap: .5rem; padding: .55rem .65rem; border-radius: .55rem; border: 1px solid #dce4ef; font-size: .95rem; line-height: 1.42; }
+.air-case label:has(:checked) { border-color: #8babc9; background: #eef5fb; }
+.air-case input { accent-color: #284d7e; margin: 0; }
+.air-case footer { display: grid; gap: .2rem; margin-top: auto; border-top: 1px solid #dce4ef; padding-top: .64rem; color: var(--training-muted); font-size: .85rem; }
+.air-case-feedback { padding: .65rem .75rem; margin: 0; border-radius: .55rem; color: #79421d; background: #fff0df; line-height: 1.48; }
+.air-case-feedback.is-correct { color: #175840; background: #e9f5ef; }
+.air-case-example { padding-top: .45rem; }
+.air-dispatch { background: #192a43; color: #fff; }
+.air-dispatch > p { margin: 0 0 .4rem; color: #ffcca3; font-weight: 730; }
+.air-dispatch h3 { font-size: 1.65rem; }
+.air-dispatch dl { margin: .8rem 0 0; }
+.air-dispatch dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .65rem; padding: .62rem 0; border-top: 1px solid #ffffff33; }
+.air-dispatch dt { color: #bed0e7; }
+.air-dispatch dd { margin: 0; }
+.air-handoff-form { display: grid; gap: .7rem; }
+.air-handoff-form label { display: grid; gap: .25rem; font-weight: 700; }
+.air-handoff-form label span { color: var(--training-muted); font-size: .87rem; }
+.air-handoff-form select, .air-handoff-form textarea { padding: .5rem .65rem; border: 1px solid #bdcbdc; border-radius: .5rem; background: #fff; color: var(--training-ink); font: inherit; font-weight: 450; width: 100%; }
+.air-training-links { margin-top: 0; padding-bottom: 1.3rem; }
+@media (max-width: 700px) { .air-case-grid, .air-handoff-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,65 @@
+.air-arrival {
+  display: grid;
+  grid-template-columns: minmax(17rem, .84fr) minmax(0, 1.16fr);
+  align-items: stretch;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  padding: clamp(1rem, 3vw, 2.5rem);
+  border: 1px solid #d5deea;
+  border-radius: 1.25rem;
+  background: #fff;
+  color: #15253e;
+}
+.air-arrival,
+.gc-arrival-step .gc-onboarding-plan {
+  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.air-arrival-info { align-self: center; min-width: 0; }
+.air-arrival-info h1 { margin: 0 0 .95rem; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 760; letter-spacing: -.035em; }
+.air-arrival-facts { display: grid; gap: 0; margin: 0 0 1.2rem; }
+.air-arrival-facts > div {
+  display: grid;
+  grid-template-columns: 4.7rem minmax(0, 1fr);
+  gap: .8rem;
+  padding: .72rem 0;
+  border-bottom: 1px solid #dfe6ef;
+}
+.air-arrival-facts dt { color: #425773; font-weight: 690; }
+.air-arrival-facts dd { display: grid; gap: .23rem; margin: 0; font-size: 1rem; line-height: 1.45; }
+.air-arrival-facts dd strong { font-size: 1.17rem; font-weight: 760; color: #122440; }
+.air-arrival-facts address { color: #324868; font: inherit; }
+.air-arrival-note { margin: .8rem 0 0; color: #465c78; font-size: .88rem; line-height: 1.55; }
+.air-arrival-map-card { display: grid; min-width: 0; grid-template-rows: auto 1fr auto; overflow: hidden; border: 1px solid #cddaea; border-radius: .9rem; background: #f8fafc; }
+.air-arrival-map-heading,
+.air-arrival-map-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; padding: .7rem .9rem; color: #425773; font-size: .88rem; }
+.air-arrival-map-heading h2 { margin: 0; color: #142943; font-size: 1rem; font-weight: 760; }
+.air-map-frame { position: relative; min-width: 0; }
+.air-arrival-map { display: block; width: 100%; height: 100%; min-height: 22rem; border: 0; background: #f2efe9; }
+.air-map-loading { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; color: #526279; pointer-events: none; }
+.air-map-views { position: absolute; top: .65rem; left: .65rem; display: flex; gap: .2rem; padding: .18rem; border: 1px solid #d5dce5; border-radius: .58rem; background: #fff; box-shadow: 0 2px 8px #14294325; }
+.air-map-reset { padding: .4rem .65rem; border: 0; border-radius: .4rem; background: transparent; color: #344960; font-family: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
+.air-map-reset[aria-pressed="true"] { background: #e8f0f7; color: #132b46; }
+.air-map-pin {
+  display: grid;
+  gap: .15rem;
+  padding: .4rem .65rem;
+  border: 2px solid #fff;
+  border-radius: .62rem;
+  background: #182841;
+  color: #fff;
+  font: 650 .82rem/1.25 "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 12px #1728404d;
+}
+.air-map-pin::after { content: ""; position: absolute; top: 100%; left: calc(50% - 6px); border: 6px solid transparent; border-top-color: #182841; }
+.air-map-pin span { color: #ffceac; }
+.air-arrival-map-empty { padding: .9rem; }
+.gc-arrival-step .gc-onboarding-plan { margin-top: 1.25rem; }
+.gc-arrival-step .gc-plan-details { color: #263f5e; }
+.gc-arrival-step .gc-plan-details li { line-height: 1.6; }
+
+@media (max-width: 720px) {
+  .air-arrival { grid-template-columns: minmax(0, 1fr); }
+  .air-arrival-map { min-height: 17rem; }
+}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAirPremiaGoogle } from '../src/air-premia-google.mjs';
 import { prepareAirPremiaNotion } from '../src/air-premia-notion.mjs';
+import { AIR_PREMIA_LESSONS } from '../src/air-premia-course.mjs';
 
 test('Google provisions the synthetic training hierarchy and reuses the files on retry', async () => {
   const files = new Map();
@@ -61,9 +62,34 @@ test('Google provisions the synthetic training hierarchy and reuses the files on
   documents.set(space.doc, 'A synthetic learner report');
   sheets.set(space.sheet, [['=SUM(E2:E9)']]);
   assert.deepEqual((await google.inspect('synthetic-token', space, learner)).map(check => check.met), [true, true, true, true]);
+  const first = AIR_PREMIA_LESSONS[0];
+  const firstWorkspace = await google.lessonWorkspace('synthetic-token', materials, learner, 'course-assignment', {
+    ...first, learnerBrief: first.scenario, starter: { template: first.starter }, practiceSteps: first.steps, lessonTools: first.tools,
+  });
+  assert.ok(firstWorkspace.doc);
+  assert.equal(firstWorkspace.sheet, undefined);
+  assert.match(documents.get(firstWorkspace.doc), /질문을 만들고/);
+  assert.deepEqual(permissions.get(firstWorkspace.folderId).map(permission => permission.emailAddress), [email, learner]);
+  assert.equal(await google.approvedLessonRecipient('synthetic-token', firstWorkspace.folderId), learner);
+  await assert.rejects(() => google.approvedLessonRecipient('synthetic-token', materials.folders[4].id), { status: 409 });
+  documents.set(firstWorkspace.doc, 'Learner edits');
+  const sixteenth = AIR_PREMIA_LESSONS[15];
+  const analysisTask = { ...sixteenth, learnerBrief: sixteenth.scenario, lessonTools: sixteenth.tools };
+  const analysisWorkspace = await google.lessonWorkspace('synthetic-token', materials, learner, 'course-assignment', analysisTask);
+  assert.equal(analysisWorkspace.folderId, firstWorkspace.folderId);
+  assert.notEqual(analysisWorkspace.doc, firstWorkspace.doc);
+  assert.equal(sheets.get(analysisWorkspace.sheet)[1][1], '수하물');
+  await google.lessonWorkspace('synthetic-token', materials, learner, 'course-assignment', {
+    ...first, learnerBrief: first.scenario, starter: { template: first.starter }, practiceSteps: first.steps, lessonTools: first.tools,
+  });
+  assert.equal(documents.get(firstWorkspace.doc), 'Learner edits');
+  assert.equal(files.size, 16);
+  permissions.get(firstWorkspace.folderId).push({ type: 'anyone', role: 'reader' });
+  await assert.rejects(() => google.approvedLessonRecipient('synthetic-token', firstWorkspace.folderId), { status: 409 });
+  await assert.rejects(() => google.lessonWorkspace('synthetic-token', materials, learner, 'course-assignment', analysisTask), /해당 입사자만/);
   account = 'unexpected@example.invalid';
   await assert.rejects(() => google.prepare('synthetic-token', scope), { status: 403 });
-  assert.equal(files.size, 12);
+  assert.equal(files.size, 16);
 });
 
 test('Notion creates one synthetic guide only under the configured parent', async () => {

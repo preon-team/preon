@@ -1,4 +1,9 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+import { AirJourneyRoute } from "../components/AirJourneyRoute";
+import { airWorkbooks } from "../demo/air-workbook";
+import { readWorkbookDraft, workbookStorageKey } from "../demo/air-workbook-storage";
+import { useDemo } from "../demo/store";
 import type { OjtCatalogEntry } from "../demo/contracts";
 import "./OjtFlightMap.css";
 
@@ -26,13 +31,13 @@ export interface JourneyMilestone {
   title: string;
   summary: string;
   done: boolean;
-  action: string;
-  onOpen: () => void;
+  action?: string;
+  onOpen?: () => void;
 }
 
 interface FlightTask {
   completion: boolean;
-  start: () => void;
+  start?: () => void;
 }
 
 const point = (index: number, count: number) => ({
@@ -57,18 +62,20 @@ export function OjtFlightMap({
   milestones,
   finish,
   selected,
-  flightTarget,
+  flightTarget = null,
   onSelect,
   showMap,
+  preview = false,
 }: {
   catalog: readonly OjtCatalogEntry[];
   assignments: ReadonlyMap<string, FlightTask>;
   milestones: readonly JourneyMilestone[];
   finish: JourneyMilestone;
   selected: JourneyStopId | null;
-  flightTarget: OjtStopId | null;
+  flightTarget?: OjtStopId | null;
   onSelect: (stop: JourneyStopId) => void;
   showMap: boolean;
+  preview?: boolean;
 }) {
   const ojtStops = OJT_STOPS.map((stop) => {
     const entries = catalog.filter(({ code }) => getOjtStop(code)?.id === stop.id);
@@ -95,7 +102,6 @@ export function OjtFlightMap({
   const active = stops.find(({ id }) => id === selected) ?? current;
   const planeStop = stops.find(({ id }) => id === flightTarget) ?? active;
   const plane = point(stops.indexOf(planeStop), stops.length);
-  const totalComplete = ojtStops.reduce((sum, stop) => sum + stop.doneCount, 0);
   const viewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -105,15 +111,27 @@ export function OjtFlightMap({
     if (x < viewport.scrollLeft + 50 || x > viewport.scrollLeft + viewport.clientWidth - 50) {
       viewport.scrollLeft = x - viewport.clientWidth / 2;
     }
-  }, [plane.x, showMap]);
+  }, [plane.x, preview, showMap]);
+
+  const detailRef = useRef<HTMLDivElement>(null);
+  const routeStops = stops.map((stop, index) => ({
+    id: stop.id,
+    title: stop.kind === "ojt" ? stop.shortTitle : stop.title,
+    activityLabel: stop.kind === "ojt" ? "공통 OJT" : "온보딩",
+    point: point(index, stops.length),
+    totalCount: stop.kind === "ojt" ? stop.assigned.length : 1,
+    completedCount: stop.kind === "ojt" ? stop.doneCount : Number(stop.done),
+    done: stop.done,
+  }));
 
   return (
     <section className="ojt-flight" aria-label="온보딩 항로">
       {showMap && (
+        preview ? (
         <div className="ojt-flight-map">
           <div className="ojt-flight-brand">
             <img src="/ojt-brand/air-premia-logo.png" alt="AIR PREMIA" width="477" height="57" />
-            <strong>OJT {totalComplete}/{catalog.length} 완료</strong>
+            <strong>프로그램 초안</strong>
           </div>
           <div className="ojt-flight-scroll" ref={viewportRef} tabIndex={0} aria-label="항로 지도">
             <div className="ojt-flight-sky">
@@ -150,24 +168,40 @@ export function OjtFlightMap({
             </div>
           </div>
         </div>
+        ) : (
+        <AirJourneyRoute
+          stops={routeStops}
+          selectedId={active.id}
+          onArrive={onSelect}
+          onViewDetails={() => detailRef.current?.scrollIntoView({ block: "start" })}
+        />
+        )
       )}
+      <div ref={detailRef} className="air-route-activity">
       {(showMap ? [active] : stops).map((stop) => stop.kind === "milestone" ? (
         <section className="ojt-flight-card ojt-flight-milestone" key={stop.id}>
           <header>
             <h2>{stop.title}</h2>
-            <span>{stop.done ? "완료" : "미완료"}</span>
+            {!preview && <span>{stop.done ? "완료" : "미완료"}</span>}
           </header>
           <div>
             <p>{stop.summary}</p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={stop.onOpen}>{stop.action}</button>
+            {stop.onOpen && <button type="button" className="btn btn-primary btn-sm" onClick={stop.onOpen}>{stop.action}</button>}
           </div>
+          {!preview && <WorkbookLink station={stop.id} />}
         </section>
       ) : (
         <section className="ojt-flight-card" key={stop.id} aria-label={`${stop.title} 과제 목록`}>
           <header>
             <h2>{stop.title}</h2>
-            <span>{stop.entries.length}개 과제{stop.assigned.length > 0 && ` · 배정 ${stop.doneCount}/${stop.assigned.length} 완료`}</span>
+            <span>
+              {stop.entries.length}개 과제
+              {preview
+                ? ` · 초안에 ${stop.assigned.length}개 포함`
+                : stop.assigned.length > 0 && ` · 배정 ${stop.doneCount}/${stop.assigned.length} 완료`}
+            </span>
           </header>
+          {!preview && <WorkbookLink station={stop.id} />}
           <ul>
             {stop.entries.map(({ code, title }) => {
               const task = assignments.get(code);
@@ -175,13 +209,13 @@ export function OjtFlightMap({
                 <li key={code}>
                   <span className="ojt-flight-code">{code}</span>
                   <strong>{title}</strong>
-                  {task ? (
+                  {task?.start ? (
                     <button type="button" className="btn btn-sm btn-secondary" onClick={task.start}
                       aria-label={`${title} ${task.completion ? "복습" : "실습 열기"}`}>
                       {task.completion ? "복습" : "실습 열기"}
                     </button>
                   ) : (
-                    <span className="ojt-flight-unassigned">미배정</span>
+                    <span className="ojt-flight-unassigned">{preview ? task ? "포함" : "—" : "미배정"}</span>
                   )}
                 </li>
               );
@@ -189,6 +223,19 @@ export function OjtFlightMap({
           </ul>
         </section>
       ))}
+      </div>
     </section>
+  );
+}
+
+function WorkbookLink({ station }: { station: keyof typeof airWorkbooks }) {
+  const workbook = airWorkbooks[station];
+  const { state, activeHire } = useDemo();
+  const saved = readWorkbookDraft(workbookStorageKey(state.resetEpoch, activeHire.id, station), station);
+  return (
+    <div className="air-stop-workbook">
+      <div><strong>{workbook.title}</strong><span>{workbook.deliverable}</span>{saved && <small className="pill pill-success">작성본 저장됨</small>}</div>
+      <Link className="btn btn-secondary btn-sm" to={`/employee/workbook/${station}`}>{saved ? "작성본 다시 열기" : "업무 자료와 작성 양식"}</Link>
+    </div>
   );
 }

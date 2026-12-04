@@ -107,8 +107,9 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
 
   function trainingLocation(companyId, input) {
     if (!present(input?.connectionId) || !present(input?.resourceId)) fail(400, 'training_location_required', '승인된 교육용 위치를 선택해 주세요.');
-    const connection = connectionFor(companyId, input.connectionId, input.resourceId);
-    if (connection.provider !== 'slack' || connection.trainingResourceId !== input.resourceId || !connection.approved.disclose) {
+    const connection = need('connections', input.connectionId, companyId);
+    if (connection.status !== 'active' || connection.provider !== 'slack' || connection.trainingResourceId !== input.resourceId ||
+      !approvedResource(connection, input.resourceId) || !connection.approved?.read || !connection.approved?.disclose) {
       fail(400, 'training_location_required', '연결 설정에서 승인한 Slack 교육 채널을 선택해 주세요.');
     }
     return { connectionId: connection.id, resourceId: input.resourceId };
@@ -137,7 +138,7 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
     if (existing) return existing;
     const runtime = input.runtime ? (projectWorkflow ? trainingLocation(companyId, input.runtime) : structuredClone(input.runtime)) : connection.trainingResourceId
       ? { connectionId: connection.id, resourceId: connection.trainingResourceId } : null;
-    if (runtime) connectionFor(companyId, runtime.connectionId, runtime.resourceId);
+    if (runtime && !projectWorkflow) connectionFor(companyId, runtime.connectionId, runtime.resourceId);
     const project = {
       id: randomUUID(), companyId, connectionId, resourceId, location: input.location || resourceId,
       title: ownerName(input.title)?.slice(0, 120) || '완료 프로젝트', status: 'queued', createdAt: stamp(), updatedAt: stamp(),
@@ -762,7 +763,10 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
         (source.resourceId === target.resourceId || (c?.provider === 'slack' && !source.resourceId.includes(':') && target.resourceId.startsWith(`${source.resourceId}:`))))) {
         issue(field, '완료 프로젝트 원본과 분리된 교육용 위치를 선택해 주세요.'); return;
       }
-      if (!active(c) || !approvedResource(c, target.resourceId) || !c.approved.disclose) { issue(field, '교육용 위치의 읽기·게시·공개 승인 범위를 확인해 주세요.'); return; }
+      if (c?.status !== 'active' || !approvedResource(c, target.resourceId) || !c.approved?.read ||
+        (field !== 'workLocation' && !c.approved?.disclose)) {
+        issue(field, '교육용 위치의 읽기·게시·공개 승인 범위를 확인해 주세요.'); return;
+      }
       const cap = store.list('capabilities', companyId).find(p => (p.connectionId || p.id) === c.id && (!p.resourceId || p.resourceId === target.resourceId));
       const resourceCap = cap?.resources?.find(r => r.resourceId === target.resourceId
         || (c.provider === 'slack' && !r.resourceId.includes(':') && target.resourceId.startsWith(`${r.resourceId}:`))) || cap;
@@ -844,7 +848,10 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
       ...(project.design?.components.includes('quiz') && { quizzes: store.list('educationQuizBanks', companyId)
         .filter(bank => bank.projectId === projectId && units.includes(bank.title)).map(bank => [bank.id, bank.version]).sort() }),
     });
-    return { ready: blockers.length === 0 && (tasks.length > 0 || Boolean(hasUnits)), blockers, warnings: project.warnings || [],
+    const taskBlockers = Object.fromEntries(tasks.map(task => [task.id, blockers.filter(blocker =>
+      (!blocker.taskId || blocker.taskId === task.id) &&
+      (!blocker.codes?.length || blocker.codes.includes(task.code)))]));
+    return { ready: blockers.length === 0 && (tasks.length > 0 || Boolean(hasUnits)), blockers, taskBlockers, warnings: project.warnings || [],
       tasks: tasks.map(t => ({ id: t.id, code: t.code, title: t.title, version: t.version })),
       publishedCount: new Set(published.map(t => t.code)).size, requiredCount: CATALOG.length,
       collection: project.collection, reviewRevision,
@@ -858,13 +865,25 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
       if (input.reviewMode !== undefined && !['manual', 'ai'].includes(input.reviewMode)) {
         fail(400, 'review_mode', '결과물 평가 방식을 확인해 주세요.');
       }
-      const tasks = practiceSelected(project) ? projectDrafts(companyId, projectId) : [];
+      const drafts = practiceSelected(project) ? projectDrafts(companyId, projectId) : [];
+      const single = input.taskId !== undefined;
+      const tasks = single ? drafts.filter(task => task.id === input.taskId) : drafts;
+      if (single && tasks.length !== 1) {
+        const existing = typeof input.taskId === 'string' && store.get('tasks', input.taskId, companyId);
+        if (existing?.projectId === projectId && existing.status === 'published' && (existing.mode === 'demo') === test) {
+          return { project, tasks: [existing], alreadyPublished: true };
+        }
+        fail(409, 'publish_task_required', '이 프로젝트에서 발행할 과제 초안을 선택해 주세요.');
+      }
       if (!tasks.length && project.status === 'published') return { project, tasks: store.list('tasks', companyId).filter(t => t.projectId === projectId && t.status === 'published'), alreadyPublished: true };
       const validation = validatePublish(companyId, projectId);
       if (input.expectedReview !== undefined && input.expectedReview !== validation.reviewRevision) {
         fail(409, 'publish_outdated', '확인한 뒤 교육자료나 과제가 바뀌었어요. 최신 내용을 검토한 다음 다시 발행해 주세요.');
       }
-      if (!validation.ready) fail(409, 'publish_blocked', '발행 전에 필요한 항목을 확인해 주세요.', validation);
+      const blockers = single ? validation.taskBlockers[tasks[0].id] : validation.blockers;
+      if (single ? blockers.length > 0 : !validation.ready) {
+        fail(409, 'publish_blocked', '발행 전에 필요한 항목을 확인해 주세요.', { ...validation, blockers });
+      }
       const batchId = randomUUID();
       const reviewMode = test ? 'manual' : input.reviewMode;
       const published = tasks.map(t => ({ ...t, status: 'published', publishedAt: stamp(), publicationBatchId: batchId,
@@ -879,7 +898,7 @@ export function createAuthoring({ store, connectors, ai, enqueue = () => null })
       if (!practiceSelected(project)) {
         for (const task of projectDrafts(companyId, projectId)) store.put('tasks', { ...task, status: 'superseded', updatedAt: stamp() });
       }
-      project = { ...project, status: 'published', updatedAt: stamp(), publicationBatchId: batchId, publishedAt: stamp() };
+      project = { ...project, ...(tasks.length === drafts.length && { status: 'published' }), updatedAt: stamp(), publicationBatchId: batchId, publishedAt: stamp() };
       store.put('projects', project);
       store.audit(companyId, 'project.published', { projectId, batchId, taskIds: published.map(t => t.id) });
       return { project, tasks: published, validation };

@@ -29,6 +29,13 @@ import {
   zoneLabel,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
+import {
+  getOjtStop,
+  OjtFlightMap,
+  OJT_STOPS,
+  type JourneyMilestone,
+  type JourneyStopId,
+} from "../ojt/OjtFlightMap";
 
 const ALL_POLICIES: CompletionPolicy[] = [
   "auditorium_sessions",
@@ -72,32 +79,6 @@ function modeBadgeClass(mode: DeliveryMode): string {
   if (mode === "online") return "v4-badge-online";
   if (mode === "offline") return "v4-badge-offline";
   return "v4-badge-hybrid";
-}
-
-function computePreviewCoords(count: number): { x: number; y: number }[] {
-  const base = [
-    { x: 11, y: 74 },
-    { x: 26, y: 58 },
-    { x: 42, y: 56 },
-    { x: 58, y: 46 },
-    { x: 74, y: 42 },
-    { x: 88, y: 34 },
-  ];
-  if (count <= 1) return [base[0]!];
-  const pts: { x: number; y: number }[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const t = i / (count - 1);
-    const scaled = t * (base.length - 1);
-    const seg = Math.min(Math.floor(scaled), base.length - 2);
-    const localT = scaled - seg;
-    const p0 = base[seg]!;
-    const p1 = base[seg + 1]!;
-    pts.push({
-      x: Math.round((p0.x + (p1.x - p0.x) * localT) * 10) / 10,
-      y: Math.round((p0.y + (p1.y - p0.y) * localT) * 10) / 10,
-    });
-  }
-  return pts;
 }
 
 export function AdminJourneyView() {
@@ -159,7 +140,7 @@ export function AdminJourneyView() {
   const [stageDurInput, setStageDurInput] = useState(1);
 
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewSelectedIdx, setPreviewSelectedIdx] = useState(0);
+  const [previewStop, setPreviewStop] = useState<JourneyStopId>("prep");
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishTitleInput, setPublishTitleInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -403,10 +384,34 @@ export function AdminJourneyView() {
     return ordered;
   }, [activeProgram.draftActivities, activeProgram.stages]);
 
-  const previewCoords = useMemo(
-    () => computePreviewCoords(Math.max(1, orderedPreviewActivities.length)),
-    [orderedPreviewActivities.length],
-  );
+  const previewActivities = orderedPreviewActivities.map(({ stage, act }) => {
+    const code = act.ojtCode ?? state.contents.find((content) => content.id === act.contentId)?.ojtCode;
+    return { stage, act, code, stop: getOjtStop(code)?.id ?? "activities" };
+  });
+  const previewAssignments = new Map<string, { completion: boolean }>();
+  for (const { code } of previewActivities) {
+    if (code) previewAssignments.set(code, { completion: false });
+  }
+  const previewMilestones: JourneyMilestone[] = [
+    { id: "prep", title: "입사 준비", summary: "합격 안내, 입사 제안, 회사와 팀 소개를 확인하는 구간입니다.", done: false },
+    { id: "documents", title: "서류 제출", summary: "입사자가 필수 서류를 제출하고 승인 상태를 확인하는 구간입니다.", done: false },
+    { id: "first-day", title: "첫 출근", summary: "첫 출근 시간, 장소, 일정을 확인하는 구간입니다.", done: false },
+  ];
+  if (previewActivities.some(({ stop }) => stop === "activities")) {
+    previewMilestones.push({
+      id: "activities",
+      title: "입사 활동",
+      summary: "프로그램에 포함된 오리엔테이션과 팀 활동입니다.",
+      done: false,
+    });
+  }
+  const previewFinish: JourneyMilestone = {
+    id: "finish",
+    title: "여정 완료",
+    summary: "입사 전 안내, 필수 활동, 배정된 OJT를 마치면 완료로 표시됩니다.",
+    done: false,
+  };
+  const previewStopActivities = previewActivities.filter(({ stop }) => stop === previewStop);
 
   return (
     <div className="v4-builder-page">
@@ -451,7 +456,7 @@ export function AdminJourneyView() {
             type="button"
             className="v4-btn"
             onClick={() => {
-              setPreviewSelectedIdx(0);
+              setPreviewStop("prep");
               setPreviewOpen(true);
             }}
           >
@@ -1330,7 +1335,7 @@ export function AdminJourneyView() {
             <input
               id="stg-name"
               className="v4-input"
-              placeholder="예: Day 4 · 직무별 실습"
+              placeholder="예: 팀 업무 익히기"
               value={stageTitleInput}
               onChange={(e) => setStageTitleInput(e.target.value)}
             />
@@ -1402,9 +1407,7 @@ export function AdminJourneyView() {
               <div>
                 <h2>입사자 온보딩 여정 미리보기 (읽기 전용)</h2>
                 <p className="v4-pagehead-sub">
-                  현재 편집 중인 ‘{activeProgram.name}’ 초안이 입사자 Journey
-                  Map에 표시되는 모습입니다. 배정·이수 기록에는 영향을 주지
-                  않습니다.
+                  ‘{activeProgram.name}’ 초안이 입사자 항로에 어떻게 보이는지 확인하세요. 실제 업무앱 배정 현황은 공통 OJT에서 확인할 수 있어요.
                 </p>
               </div>
               <button
@@ -1417,88 +1420,31 @@ export function AdminJourneyView() {
               </button>
             </div>
 
-            <div className="v4-preview-map">
-              <img
-                src="/media/journey-landscape.jpg"
-                alt="입사자 온보딩 여정 지도 미리보기"
-              />
-              {orderedPreviewActivities.map(({ act }, idx) => {
-                const pt = previewCoords[idx] ?? { x: 50, y: 50 };
-                return (
-                  <button
-                    key={act.id}
-                    type="button"
-                    className="v4-preview-node"
-                    style={{
-                      left: `${pt.x}%`,
-                      top: `${pt.y}%`,
-                      background: "none",
-                      border: 0,
-                      cursor: "pointer",
-                    }}
-                    onClick={() => setPreviewSelectedIdx(idx)}
-                  >
-                    <span
-                      className="v4-preview-dot"
-                      style={{
-                        background:
-                          previewSelectedIdx === idx ? "#0f2d52" : "#205fc2",
-                      }}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="v4-preview-pill">{act.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {orderedPreviewActivities[previewSelectedIdx] ? (
-              (() => {
-                const { stage, act } =
-                  orderedPreviewActivities[previewSelectedIdx]!;
-                const meta = resolveActivityMeta(act);
-                return (
-                  <div className="v4-hint-box" style={{ marginTop: 0 }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        marginBottom: 6,
-                      }}
-                    >
-                      <span className="v4-badge v4-badge-blue">
-                        {stage.title}
-                      </span>
-                      <span
-                        className={`v4-badge ${modeBadgeClass(meta.deliveryMode)}`}
-                      >
-                        {deliveryModeLabel(meta.deliveryMode)}
-                      </span>
-                      <span className="v4-badge">
-                        {act.required ? "필수 활동" : "선택 활동"}
-                      </span>
-                    </div>
-                    <strong style={{ fontSize: 15, color: "#172c41" }}>
-                      {act.title}
-                    </strong>
-                    <div style={{ marginTop: 4 }}>
-                      장소: {meta.locationLabel} · 시각: 입사{" "}
-                      {meta.dayOffset + 1}일차 {meta.startTime} (약{" "}
-                      {meta.durationMinutes}분) · 담당: {meta.ownerName}
-                    </div>
-                    <div style={{ marginTop: 3 }}>
-                      완료 기준: {completionPolicyLabel(meta.completionPolicy)}
-                    </div>
-                  </div>
-                );
-              })()
-            ) : (
-              <div className="v4-hint-box">
-                아직 배치된 활동이 없습니다. 캔버스에 활동을 추가한 뒤 다시
-                확인해 보세요.
-              </div>
+            <OjtFlightMap
+              catalog={state.ojtCatalog}
+              assignments={previewAssignments}
+              milestones={previewMilestones}
+              finish={previewFinish}
+              selected={previewStop}
+              flightTarget={null}
+              onSelect={setPreviewStop}
+              showMap
+              preview
+            />
+            {previewStopActivities.map(({ stage, act }) => {
+              const meta = resolveActivityMeta(act);
+              return (
+                <details className="v4-hint-box" key={act.id}>
+                  <summary>{act.title} · {act.required ? "필수" : "선택"}</summary>
+                  <p>{stage.title} · {deliveryModeLabel(meta.deliveryMode)} · {meta.locationLabel}</p>
+                  <p>입사 {meta.dayOffset + 1}일차 {meta.startTime} · {meta.durationMinutes}분 · {meta.ownerName}</p>
+                  <p>완료 기준 · {completionPolicyLabel(meta.completionPolicy)}</p>
+                </details>
+              );
+            })}
+            {previewStop === "documents" && <Link to="/admin/documents">입사 서류 관리</Link>}
+            {OJT_STOPS.some(({ id }) => id === previewStop) && (
+              <Link to="/admin/ojt">공통 OJT 배정 현황</Link>
             )}
 
             <div className="v4-modal-foot">

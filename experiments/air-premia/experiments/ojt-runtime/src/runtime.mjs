@@ -85,7 +85,7 @@ function isReport(item, text) {
   return /^[\s:：–—-]/.test(body) && Boolean(body.replace(/^[\s:：–—-]+/, '').trim());
 }
 
-export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyPublication, readMicrosoftHandoff, readWorkProgress, readTrainingWork, learnerOrigin, learnerPath = '/learner',
+export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyPublication, readMicrosoftHandoff, readWorkProgress, readTrainingWork, prepareLessonWorkspace, learnerOrigin, learnerPath = '/learner',
   featureEnabled = () => true, localSlackTest = () => false, demoCardDelayMs = 1100 }) {
   function get(collection, id, companyId) { const obj = store.get(collection, id, companyId); if (!obj) throw fail('대상을 찾을 수 없습니다.', 'NOT_FOUND'); return obj; }
   function conn(companyId, id, resourceId, purpose = 'read') {
@@ -104,7 +104,7 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
   }
   function saveAssignment(assignment) {
     assignment.completed = assignment.items.filter(i => END.has(i.status)).length;
-    const required = assignment.mode === 'integration-test' && !assignment.demoCourseId ? 1 : CODES.length;
+    const required = assignment.mode === 'single-task' || (assignment.mode === 'integration-test' && !assignment.demoCourseId) ? 1 : CODES.length;
     assignment.status = assignment.completed === required && assignment.items.length === required ? 'completed' : 'in_progress';
     assignment.updatedAt = now(); return store.put('assignments', assignment);
   }
@@ -176,7 +176,8 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     if (connection.provider !== 'slack' && !(teamsPilot && connection.provider === 'teams' && task.code === 'OJT-10' && task.reviewMode === 'manual' && connection.teamsPilot?.resourceId === resourceId)) throw fail('승인된 Slack 교육 위치 또는 Teams OJT-10 파일럿이 필요합니다.', 'UNSUPPORTED_RUNTIME');
     const cap = capability(companyId, connectionId, resourceId);
     const verifiedAt = cap?.verifiedAt || store.list('capabilities', companyId).find(c => c.connectionId === connectionId)?.verifiedAt;
-    const localHandoff = task.mode === 'demo' && task.projectTestPublication === true &&
+    const sequentialDemo = task.demoCourseId && store.get('demoCourses', task.demoCourseId, companyId)?.sequential === true;
+    const localHandoff = task.mode === 'demo' && (task.projectTestPublication === true || sequentialDemo) &&
       task.reviewMode === 'manual' && localSlackTest(connection) && cap?.localThreadRead === true;
     if (!cap?.practiceRead || !verifiedAt || (!teamsPilot && (!cap.post || !(cap.handoff || localHandoff)))) throw fail('교육 위치의 읽기·게시·인계 이벤트 확인이 필요합니다.', 'CAPABILITY');
     if (!task.disclosure?.approved || !task.handoff?.pattern || !task.handoff?.action || !task.rubric?.length) throw fail('공개 승인, 인계 조건과 검토 기준을 확인해 주세요.', 'TASK_NOT_READY');
@@ -203,7 +204,13 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     const teamsPilot = Boolean(testChannel?.startsWith('channel:') && !demoCourseId && input.teamsUserId);
     const actor = teamsPilot ? input.teamsUserId : input.slackUserId;
     if (!input.learnerId || !actor) throw fail('입사자 이름과 실제 업무 앱 사용자 ID를 입력해 주세요.', 'INPUT');
-    const dedupeKey = testChannel ? `integration:${demoCourseId || input.taskId}:${testChannel}:${actor}` : input.idempotencyKey || `${input.learnerId}:${actor}`;
+    const singleTask = !testChannel && input.taskId !== undefined;
+    if (singleTask && (typeof input.taskId !== 'string' || !input.taskId.trim() || input.taskIds !== undefined)) {
+      throw fail('배정할 과제 한 건을 선택해 주세요.', 'INPUT');
+    }
+    const dedupeKey = testChannel ? `integration:${demoCourseId || input.taskId}:${testChannel}:${actor}`
+      : singleTask ? `single:${JSON.stringify([input.taskId, input.learnerId, actor])}`
+      : input.idempotencyKey || `${input.learnerId}:${actor}`;
     const prior = store.list('assignments', companyId).find(a => a.dedupeKey === dedupeKey && a.status !== 'revoked');
     if (prior) return prior;
     const published = store.list('tasks', companyId).filter(t => t.status === 'published' && (testChannel || t.mode !== 'demo'));
@@ -213,10 +220,12 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
       : testChannel
       ? published.filter(task => task.id === input.taskId && !task.demoCourseId &&
         (task.code === 'OJT-10' || (!teamsPilot && task.mode === 'demo' && task.projectTestPublication)))
+      : singleTask ? published.filter(task => task.id === input.taskId && CODES.includes(task.code))
       : verifiedTasks(companyId);
     if (demoCourse && tasks.some((task, index) => task?.code !== CODES[index])) throw fail('테스트 발행된 OJT-01~28 과제를 확인해 주세요.', 'TEST_TASK_REQUIRED');
     if (testChannel && !demoCourse && tasks.length !== 1) throw fail('테스트 배정할 발행 과제를 지정해 주세요.', 'TEST_TASK_REQUIRED');
-    if (!testChannel && (tasks.some(t => !t) || (input.taskIds && (input.taskIds.length !== CODES.length || tasks.some(t => !input.taskIds.includes(t.id)))))) throw fail('OJT-01~28 모두 유효한 발행 버전이 있어야 배정할 수 있습니다.', 'CATALOG_INCOMPLETE');
+    if (singleTask && tasks.length !== 1) throw fail('배정할 정식 발행본을 확인해 주세요.', 'TASK_NOT_READY');
+    if (!testChannel && !singleTask && (tasks.some(t => !t) || (input.taskIds && (input.taskIds.length !== CODES.length || tasks.some(t => !input.taskIds.includes(t.id)))))) throw fail('OJT-01~28 모두 유효한 발행 버전이 있어야 배정할 수 있습니다.', 'CATALOG_INCOMPLETE');
     const items = tasks.map(task => {
       const binding = testChannel ? {} : input.bindings?.[task.code] || input.resourcesByTask?.[task.code] || {};
       const connectionId = binding.connectionId || task.runtime?.connectionId || task.handoff?.connectionId;
@@ -240,8 +249,8 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     }
     const existing = store.list('assignments', companyId).find(a => a.dedupeKey === dedupeKey && a.status !== 'revoked');
     if (existing) return existing;
-    const mode = testChannel ? 'integration-test' : 'course';
-    const assignment = { id: randomUUID(), companyId, learnerId: input.learnerId, ...(teamsPilot ? { provider: 'teams', teamsUserId: actor } : { slackUserId: actor }), dedupeKey, items, mode, ...(demoCourse && { demoCourseId }), ...(schedule && { schedule }), status: 'in_progress', completed: 0, createdAt: now() };
+    const mode = testChannel ? 'integration-test' : singleTask ? 'single-task' : 'course';
+    const assignment = { id: randomUUID(), companyId, learnerId: input.learnerId, ...(teamsPilot ? { provider: 'teams', teamsUserId: actor } : { slackUserId: actor }), dedupeKey, items, mode, ...(demoCourse && { demoCourseId }), ...(demoCourse?.sequential && { sequential: true }), ...(schedule && { schedule }), status: 'in_progress', completed: 0, createdAt: now() };
     if (airPremiaPilot) assignment.airPremiaPilot = true;
     store.put('assignments', assignment); store.audit(companyId, 'assignment.created', { assignmentId: assignment.id, count: items.length, mode });
     await enqueue('dispatch', { assignmentId: assignment.id }, companyId, `dispatch:${assignment.id}`, { availableAt: Date.parse(schedule?.startsAt) || Date.now() });
@@ -272,14 +281,26 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     if (Date.parse(assignment.schedule?.startsAt) > Date.now()) return assignment;
     let lastCardAt = 0;
     for (let index = 0; index < assignment.items.length; index++) {
+      if (assignment.sequential && assignment.items.slice(0, index).some(previous => !END.has(previous.status))) break;
       let item = assignment.items[index]; let task;
+      if (assignment.sequential && item.delivery.status === 'sent') continue;
       try {
         task = loadTask(companyId,item); const connection = conn(companyId,item.connectionId,item.resourceId,'disclose');await audience(companyId,item);
         assignment = get('assignments', assignmentId, companyId);
         if (assignment.status === 'revoked' || Date.parse(assignment.schedule?.startsAt) > Date.now()) return assignment;
+        if (assignment.sequential && assignment.items.slice(0, index).some(previous => !END.has(previous.status))) return assignment;
         item = assignment.items[index];
         if (item.delivery.status !== 'sent') {
           if (['sending','uncertain'].includes(item.delivery.status)) continue;
+          if (assignment.sequential && prepareLessonWorkspace && !item.lessonWorkspace) {
+            const workspace = await prepareLessonWorkspace(assignment, item, task);
+            assignment = get('assignments', assignmentId, companyId);
+            if (assignment.status === 'revoked' || assignment.items.slice(0, index).some(previous => !END.has(previous.status))) return assignment;
+            item = assignment.items[index];
+            item.lessonWorkspace = { links: workspace.links };
+            item.workResources = workspace.workResources;
+            saveAssignment(assignment);
+          }
           const wait = assignment.demoCourseId && lastCardAt + demoCardDelayMs - Date.now();
           if (wait > 0) await delay(wait);
           item.delivery.status = 'sending'; saveAssignment(assignment);
@@ -287,7 +308,7 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
           const url = connection.provider === 'slack' ? `slack://channel?id=${channel}` : '';
           const starter = typeof task.starter === 'string' ? task.starter : task.starter?.template || '';
           const label = task.demoCourseId ? '[교육용 OJT · 28개 데모]' : task.reviewMode === 'manual' ? '[교육용 OJT · 과제 안내]' : '[교육용 AI · 과제 안내]';
-          const mention = connection.provider === 'slack' && (!task.demoCourseId || index === 0) ? ` <@${item.actorId}>` : '';
+          const mention = connection.provider === 'slack' && (!task.demoCourseId || assignment.sequential || index === 0) ? ` <@${item.actorId}>` : '';
           const demoRequester = task.demoCourseId && task.roles?.find(role => role.trigger === 'start' && role.role === '요청자');
           const brief = task.demoCourseId
             ? (demoRequester ? roleLabel(task, demoRequester.role) + ' ' : '') + escapeSlack(task.learnerBrief)
@@ -308,7 +329,8 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
           const destinations = { edit: copyLabel, report: threadLabel, revise: copyLabel + ' 수정 후 ' + threadLabel,
             handoff: [threadLabel, item.handoff.receiver].filter(Boolean).join(' → ') };
           const guide = practiceGuide(task.practiceSteps?.map(step => ({ ...step, destination: destinations[step.stage] || step.destination })));
-          const resources = (task.trainingLinks || []).map(({ label, url }) => `<${url}|${escapeSlack(label)}>`).join('\n');
+          const links = [...(task.trainingLinks || []), ...(item.lessonWorkspace?.links || [])];
+          const resources = links.map(({ label, url }) => `<${url}|${escapeSlack(label)}>`).join('\n');
           const blocks=[{type:'header',text:{type:'plain_text',text:`${task.code} ${task.title}`.slice(0,150)}},{type:'section',text:{type:'mrkdwn',text:`${label}${mention}\n${brief}`.slice(0,2900)}},
             ...(guide ? [{type:'section',text:{type:'plain_text',text:`실습 순서\n${guide}`.slice(0,2900)}}] : []),
             ...(resources ? [{type:'section',text:{type:'mrkdwn',text:resources}}] : []),
@@ -649,7 +671,18 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     if(firstValid)item.comparisonUnlocked=true;
     if(result.judgement==='accepted')item.successorUnlocked=true;
     event.status='processed';event.judgement=result.judgement;
-    store.transaction(()=>{store.put('assessments',assessment);store.put('events',event);saveAssignment(assignment);store.audit(companyId,'handoff.assessed',{eventId,assignmentId:assignment.id,code:item.code,judgement:result.judgement});});
+    store.transaction(() => {
+      store.put('assessments', assessment);
+      store.put('events', event);
+      saveAssignment(assignment);
+      store.audit(companyId, 'handoff.assessed', { eventId, assignmentId: assignment.id, code: item.code, judgement: result.judgement });
+      if (assignment.sequential && END.has(item.status)) {
+        const next = assignment.items.find(entry => !END.has(entry.status));
+        if (next?.delivery?.status === 'pending') {
+          enqueue('dispatch', { assignmentId: assignment.id }, companyId, `sequential:${assignment.id}:${next.code}:${event.id}`);
+        }
+      }
+    });
     let text=(result.judgement === 'exception_closed' ? '교육용 예외 종료\n' : '') + escapeSlack(result.feedback);
     if(evidence.length) text+=`\n확인한 원문: ${escapeSlack(evidenceLocations(evidence.filter(e=>(e.evidenceId||'').startsWith('work:'))))}`;
     if(firstValid&&task?.disclosure?.approved&&task.comparison)text+=`\n실제 결과와 비교: ${task.comparison.text||task.comparison}`;
@@ -916,8 +949,9 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
       .flatMap(assignment => {
         const actor = assignment.provider === 'teams' ? identity.teams : identity.slack;
         const items = assignment.items.filter(item => item.actorId === actor);
+        const accessible = assignment.sequential ? items.filter(item => item.delivery?.status !== 'pending' || item === items.find(entry => !END.has(entry.status))) : items;
         return items.length ? [{ id: assignment.id, completed: items.filter(item => END.has(item.status)).length, total: items.length, schedule: assignment.schedule,
-          items: items.map(item => ({ code: item.code, title: item.title, status: item.status, available: item.delivery?.status === 'sent' })) }] : [];
+          items: accessible.map(item => ({ code: item.code, title: item.title, status: item.status, available: item.delivery?.status === 'sent' })) }] : [];
       });
   }
   function learnerContext(companyId, identity, id, code) {
@@ -1001,7 +1035,8 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
       conditions: assignment.schedule?.conditions,
       holdReason: item.status === 'held' ? '교육 담당자가 연결된 기록을 다시 확인하고 있어요.' : null,
       workUrl: item.delivery?.webUrl || slackUrl, reportStatus: item.reportFeedback?.status || null,
-      ...(task.trainingLinks?.length && { trainingLinks: task.trainingLinks }),
+      trainingLinks: [...(task.trainingLinks || []), ...(item.lessonWorkspace?.links || [])],
+      ...(task.lessonTools?.simulations?.length && { simulations: task.lessonTools.simulations }),
       ...(communication && { communication: {
         reference: airPremiaReference(assignment.id), apps: communication.enabled,
       } }),

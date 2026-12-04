@@ -46,32 +46,17 @@ export function trainingAdminMarkup(info, setup, authorized, connections, compan
       ${program.type === 'simulation' ? `<button type="button" class="btn btn-secondary btn-small air-premia-practice-open" data-air-premia-simulation="${program.id}" aria-label="${escape(program.name)} 열기">체험하기</button>` : `<small class="air-premia-state">${status(program)}</small>`}
     </div>`).join('')}</div>` : '<p class="muted small">선택된 항목이 없어요.</p>'}
   </section>`;
-  const pilot = info.pilot;
-  const materialsReady = materials?.reportUrl && materials?.datasetUrl;
   const canPrepare = authorized['google-training'] && info.selected.includes('google');
-  const next = pilot ? {
-    label: pilot.pendingReview ? '최종 인계 검토' : '교육 현황 보기',
-    help: pilot.pendingReview ? '입사자가 넘긴 최신 작업본과 수정 기록을 확인하세요.'
-      : pilot.status === 'completed' ? '교육 담당자의 검토가 끝났어요.' : 'Slack 스레드에서 중간 보고와 최종 인계를 기다리고 있어요.',
+  const next = {
+    label: '교육 현황 보기',
+    help: '공통 OJT 28개를 순서대로 배정하고, 입사자의 인계를 검토할 수 있어요.',
     action: 'data-action="navigate" data-view="status"',
-  } : materialsReady ? {
-    label: '교육용 입사자에게 과제 배정',
-    help: '지정한 비공개 Slack 스레드에서 입사자가 선임 요청을 확인해요.',
-    action: 'data-action="air-premia-assign"',
-  } : canPrepare ? {
-    label: 'Drive·Docs·Sheets 실습 자료 준비',
-    help: '교육 계정에 제출 폴더와 합성 문의 데이터, 빈 보고서 양식을 만들어요.',
-    action: 'data-action="air-premia-prepare"',
-  } : {
-    label: '업무앱 연결 및 설정',
-    help: 'Slack 교육 채널과 Google 교육 계정을 먼저 준비하세요.',
-    action: 'data-action="settings"',
   };
   return `<section class="section air-premia-config" aria-labelledby="air-premia-admin-title">
     <section class="air-premia-sample" aria-label="지금 할 일">
       <div class="air-ojt-next-copy">
-        <p class="air-ojt-action-label">지금 할 일${pilot ? ` <span>${pilot.completed}/${pilot.total} 완료</span>` : ''}</p>
-        <h2 id="air-premia-admin-title">${airPremiaBrief.title}</h2>
+        <p class="air-ojt-action-label">공통교육</p>
+        <h2 id="air-premia-admin-title">에어프레미아 공통 OJT 28개</h2>
         <p>${next.help}</p>
       </div>
       <button class="btn btn-primary" type="button" ${next.action}${info.preparing && next.action.includes('air-premia-prepare') ? ' disabled' : ''}>${next.label}</button>
@@ -88,7 +73,7 @@ export function trainingAdminMarkup(info, setup, authorized, connections, compan
       <summary>교육 자료와 교육 채널</summary>
       <div class="row-actions">
         ${materials ? `${safeLink(materials.rootUrl, 'Drive 교육 폴더')}${materials.reportUrl ? safeLink(materials.reportUrl, 'Docs 보고서 양식') : ''}${materials.datasetUrl ? safeLink(materials.datasetUrl, 'Sheets 합성 데이터') : ''}` : ''}
-        ${canPrepare && (pilot || materialsReady) ? '<button class="btn btn-secondary" data-action="air-premia-prepare" type="button">실습 자료 확인·준비</button>' : ''}
+        ${canPrepare ? '<button class="btn btn-secondary" data-action="air-premia-prepare" type="button">실습 자료 확인·준비</button>' : ''}
         ${info.selected.includes('notion') && authorized.notion ? '<button class="btn btn-secondary" data-action="air-premia-notion" type="button">Notion VOC 가이드 준비</button>' : ''}
         ${info.notionGuide ? safeLink(info.notionGuide.url, 'Notion VOC 가이드 열기') : ''}
         ${info.slackChannelSetup && info.selected.includes('slack') && authorized.slack ? '<button class="btn btn-secondary" data-action="air-premia-slack" type="button">Slack 비공개 교육 채널 준비</button>' : ''}
@@ -117,7 +102,7 @@ export function trainingLearnerMarkup(profile) {
   </section>`;
 }
 
-export function openTrainingSimulation(scope, id, escape, trigger) {
+export function openTrainingSimulation(scope, id, escape, trigger, mode) {
   const practice = simulations[id];
   const program = airPremiaPrograms.find(item => item.id === id);
   if (!program || typeof practice !== 'function' || scope.querySelector('.training-simulation[open]')) return;
@@ -217,6 +202,6 @@ export function openTrainingSimulation(scope, id, escape, trigger) {
     dialog.remove();
     if (trigger?.isConnected) trigger.focus();
   }, { once: true });
-  render();
+  render(mode ? { type: mode } : {});
   dialog.showModal();
 }

@@ -354,6 +354,10 @@ async function showTask(key, request = ++state.navigation) {
         ${task.conditions ? propertiesMarkup([['실습 조건', task.conditions]], 'learner-task-facts') : ''}
       </section>
       ${resourcesMarkup(task.trainingLinks, task.communication)}
+      ${task.simulations?.length ? '<section class="learner-block"><h2>교육용 사내시스템 실습</h2><div class="row-actions">' +
+        task.simulations.map(simulation => '<button type="button" class="btn btn-secondary" data-air-premia-simulation="' +
+          escape(simulation.id) + '" data-simulation-mode="' + escape(simulation.mode) + '">' + escape(simulation.label) + '</button>').join('') +
+        '</div></section>' : ''}
       ${taskSteps}
       ${task.starter ? `<details class="learner-block learner-template"><summary>작업본 양식</summary><p>${text(task.starter)}</p></details>` : ''}
       ${handoffDetails || task.rubric?.length ? `<section class="learner-block" aria-labelledby="learner-handoff-title">
@@ -418,7 +422,7 @@ root.addEventListener('click', event => {
   }
   const target = event.target.closest('button');
   if (!target) return;
-  if (target.dataset.airPremiaSimulation) return openTrainingSimulation(root, target.dataset.airPremiaSimulation, escape, target);
+  if (target.dataset.airPremiaSimulation) return openTrainingSimulation(root, target.dataset.airPremiaSimulation, escape, target, target.dataset.simulationMode);
   if (target.dataset.focusSection) {
     const heading = root.querySelector('#' + target.dataset.focusSection);
     heading?.setAttribute('tabindex', '-1');

@@ -24,6 +24,20 @@
 
 기본 데모로 화면과 흐름을 확인할 수 있습니다. 실제 API 연결을 테스트할 때는 교육용 계정과 리소스를 별도로 지정하세요.
 
+## 공통 OJT 확인 범위
+
+- 관리자 화면에서 파일을 올리거나 승인된 앱의 자료를 가져온 뒤, 자료를 선택해 목차와 실습 단원을 작성할 수 있습니다. 읽기 전용 연결은 자료 선택 화면에서 이용할 수 없는 이유를 표시합니다.
+- 순차 배정에서는 첫 과제부터 보내고, 담당자가 인계를 확인하면 다음 과제를 보냅니다. 실제 교육 채널에서는 OJT-01 Slack 카드 수신과 별도 실습자의 Google Docs 편집 권한까지 확인했습니다. 실제 채널에서 최종 인계 및 OJT-02 후속 발송은 검증 전입니다.
+
+## 로컬 시안 자산
+
+첫 출근 화면은 OpenFreeMap Bright 스타일과 OpenStreetMap 지리 데이터를 사용합니다.
+`apps/web/public/ojt-brand/air-premia-welcome-kit.jpg`는 내장 ImageGen으로 생성한 시연 이미지입니다.
+
+생성 프롬프트
+
+> Photorealistic editorial product photograph for an Air Premia employee welcome kit concept. Open deep navy rigid box on warm ivory paper, neatly arranged navy travel notebook, cream luggage tag, orange lanyard, and a boarding-pass-inspired welcome card, with a small bundle of white flowers beside the box. Restrained deep navy, warm ivory, and tangerine-orange airline accents. Three-quarter overhead view, soft daylight, clean premium Korean airline merchandising. Horizontal 4:3 composition, all objects fully in frame, no legible text, no logos, no watermark.
+
 ## 검증 명령
 
 ```powershell

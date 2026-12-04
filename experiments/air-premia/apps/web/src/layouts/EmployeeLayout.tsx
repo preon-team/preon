@@ -4,7 +4,6 @@ import { GuideProvider } from "../components/GuideContext";
 import {
   IconBook,
   IconChecklist,
-  IconHome,
   IconJourney,
   IconOffice,
   IconUser,
@@ -16,7 +15,6 @@ import { AirOjtLogo } from "../ojt/AirOjtBrand";
 import { opensOjtPractice } from "../ojt/integration";
 
 const EMPLOYEE_NAV = [
-  { path: "/employee", label: "홈", exact: true, Icon: IconHome },
   {
     path: "/employee/preboarding",
     label: "입사 전 안내",
@@ -86,6 +84,8 @@ function EmployeeShellInner() {
         ]
       : EMPLOYEE_NAV;
   const initials = activeHire.name.slice(0, 1);
+  const isPreboardingFocus = activeHire.onboardingPhase === "preboarding" &&
+    (pagePath === "/employee/preboarding" || pagePath === "/employee");
   const isWelcomeStep =
     (location.pathname === "/employee/preboarding" ||
       (location.pathname === "/employee" &&
@@ -101,8 +101,8 @@ function EmployeeShellInner() {
       activeHire.onboardingPhase === "preboarding");
 
   return (
-    <div className="em-shell" data-role="EM">
-      <header className="em-header">
+    <div className={`em-shell ${isPreboardingFocus ? "em-shell-immersive" : ""}`} data-role="EM">
+      {!isPreboardingFocus && <header className="em-header">
         <div className="em-header-inner">
           <div className="em-brand-group">
             <Link
@@ -142,7 +142,7 @@ function EmployeeShellInner() {
             </span>
           </Link>
         </div>
-      </header>
+      </header>}
 
       <main
         className={`em-main ${isFullBleedRoute ? "em-main-wide" : ""} ${

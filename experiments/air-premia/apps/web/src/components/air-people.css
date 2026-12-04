@@ -1,0 +1,31 @@
+.air-people { color: #172840; word-break: keep-all; }
+.air-people-heading { margin: 1.8rem 0 1rem; }
+.air-people-heading h2 { margin: 0 0 .3rem; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.035em; }
+.air-people-heading p, .air-team-work p { margin: 0; color: #465972; line-height: 1.55; }
+.air-team-work { padding: 1rem 1.2rem; border: 1px solid #e6ded4; border-radius: 1rem; background: #fbf7f2; }
+.air-team-work h3, .air-people-grid-title { margin: 0 0 .75rem; font-size: 1.12rem; }
+.air-team-work ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; }
+.air-team-work li { border-inline-start: 2px solid #c07a4e; padding-inline-start: .7rem; }
+.air-team-work li strong { display: block; margin-bottom: .18rem; }
+.air-people-grid-title { margin-top: 1.35rem; }
+.air-people-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
+.air-person-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #dbe1ea; border-radius: 1rem; background: #fff; box-shadow: 0 6px 17px #1728400b; }
+.air-person-card > header { padding: .68rem 1.05rem .85rem; }
+.air-person-portrait { position: relative; margin: .55rem .55rem 0; overflow: hidden; border-radius: .7rem; background: #edf0f4; }
+.air-person-portrait::after { content: ""; position: absolute; inset: 65% 0 0; background: linear-gradient(transparent, #18284148); pointer-events: none; }
+.air-person-portrait img { display: block; width: 100%; height: auto; aspect-ratio: 1.1; object-fit: cover; object-position: center 38%; }
+.air-person-role { position: absolute; z-index: 1; bottom: .55rem; left: .55rem; background: #192940; color: #fff; border: 1px solid #ffffff44; padding: .24rem .56rem; border-radius: 999px; font-size: .83rem; font-weight: 740; }
+.air-person-card h4 { margin: .2rem 0 0; font-size: 1.25rem; letter-spacing: -.025em; }
+.air-person-card header p { margin: .12rem 0 0; color: #475b74; font-size: .92rem; line-height: 1.4; }
+.air-person-card dl { display: grid; gap: .65rem; margin: 0; padding: 0 1.05rem 1rem; }
+.air-person-card dt { color: #263b55; font-size: .86rem; font-weight: 750; }
+.air-person-card dd { margin: .15rem 0 0; color: #40536c; font-size: .96rem; line-height: 1.5; }
+.air-person-card footer { display: grid; gap: .18rem; margin-top: auto; padding: .76rem 1.05rem; border-top: 1px solid #ebded1; background: #faf1e8; color: #3a4b61; font-size: .9rem; }
+.air-person-card footer strong { color: #843a18; }
+@media (max-width: 1050px) {
+  .air-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .air-person-portrait img { max-height: 17rem; }
+}
+@media (max-width: 650px) {
+  .air-team-work ul, .air-people-grid { grid-template-columns: minmax(0, 1fr); }
+}

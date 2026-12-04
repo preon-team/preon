@@ -12,8 +12,10 @@ export function createSlackPoller({ store, companyId, connectors, enqueue, allow
         const connection = store.get('connections', item.connectionId, companyId);
         if (!connection || connection.status !== 'active' || !connection.approved?.read || item.delivery?.status !== 'sent') continue;
         const task = store.get('tasks', item.taskId, companyId);
+        const demoCourseTask = task?.mode === 'demo' && Boolean(task.demoCourseId) &&
+          assignment.sequential === true && task.demoCourseId === assignment.demoCourseId;
         const localTest = connection.provider === 'slack' && assignment.mode === 'integration-test' &&
-          task?.projectTestPublication === true && task.reviewMode === 'manual' && localSlackTest(connection);
+          task?.reviewMode === 'manual' && (task.projectTestPublication === true || demoCourseTask) && localSlackTest(connection);
         const enabled = connection.provider === 'teams' ? allowTeams : allowSlack && (!connection.provider || connection.provider === 'slack');
         const { channel, thread } = executionLocation(connection?.provider, item.resourceId);
         if ((localTest || (enabled && connection.handoffMode === 'poll')) &&

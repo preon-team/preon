@@ -1,0 +1,40 @@
+.air-welcome-kit.gc-gift-panel {
+  border-color: #ddd9d3;
+  background: #fffcf8;
+}
+.air-welcome-kit.gc-gift-panel figure {
+  display: flex;
+  flex-direction: column;
+  background: #182841;
+}
+.air-welcome-kit.gc-gift-panel figure > img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 58%;
+}
+.air-welcome-kit.gc-gift-panel figcaption {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .3rem .75rem;
+  padding: .78rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: #182841;
+  color: #fff;
+}
+.air-welcome-kit figcaption span { color: #ffca9f; }
+.air-welcome-kit .air-welcome-kit-brand {
+  display: block;
+  width: 8.5rem;
+  height: auto;
+  margin-bottom: .9rem;
+}
+.air-welcome-kit .gc-gift-choice label:has(:checked) {
+  border-color: #bb5a2c;
+  background: #fff2e7;
+}
+.air-welcome-kit .gc-gift-choice input { accent-color: #a74420; }

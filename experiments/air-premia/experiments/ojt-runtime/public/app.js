@@ -1,3 +1,4 @@
+import { AIR_PREMIA_COURSE_TITLE, AIR_PREMIA_LESSONS } from "../src/air-premia-course.mjs";
 import { showExecutionStatus, unmountExecutionStatus } from './execution-status.jsx';
 import { openConnectionModal, unmountConnectionModal, providerName, groupedConnections } from './admin-connections.jsx';
 import { openTrainingSimulation, trainingAdminMarkup } from './air-premia-ui.js';
@@ -8,7 +9,7 @@ const listen = (target, type, handler) => target.addEventListener(type, handler,
 const app = scope.querySelector('#app');
 const modal = scope.querySelector('#modal');
 const toast = scope.querySelector('#toast');
-const state = { view: 'initial', data: null, project: null, filter: 'all', authenticated: false, busy: false, connectionCategory: 'conversation' };
+const state = { view: 'initial', data: null, project: null, authenticated: false, busy: false, connectionCategory: 'conversation', courseGroups: new Set([0]) };
 let loginMethod, loginEmail;
 const icons = {
   prepare: '<path d="M4 7h16M7 3v4m10-4v4M5 7v13h14V7M8 12h8m-8 4h5"/>',
@@ -57,7 +58,7 @@ function currentDemo() {
   return list(state.data.assignments).filter(a => a.mode === 'integration-test' && a.provider !== 'teams' && !a.demoCourseId && a.items?.some(i => list(state.data.tasks).find(t => t.id === i.taskId)?.mode === 'demo')).at(-1);
 }
 function demoCoursePanel() {
-  const courses = list(state.data.demoCourses);
+  const courses = list(state.data.demoCourses).filter(course => !course.sequential);
   const course = courses.find(c => c.id === state.demoCourseId) || courses.at(-1);
   if (!course) return '';
   const assignment = list(state.data.assignments).find(a => a.demoCourseId === course.id);
@@ -112,8 +113,8 @@ function shell(content) {
   const connections = list(state.data?.connections);
   const readable = connections.filter(c => c.status === 'active' && (c.capabilities?.sourceRead || c.capabilities?.practiceRead));
   const connected = new Set([...Object.keys(state.data?.authorizedApps || {}), ...readable.map(c => c.provider)]).size;
-  const entries = [['prepare', '자료 등록'], ['review', '검수·발행'], ['status', '교육 현황']];
-  if (state.data?.airPremia) entries.unshift(['air-premia', '공통교육 설정']);
+  const entries = [['prepare', '교육자료 제작'], ['review', '검수·발행'], ['status', '교육 현황']];
+  if (state.data?.airPremia) entries.push(['air-premia', '공통교육 설정']);
   const navigation = entries.map(([key, label]) => `<button type="button" data-action="navigate" data-view="${key}" ${state.view === key || state.view === 'project' && key === 'prepare' ? 'aria-current="page"' : ''}>${svg(key)}<span>${label}</span></button>`).join('');
   const indicator = `<span class="connection-state"><i class="state-dot ${connected ? 'ok' : ''}" aria-hidden="true"></i>${connected ? `업무앱 ${connected}개 연결` : '업무앱 연결 전'}</span>`;
   const main = `<main id="main" class="content" tabindex="-1">${content}</main>`;
@@ -127,9 +128,11 @@ function jobsSection() {
   if (!jobs.length) return '';
   return `<section class="section"><div class="section-heading"><h2>진행 및 확인할 작업</h2><span class="hint">화면을 닫아도 계속 처리해요</span></div>${jobs.map(j => `<div class="job-row"><div class="row-main"><strong>${escape(({ collect: '프로젝트 자료 읽기', generate: '실습 과제 만들기', dispatch: '과제 카드 보내기', handoff: '인계 검토', 'publish-assign': '자동 발행·배정' })[String(j.type).replace(/^.*\./, '')] || j.label || '백엔드 작업')}</strong>${j.error ? `<p>${escape(text(j.error))}</p>` : ''}</div><div class="row-actions">${badge(j.status)}${j.status === 'failed' ? `<button type="button" class="btn btn-secondary btn-small" data-action="retry-job" data-id="${escape(j.id)}">다시 시도</button>` : ''}</div></div>`).join('')}</section>`;
 }
-const sourceConnections = () => list(state.data.connections).filter(c => c.status === 'active' && c.approved?.read && c.approved?.transform &&
+const activeConnections = () => list(state.data.connections).filter(c => c.status === 'active');
+const sourceConnections = () => activeConnections().filter(c => c.approved?.read && c.approved?.transform &&
   c.approved?.ai && (!state.data.airPremia || state.data.airPremia.selected.includes(c.provider)));
-const trainingConnections = () => sourceConnections().filter(c => c.provider === 'slack' && c.approved?.disclose && c.trainingResourceId && list(c.resourceIds).includes(c.trainingResourceId));
+const trainingConnections = () => activeConnections().filter(c => c.provider === 'slack' && c.approved?.read &&
+  c.approved?.disclose && c.trainingResourceId && list(c.resourceIds).includes(c.trainingResourceId));
 const connectionLabel = c => [c.name || providerName(c.provider), c.sourceLabel].filter(Boolean).join(' · ');
 const resourceCapability = (connection, resourceId) => list(connection.capabilities?.resources).find(r => r.resourceId === resourceId) || connection.capabilities;
 const folderExtensions = /\.(txt|md|csv|tsv|json|docx|xlsx)$/i;
@@ -171,7 +174,7 @@ function connectionOptionsMarkup(choices, placeholder, selectedId = '') {
 }
 function projectLocationField(prefix, selectName, locationName, choices, required) {
   return `<div class="field"><label for="${prefix}-connection">${required ? '자료를 읽을 앱' : '추가 자료를 읽을 앱'}</label>
-    <select id="${prefix}-connection" name="${selectName}" data-project-source="${prefix}" ${required ? 'required' : ''}>${connectionOptionsMarkup(choices, '앱과 승인 위치 선택')}</select></div>
+    <select id="${prefix}-connection" name="${selectName}" data-project-source="${prefix}" ${required ? 'required' : ''}>${connectionOptionsMarkup(choices, '앱과 승인 위치 선택', required && choices.length === 1 ? choices[0].id : '')}</select></div>
     <div class="field" id="${prefix}-location-field" hidden><label for="${prefix}-location">자료 링크 또는 위치</label>
     <input id="${prefix}-location" name="${locationName}" disabled placeholder="Slack 스레드 링크 또는 승인된 자료 위치"><small class="help"></small></div>
     <details class="details"><summary>수집 기간 선택</summary><div class="row-actions">
@@ -203,8 +206,15 @@ function openProjectForm(sourceType) {
   const upload = sourceType === 'files';
   const choices = sourceConnections();
   const sourcePicker = '<button type="button" class="btn btn-plain" data-action="connect-project-source">앱 연결하기</button>';
+  const selectedProviders = state.data.airPremia?.selected;
+  const blocked = new Set(activeConnections().filter(c => !choices.includes(c)).map(c =>
+    providerName(c.provider) + ' · ' + (!c.approved?.read ? '자료 읽기 권한 필요' :
+      !c.approved?.transform || !c.approved?.ai ? '교육자료 제작 사용 승인 필요' :
+      selectedProviders && !selectedProviders.includes(c.provider) ? '공통교육 설정에서 앱 선택 필요' : '연결 설정 확인')));
+  const help = blocked.size ? `<details class="details"><summary>선택할 수 없는 연결 보기</summary><ul class="source-list">
+    ${[...blocked].map(reason => `<li>${escape(reason)}</li>`).join('')}</ul></details>` : '';
   if (!upload && !choices.length) {
-    return openModal(`${modalHeader('연결된 앱에서 가져오기')}<p class="muted">자료를 가져올 앱을 연결하고, 교육에 사용할 위치를 한 곳 선택하세요.</p><div class="modal-actions">${sourcePicker}</div>`);
+    return openModal(`${modalHeader('연결된 앱에서 가져오기')}<p class="muted">교육자료 제작이 승인된 위치를 연결하세요.</p>${help}<div class="modal-actions">${sourcePicker}</div>`);
   }
   const fields = upload ? `
     <div class="field"><label for="project-files">교육자료 파일</label><input id="project-files" type="file" multiple accept=".txt,.md,.csv,.tsv,.json,.docx,.xlsx" aria-describedby="project-folder-formats project-folder-status"></div>
@@ -213,7 +223,7 @@ function openProjectForm(sourceType) {
     <p id="project-folder-status" class="help" role="status">파일이나 폴더를 선택하세요.</p>
     <details id="project-folder-preview" class="details" hidden><summary>전송할 파일 보기</summary><ul class="source-list folder-paths"></ul></details>
     <label class="check-line"><input type="checkbox" name="approved" required><span>선택한 파일을 교육자료 제작에 사용해도 돼요.</span></label>`
-    : projectLocationField('project', 'connectionId', 'location', choices, true) + sourcePicker;
+    : projectLocationField('project', 'connectionId', 'location', choices, true) + help + sourcePicker;
   const extra = choices.length ? `<details class="details"><summary>연결된 앱 자료 더 가져오기</summary><div data-extra-sources></div><button type="button" class="btn btn-secondary btn-small" data-action="add-project-source">자료 위치 추가</button></details>` : '';
   openModal(`${modalHeader(upload ? '파일 올리기' : '연결된 앱에서 가져오기')}
     <form id="${upload ? 'project-folder-form' : 'project-form'}">
@@ -226,6 +236,7 @@ function openProjectForm(sourceType) {
       </details>
       <div class="modal-actions"><button type="submit" class="btn btn-primary" ${upload ? 'disabled' : ''}>등록하고 자료 수집</button></div>
     </form>`);
+  if (!upload) syncProjectLocation(modal.querySelector('#project-connection'));
 }
 function readFolderSelection(form) {
   const uploads = [...(form.querySelector('#project-files')?.files || [])];
@@ -257,50 +268,194 @@ function fileBase64(file) {
   });
 }
 function preparePage() {
-  const projects = list(state.data.projects);
-  const drafts = list(state.data.tasks).filter(t => t.status === 'draft');
-  const activeJob = list(state.data.jobs).find(j => ['queued', 'running'].includes(j.status));
-  const blockedProject = projects.find(p => /failed|needs_gaps|needs_evidence|held|blocked/.test(p.status));
-  const create = `<section class="next-action project-start">
-    <div><h2>완료 프로젝트 등록</h2><p>결과물과 업무 기록을 모아 신입사원이 직접 수행할 실습 초안을 만드세요.</p></div>
-    <div class="row-actions project-start-actions"><button type="button" class="btn btn-primary" data-action="register-files">파일 올리기</button>
-      <button type="button" class="btn btn-secondary" data-action="register-connected">연결된 앱에서 가져오기</button></div>
-    </section>`;
-  let next = '';
-  if (blockedProject) next = `<section class="next-action"><div><h2>프로젝트에 확인할 내용이 있어요</h2><p>${escape(text(blockedProject.error || blockedProject.lastError) || '빠진 근거나 연결 상태를 확인하면 과제 준비를 이어갈 수 있어요.')}</p></div><button type="button" class="btn btn-primary" data-action="project" data-id="${escape(blockedProject.id)}">확인하고 이어가기</button></section>`;
-  else if (drafts.length) next = `<section class="next-action"><div><h2>과제 초안을 확인해 주세요</h2><p>${drafts.length}개 초안이 준비됐어요. 입사자가 볼 요청과 인계 경로를 확인하면 발행할 수 있어요.</p></div><button type="button" class="btn btn-primary" data-action="navigate" data-view="review">과제 검수하기</button></section>`;
-  else if (readyCount() === 28) next = `<section class="next-action"><div><h2>입사자에게 교육을 시작해 주세요</h2><p>28개 과제와 업무앱 연결을 확인했어요. 입사자의 교육 공간으로 과제를 보내세요.</p></div><button type="button" class="btn btn-primary" data-action="assign">입사자에게 배정</button></section>`;
-  else if (activeJob) next = `<section class="next-action"><div><h2>서버에서 교육을 준비하고 있어요</h2><p>화면을 닫아도 자료 읽기와 과제 생성은 계속돼요. 확인할 내용이 생기면 이곳에 알려드릴게요.</p></div>${badge(activeJob.status)}</section>`;
-  shell(`${heading('프로젝트로 실습 과제 만들기', '완료 프로젝트를 등록한 뒤 자료 수집, 초안 검토, 승인·발행을 진행하세요.')}${create}
-    ${next}<section><div class="section-heading"><h2>프로젝트<span class="count">${projects.length}</span></h2></div>
-      ${projects.length ? projects.map(projectRow).join('') : '<div class="empty"><h3>등록한 프로젝트가 없어요</h3><p>완료한 프로젝트 폴더나 연결한 문서에서 시작하세요.</p></div>'}</section>
-    ${jobsSection()}<section class="section"><div class="section-heading"><h2>공통 OJT 데모</h2>
-      <button type="button" class="btn btn-secondary btn-small" data-action="demo-course-import">공통 교육자료 불러오기</button></div>${demoCoursePanel()}${demoPanel()}</section>`);
-
+  const projects = list(state.data.projects).filter(project => project.status !== 'revoked');
+  const projectIds = new Set(projects.map(project => project.id));
+  const drafts = list(state.data.tasks).filter(task => task.status === 'draft' && projectIds.has(task.projectId));
+  const blocked = projects.find(project => /failed|needs_gaps|needs_evidence|held|blocked/.test(project.status));
+  const inProgress = list(state.data.jobs).find(job => job.type?.startsWith('authoring.') && ['queued', 'running'].includes(job.status));
+  const needsDraft = projects.find(project => ['collected', 'partial', 'partially_collected'].includes(project.status) &&
+    !drafts.some(task => task.projectId === project.id));
+  const next = blocked ? { title: '자료 확인이 필요해요', body: text(blocked.error || blocked.lastError) || '빠진 근거나 읽을 수 없는 자료를 확인하세요.', id: blocked.id, action: '프로젝트 확인' }
+    : drafts.length ? { title: `검수할 초안 ${drafts.length}개`, body: '입사자가 볼 요청, 작업본, 보고와 인계 방법을 확인하세요.', view: 'review', action: '초안 검수' }
+    : needsDraft ? { title: '등록한 자료로 교육 만들기', body: '자료를 확인한 뒤 단원이나 실습 초안을 준비하세요.', id: needsDraft.id, action: '제작 이어가기' }
+    : null;
+  const progress = inProgress && !next ? `<div class="notice info"><strong>자료를 처리하고 있어요</strong><p>준비가 끝나면 프로젝트 상태가 자동으로 갱신돼요.</p></div>` : '';
+  shell(`${heading('교육자료 제작', '완료 프로젝트의 요청, 초안, 피드백과 최종본을 모아 실습을 만드세요.')}
+    ${next ? `<section class="next-action"><div><h2>${escape(next.title)}</h2><p>${escape(next.body)}</p></div>
+      <button type="button" class="btn btn-primary" ${next.id ? `data-action="project" data-id="${escape(next.id)}"` : `data-action="navigate" data-view="${next.view}"`}>${escape(next.action)}</button></section>` : ''}
+    ${progress}
+    <section class="section"><div class="section-heading"><h2>자료 등록</h2></div>
+      <div class="row-actions project-start-actions"><button type="button" class="btn ${next ? 'btn-secondary' : 'btn-primary'}" data-action="register-files">파일 올리기</button>
+        <button type="button" class="btn btn-secondary" data-action="register-connected">연결된 앱에서 가져오기</button></div>
+    </section>
+    <section class="section"><div class="section-heading"><h2>프로젝트<span class="count">${projects.length}</span></h2></div>
+      ${projects.length ? projects.map(project => projectRow(project)).join('') : '<p class="muted">등록한 프로젝트가 없어요.</p>'}
+    </section>
+    ${state.data.airPremia ? '<p class="muted small">준비된 에어프레미아 교육자료 28개는 <button type="button" class="text-button" data-action="navigate" data-view="review">검수·발행</button>에서 볼 수 있어요.</p>'
+      : `<details class="details"><summary>테스트 교육자료</summary><button type="button" class="btn btn-secondary btn-small" data-action="demo-course-import">공통 교육자료 불러오기</button>${demoCoursePanel()}${demoPanel()}</details>`}
+    ${jobsSection()}`);
 }
-function projectRow(p) {
-  return `<div class="project-row"><div class="row-main"><h3>${escape(p.title || p.name || '완료 프로젝트')}</h3><p>${safeLink(p.location || p.url, p.sourceProvider === 'local-folder' ? '등록한 폴더 자료' : p.location || p.url || p.resourceId || '프로젝트 위치 확인')}</p>${p.error || p.lastError ? `<p class="error-text">${escape(text(p.error || p.lastError))}</p>` : ''}</div><div class="row-actions">${badge(p.status)}<button class="btn btn-plain btn-small" type="button" data-action="project" data-id="${escape(p.id)}">상세 보기</button></div></div>`;
+function projectRow(p, action = "상세 보기") {
+  const documents = Number(p.collection?.read || 0);
+  const hasDraft = list(state.data.tasks).some(task => task.projectId === p.id && task.status === 'draft');
+  const stage = action === '검수 열기' && documents && !hasDraft && !['generating', 'collecting'].includes(p.status)
+    ? `자료 ${documents}개 수집 · 초안 확인` : undefined;
+  return `<div class="project-row"><div class="row-main"><h3>${escape(p.title || p.name || '완료 프로젝트')}</h3><p>${safeLink(p.location || p.url, p.sourceProvider === 'local-folder' ? '등록한 폴더 자료' : p.location || p.url || p.resourceId || '프로젝트 위치 확인')}</p>${p.error || p.lastError ? `<p class="error-text">${escape(text(p.error || p.lastError))}</p>` : ''}</div><div class="row-actions">${badge(p.status, stage)}<button class="btn btn-plain btn-small" type="button" data-action="project" data-id="${escape(p.id)}">${escape(action)}</button></div></div>`;
+}
+function assignmentForTask(task) {
+  return list(state.data.assignments).findLast(assignment =>
+    assignment.status !== 'revoked' && assignment.items?.some(item => item.taskId === task.id));
+}
+function reviewTaskRow(task) {
+  const assignment = assignmentForTask(task);
+  const item = assignment?.items.find(item => item.taskId === task.id);
+  const readiness = list(state.data.readiness).find(row => row.taskId === task.id);
+  const pilot = assignment?.airPremiaPilot;
+  const test = task.mode === 'demo';
+  const label = item?.delivery?.status === 'sent' ? '배정·발송 완료' : assignment ? '배정됨' : test ? '테스트 발행 완료' : undefined;
+  const assign = task.status === 'published' && !test && readiness?.ready;
+  return `<div class="task-row"><span class="task-code">${escape(task.code)}</span><div>
+    <button type="button" class="task-title" data-action="task" data-id="${escape(task.id)}">${escape(task.title || task.code)}</button>
+    <p>버전 ${escape(task.version || 1)}${task.status === 'published' && !test && readiness?.reason ? ` · ${escape(readiness.reason)}` : ''}</p>
+    </div><div class="row-actions">${badge(task.status, label)}
+      ${assignment ? `<button type="button" class="btn btn-plain btn-small" data-action="assignment-detail" data-id="${escape(assignment.id)}">배정 내역</button>` : ''}
+      ${pilot && state.data.setup?.localMvp ? '<button type="button" class="btn btn-secondary btn-small" data-action="mvp-confirm">자료 다시 보내기</button>' : ''}
+      ${assign ? `<button type="button" class="btn btn-secondary btn-small" data-action="assign-task" data-id="${escape(task.id)}">입사자에게 배정</button>` : ''}
+      ${task.status === 'published' && test && !assignment && task.projectTestPublication && task.projectId
+        ? `<button type="button" class="btn btn-plain btn-small" data-action="project" data-id="${escape(task.projectId)}">테스트 배정 열기</button>` : ''}
+    </div></div>`;
 }
 function reviewPage() {
-  const tasks = list(state.data.tasks).filter(t => t.mode !== 'demo');
-  const drafts = tasks.filter(t => t.status === 'draft');
-  const projects = list(state.data.projects).filter(p => drafts.some(t => t.projectId === p.id) ||
-    (p.reviewSources && p.design && !['published', 'revoked'].includes(p.status) &&
-      p.design.units.every((_, index) => educationUnitComplete(p, index))));
+  const airPremia = state.data.airPremia;
+  const courseId = airPremiaCourseId();
+  const archivedTaskIds = new Set(airPremia
+    ? list(state.data.assignments).filter(assignment => assignment.airPremiaPilot).flatMap(assignment => assignment.items?.map(item => item.taskId) || [])
+    : []);
+  const tasks = list(state.data.tasks).filter(task => ['draft', 'published'].includes(task.status) &&
+    !archivedTaskIds.has(task.id) && (!courseId || task.demoCourseId !== courseId));
+
+  const projects = list(state.data.projects).filter(project => project.status !== 'revoked');
+  const published = tasks.filter(task => task.status === 'published');
   const catalog = list(state.data.catalog);
-  const latest = new Map();
-  tasks.forEach(t => { if (!latest.has(t.code) || Number(t.version || 0) > Number(latest.get(t.code).version || 0)) latest.set(t.code, t); });
-  const entries = catalog.filter(c => state.filter === 'all' || state.filter === 'published' && latest.get(c.code)?.status === 'published' || state.filter === 'draft' && latest.get(c.code)?.status === 'draft' || state.filter === 'missing' && !latest.has(c.code));
-  shell(`${heading('확인하고, 한 번에 발행', '입사자에게 보일 요청과 실제 앱의 인계 경로를 확인하세요.')}${projects.length ? `<section><div class="section-heading"><h2>발행 전 확인</h2><span class="hint">프로젝트별 최종 확인 1회</span></div>${projects.map(projectRow).join('')}</section>` : `<div class="empty"><h3>${readyCount() ? '현재 확인할 초안이 없어요' : '프로젝트 자료로 초안을 먼저 만드세요'}</h3><p>근거가 있는 과제만 검수 목록에 올라와요.</p>${!readyCount() ? '<button class="btn btn-secondary" type="button" data-action="navigate" data-view="prepare">프로젝트 준비하기</button>' : ''}</div>`}<section class="section"><div class="section-heading"><h2>28개 필수 과제</h2><span class="muted small">${readyCount()}/28 배정 준비</span></div><div class="filter-bar" aria-label="과제 상태 필터">${[['all', '전체'], ['draft', '검수 대기'], ['published', '발행 완료'], ['missing', '준비 전']].map(([k, v]) => `<button type="button" data-action="filter" data-filter="${k}" class="${state.filter === k ? 'active' : ''}" aria-pressed="${state.filter === k}">${v}</button>`).join('')}</div><div class="catalog">${entries.length ? entries.map(c => { const t = latest.get(c.code); return `<div class="task-row"><span class="task-code">${escape(c.code)}</span><div>${t ? `<button type="button" class="task-title" data-action="task" data-id="${escape(t.id)}">${escape(t.title || c.title)}</button>` : `<span class="small">${escape(c.title)}</span>`}${t ? `<p>버전 ${escape(t.version || 1)}</p>${t.status === "published" && state.data.readiness?.find(r => r.code === c.code)?.reason ? `<p>${escape(state.data.readiness.find(r => r.code === c.code).reason)}</p>` : ""}` : ''}</div>${badge(t?.status || 'pending', t ? undefined : '준비 전')}</div>`; }).join('') : '<div class="empty"><p>이 상태의 과제가 없어요.</p></div>'}</div></section>`);
+  const missing = airPremia ? [] : catalog.filter(entry => !tasks.some(task => task.code === entry.code));
+  const projectActions = projects.filter(project => project.status !== 'published' || tasks.some(task => task.projectId === project.id && task.status === 'draft'));
+  const publishedCourses = projects.filter(project => project.status === 'published' && project.reviewSources && !educationHasPractice(project));
+  const draftsWithoutProject = tasks.filter(task => task.status === 'draft' && !projects.some(project => project.id === task.projectId));
+  shell(`${heading('검수·발행', '초안을 확인하고 발행한 다음 입사자에게 배정하세요.')}
+    ${airPremia ? airPremiaCoursePanel() : ''}
+    <section class="section"><div class="section-heading"><h2>초안 검수</h2></div>
+      ${projectActions.map(project => projectRow(project, '검수 열기')).join('')}
+      ${draftsWithoutProject.map(reviewTaskRow).join('')}
+      ${!projectActions.length && !draftsWithoutProject.length ? '<p class="muted">추가 검수할 프로젝트 초안이 없어요.</p>' : ''}
+    </section>
+    <section class="section"><div class="section-heading"><h2>발행본 및 배정</h2>
+      ${!airPremia && readyCount() === 28 ? '<button type="button" class="btn btn-secondary" data-action="assign">28개 일괄 배정</button>' : ''}</div>
+      ${publishedCourses.map(project => projectRow(project, '발행본 열기')).join('')}
+      ${published.length ? `<div class="catalog">${published.map(reviewTaskRow).join('')}</div>` : publishedCourses.length ? '' : '<p class="muted">발행한 과제가 여기에 표시돼요.</p>'}
+    </section>
+    ${missing.length ? `<details class="details"><summary>카탈로그 · ${catalog.length}개 과제</summary>
+      <p class="muted small">전체 과정 일괄 배정 준비 ${readyCount()}/${catalog.length}</p>
+      <div class="catalog">${missing.map(entry => `<div class="task-row"><span class="task-code">${escape(entry.code)}</span><div>${escape(entry.title)}</div>${badge('pending', '등록된 과제 없음')}</div>`).join('')}</div>
+    </details>` : ''}`);
+}
+function airPremiaCourseId() {
+  return state.data.airPremia?.sequentialCourseId || list(state.data.demoCourses).findLast(course => course.sequential)?.id;
+}
+function airPremiaSequentialAssignment() {
+  const courseId = airPremiaCourseId();
+  return list(state.data.assignments).findLast(assignment => assignment.sequential && assignment.status !== 'revoked' &&
+    assignment.demoCourseId === courseId);
+}
+
+const curriculumGroups = [
+  ['요청·연락', 1, 6], ['회의·문서', 7, 11], ['표·설문·보고', 12, 16],
+  ['공유·보안', 17, 19], ['사내 신청', 20, 22], ['협조·인계', 23, 28],
+];
+function airPremiaCoursePanel() {
+  const assignment = airPremiaSequentialAssignment();
+  return `<section class="section"><div class="section-heading"><h2>${AIR_PREMIA_COURSE_TITLE}</h2>
+    <span class="muted small">${assignment ? (assignment.completed || 0) + '/28 완료' : '자료 28개 준비 · 미배정'}</span></div>
+    ${curriculumGroups.map(([label, first, last], index) => {
+      const lessons = AIR_PREMIA_LESSONS.slice(first - 1, last);
+      return `<details class="details ojt-curriculum" data-course-group="${index}" ${state.courseGroups.has(index) ? 'open' : ''}>
+        <summary>${label} OJT · ${lessons.length}개</summary><div class="catalog">${lessons.map(lesson => {
+          const item = assignment?.items.find(entry => entry.code === lesson.code);
+          const { label: status, tone } = lessonStatus(item, assignment);
+          return `<div class="task-row"><span class="task-code">${lesson.code}</span>
+            <button class="task-title" type="button" data-action="air-premia-lesson" data-id="${lesson.code}">${escape(lesson.title)}</button>
+            ${badge(tone, status)}</div>`;
+        }).join('')}</div></details>`;
+    }).join('')}
+    </section>`;
+}
+function lessonStatus(item, assignment) {
+  if (!assignment) return { tone: 'pending', label: '미배정' };
+  if (['accepted', 'exception_closed'].includes(item?.status)) return { tone: 'complete', label: '완료' };
+  if (item?.status === 'manual_pending') return { tone: 'needs_review', label: '인계 검토 대기' };
+  if (item?.status === 'needs_revision') return { tone: 'needs_review', label: '보완 요청' };
+  if (item?.delivery?.status === 'uncertain') return { tone: 'needs_review', label: '발송 여부 확인' };
+  if (item?.delivery?.status === 'failed' || item?.status === 'held') return { tone: 'held', label: '확인 필요' };
+  if (item?.delivery?.status === 'sent') return { tone: 'active', label: '실습 중' };
+  return { tone: 'pending', label: '순서 대기' };
+}
+function sequentialSetup() {
+  const setup = state.data.airPremia?.sequenceSetup;
+  if (setup) return setup;
+  const channel = list(state.data.connections).find(item => item.id === state.data.setup?.slackTestConnectionId);
+  return { ready: false, problems: ['순차 배정을 시작하려면 새 서버 코드로 실행해 주세요.'], channel: channel && { label: channel.name, id: channel.trainingResourceId } };
+}
+function openAirPremiaLesson(code) {
+  const lesson = AIR_PREMIA_LESSONS.find(item => item.code === code);
+  if (!lesson) return;
+  const tools = [
+    'Slack', 'Google Drive', 'Google Docs',
+    ...(lesson.tools.sheet ? ['Google Sheets'] : []),
+    ...(lesson.tools.gmail ? ['Gmail'] : []),
+    ...(lesson.tools.calendar ? ['Google Calendar'] : []),
+    ...(lesson.tools.notion ? ['Notion'] : []),
+    ...(lesson.tools.jira ? ['Jira Service Management'] : []),
+  ];
+  openModal(`${modalHeader(lesson.code + ' · ' + lesson.title)}
+    <section class="detail-block"><h3>선임 요청</h3><p>${escape(lesson.scenario)}</p>${safeLink(lesson.source.url, lesson.source.label)}</section>
+    <section class="detail-block"><h3>사용할 업무앱</h3><p>${escape(tools.join(' · '))}</p>
+      ${list(lesson.tools.simulations).map(({ id, mode, label }) => `<p><a href="/employee/practice/${escape(id)}?mode=${escape(mode)}" target="_blank" rel="noopener noreferrer">${escape(label)} 미리보기</a></p>`).join('')}
+    </section>
+    <section class="detail-block"><h3>실습 순서</h3><ol class="project-sequence">${lesson.steps.map(step => `<li>${escape(step.instruction)}</li>`).join('')}</ol></section>
+    <section class="detail-block"><h3>빈 작업본</h3><pre>${escape(lesson.starter)}</pre></section>
+    <section class="detail-block"><h3>검수 기준</h3><p>${escape(lesson.check)}</p></section>`);
+}
+function openSequentialAssignment() {
+  const setup = sequentialSetup();
+  const destination = setup.channel;
+  openModal(`${modalHeader('순차 일괄 배정')}
+    <form id="sequential-assignment-form" data-channel="${escape(destination?.id || '')}">
+      <p><strong>첫 과제</strong> OJT-01 · 모호한 요청 접수</p>
+      <p><strong>채널</strong> ${escape(destination?.label || '연결 확인 필요')}${destination?.id ? ` · ${escape(destination.id)}` : ''}</p>
+      <p><strong>수신자</strong> ${escape(setup.recipient || '교육 채널의 테스트 입사자')}</p>
+      <p class="muted small">시작하면 첫 카드 한 건을 보냅니다. 검토에서 완료를 누르면 다음 과제를 발행해요.</p>
+      ${setup.ready && setup.requiresRecipientEmail ? '<div class="field"><label for="sequence-learner-email">Google 실습자 이메일</label><input id="sequence-learner-email" name="learnerEmail" type="email" autocomplete="off" required><p class="help">이 주소에만 작업본 편집 권한을 부여해요. 교육 운영 계정과 다른 주소를 입력하세요.</p></div>' : ''}
+      ${setup.ready ? `<details class="details"><summary>시작일·마감 지정</summary>${scheduleFields()}</details>
+        <label class="check-line"><input type="checkbox" name="confirmed" required>이 채널과 수신자로 시작할게요.</label>`
+        : `<div class="notice"><strong>배정 전에 확인할 것</strong>${list(setup.problems).map(problem => `<p>${escape(problem)}</p>`).join('')}</div>`}
+      <div class="modal-actions"><button class="btn btn-plain" type="button" data-action="close-modal">닫기</button>
+        ${setup.ready ? '<button class="btn btn-primary" type="submit">첫 과제 배정 및 발송</button>' : '<button class="btn btn-primary" type="button" data-action="settings">업무앱 연결 및 설정</button>'}
+      </div></form>`);
 }
 function statusPage() {
-  shell(`<div id="execution-status"></div>${jobsSection()}`);
+  shell(`<div id="execution-status"></div>${state.data.airPremia ? `<details class="details"><summary>처리 기록</summary>${jobsSection()}</details>` : jobsSection()}`);
   showExecutionStatus(scope.querySelector('#execution-status'), {
-    assignments: state.data.assignments, events: state.data.events, ready: readyCount(), timestamp, localMvp: state.data.setup?.localMvp,
-    actions: { assign: state.data.setup?.localMvp ? () => sendMvpAssignment() : assignForm, details: assignmentDetail, manualReview: openManualReview,
+    assignments: state.data.assignments, events: state.data.events, ready: readyCount(), timestamp,
+    airPremia: Boolean(state.data.airPremia), sequential: airPremiaSequentialAssignment(), sequenceSetup: sequentialSetup(),
+    actions: { assign: state.data.airPremia ? openSequentialAssignment : () => assignForm(), details: assignmentDetail, manualReview: openManualReview,
       review: () => { state.view = 'review'; state.project = null; render(); scope.querySelector('#main')?.focus(); },
-      retry: id => void run(null, () => retryEvent(id)) },
+      retry: id => void run(null, () => retryEvent(id)), retryDelivery: retryAssignmentDelivery },
   });
+}
+function confirmMvpAssignment() {
+  openModal(`${modalHeader('교육 자료 보내기')}
+    <p>이미 배정된 OJT-16의 자료 링크를 지정된 교육용 입사자에게 Slack과 Gmail로 보냅니다. 여러 번 보내면 새 메시지가 도착해요.</p>
+    <form id="mvp-confirm-form"><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">취소</button>
+    <button class="btn btn-primary" type="submit">자료 발송</button></div></form>`);
 }
 function sendMvpAssignment(retryId) {
   void run(null, async () => {
@@ -361,14 +516,18 @@ function renderProject() {
   const practiceSelected = educationHasPractice(p);
   const stages = [['registration', '프로젝트 등록'], ['sources', '자료 수집'],
     ...(p.reviewSources ? [['design', '교육 설계·단원']] : []),
-    ...(practiceSelected ? [['drafts', '실습 초안']] : []), ['publication', '검토·발행']];
-  const next = !evidence.length || collecting ? 'sources' : p.reviewSources &&
+    ...(practiceSelected ? [['drafts', '초안 검수']] : []), ['publication', '발행·배정']];
+  const next = published ? 'publication' : !evidence.length || collecting ? 'sources' : p.reviewSources &&
     (!p.design || p.design.units.some((_, index) => !educationUnitComplete(p, index)) || blockers.some(blocker => ['units', 'quiz'].includes(blocker.field))) ? 'design' :
-    practiceSelected && (!hasDraft || generating) ? 'drafts' : 'publication';
+    practiceSelected ? 'drafts' : 'publication';
   const currentStage = stages.findIndex(([anchor]) => anchor === next) + 1;
+  const nextLabels = {
+    sources: '수집 자료 확인', design: '수업 구성 확인', drafts: hasDraft ? '입사자용 초안 확인' : '실습 초안 만들기',
+    publication: published ? '발행본과 배정 확인' : '발행 전 확인',
+  };
   const draftingDisabled = !evidence.length || collecting || generating || !practiceSelected ||
     (p.reviewSources ? !p.selectedEvidenceIds?.length : extraSources.length && !p.collection?.allSourcesRead);
-  const testTasks = published ? tasks.filter(t => t.projectTestPublication) : [];
+  const testTasks = tasks.filter(t => t.status === 'published' && t.projectTestPublication);
   const testRows = testTasks.map(task => {
     const assignment = list(state.data.assignments).find(a => a.mode === 'integration-test' && a.items?.some(i => i.taskId === task.id));
     const item = assignment?.items.find(i => i.taskId === task.id);
@@ -382,7 +541,29 @@ function renderProject() {
     const error = item?.delivery?.error || item?.holdReason;
     return `<div class="task-row"><span class="task-code">${escape(task.code)}</span><div>${escape(task.title)}${progress ? `<p>${escape(progress)}</p>` : ''}${error ? `<p class="error-text">${escape(error)}</p>` : ''}</div><div class="row-actions">${review}${item ? workProgressControl(assignment, item) : ''}${button}${item?.delivery?.status === 'failed' ? `<button type="button" class="btn btn-plain btn-small" data-action="retry-assignment" data-id="${escape(assignment.id)}">다시 보내기</button>` : ''}</div></div>`;
   }).join('');
-  const publishButton = canTest && hasDraft ? `<button type="button" class="btn btn-secondary" data-action="publish" data-mode="test" data-id="${id}" ${!canPublish ? 'disabled' : ''}>테스트 발행</button>` : '';
+  const testDrafts = tasks.filter(task => task.status === 'draft' &&
+    !(validation.taskBlockers?.[task.id] ?? blockers).length);
+  const testPublication = canTest && !collecting && !generating && testDrafts.length ? `<details class="details"><summary>테스트 발행</summary>
+    <p class="muted">교육용 테스트 환경에서만 배정할 수 있는 버전을 저장해요.</p>
+    <div class="row-actions">${testDrafts.map(task => `<button type="button" class="btn btn-secondary btn-small" data-action="publish" data-mode="test"
+      data-id="${id}" data-task="${escape(task.id)}">${escape(task.code)} 테스트 발행</button>`).join('')}
+      ${canPublish && testDrafts.length > 1 ? `<button type="button" class="btn btn-secondary btn-small" data-action="publish" data-mode="test"
+        data-id="${id}">전체 초안 테스트 발행</button>` : ''}</div>
+  </details>` : '';
+  const draftRows = tasks.filter(t => t.status === 'draft').map(task => {
+    const reasons = validation.taskBlockers?.[task.id] ?? blockers;
+    const reason = reasons[0];
+    const ready = !collecting && !generating && !reason;
+    const stage = reason && (['runtime', 'handoff', 'starter'].includes(reason.field) ? '#publication' :
+      reason.field === 'gap' ? '#publication-gaps' : ['units', 'quiz'].includes(reason.field) ? '#design' : '#sources');
+    return `<div class="task-row"><span class="task-code">${escape(task.code)}</span>
+      <div><button type="button" class="task-title" data-action="task" data-id="${escape(task.id)}">${escape(task.title)}</button>
+        ${reason ? `<p>${escape(text(reason))}</p>` : ''}</div>
+      <div class="row-actions">${ready
+        ? `<button type="button" class="btn btn-primary btn-small" data-action="publish" data-id="${id}" data-task="${escape(task.id)}">발행하기</button>`
+        : stage ? `<a class="btn btn-secondary btn-small" href="${stage}">보완하기</a>` : badge('generating')}</div></div>`;
+  }).join('');
+  const regularPublishedRows = tasks.filter(t => t.status === 'published' && t.mode !== 'demo').map(reviewTaskRow).join('');
   const location = folder ? '등록한 폴더 자료' : safeLink(p.location || p.url, p.location || p.url || p.resourceId || '');
   const trainForm = p.projectWorkflow && practiceSelected && !published && p.status !== 'revoked' && trainingConnections().length
     ? `<details class="details"><summary>${p.runtime ? '교육용 실습 공간 변경' : '교육용 실습 공간 선택'}</summary>
@@ -396,6 +577,8 @@ function renderProject() {
     <div class="detail-lead" id="registration">${badge(p.status)}<h1>${escape(title)}</h1><p>${location}</p>${p.owner ? `<p>자료 확인 담당 ${escape(p.owner)}</p>` : ''}</div>
     <ol class="project-stages" aria-label="프로젝트 제작 단계">${stages.map(([anchor, label], index) =>
       `<li>${index + 1 < currentStage || published ? '<span class="stage-done" aria-hidden="true">✓</span>' : ''}<a href="#${anchor}" ${!published && index + 1 === currentStage ? 'aria-current="step"' : ''}>${label}</a></li>`).join('')}</ol>
+    <div class="notice info"><strong>${published ? '발행 완료' : '다음 할 일'}</strong>
+      <p><a href="#${next}">${nextLabels[next]}</a></p></div>
     ${p.error || p.lastError || p.generationError ? `<div class="notice error"><strong>처리 중 확인할 내용</strong><p>${escape(text(p.error || p.lastError || p.generationError))}</p></div>` : ''}
     <section id="sources" class="section">
       <div class="section-heading"><h2>자료 수집<span class="count">${evidence.length}</span></h2>
@@ -412,20 +595,23 @@ function renderProject() {
     </section>
     ${p.reviewSources ? educationDesignPanel(p, evidence, published, collecting || generating) : ''}
     ${practiceSelected ? `<section id="drafts" class="section">
-      <div class="section-heading"><h2>실습 초안<span class="count">${tasks.length}</span></h2>
+      <div class="section-heading"><h2>초안 검수<span class="count">${tasks.filter(task => task.status === 'draft').length}</span></h2>
         <div class="row-actions">${canUseOriginal ? `<button type="button" class="btn btn-secondary btn-small" data-action="generate" data-mode="original" data-id="${id}" ${draftingDisabled ? 'disabled' : ''}>원본으로 초안 만들기</button>` : ''}${!published && p.draftMethod !== 'original' ? `<button type="button" class="btn btn-secondary btn-small" data-action="generate" data-id="${id}" ${draftingDisabled ? 'disabled' : ''}>${tasks.length ? '초안 다시 만들기' : '초안 만들기'}</button>` : ''}</div></div>
-      ${tasks.length ? tasks.map(t => `<div class="task-row"><span class="task-code">${escape(t.code)}</span><div><button type="button" class="task-title" data-action="task" data-id="${escape(t.id)}">${escape(t.title)}</button><p>버전 ${escape(t.version || 1)}</p></div>${badge(t.status)}</div>`).join('') : `<p class="muted small">${generating ? '수집 자료를 바탕으로 실습 초안을 만드는 중이에요.' : '초안이 만들어지면 입사자의 실습 단계와 인계 행동을 확인할 수 있어요.'}</p>`}
+      ${draftRows || (published ? '' : `<p class="muted small">${generating ? '자료를 바탕으로 실습 초안을 만드는 중이에요.' : evidence.length ? '자료가 있어요. 초안을 만들면 입사자 실습과 인계 내용을 확인할 수 있어요.' : '수집한 자료를 바탕으로 초안을 만들 수 있어요.'}</p>`)}
     </section>` : ''}
     <section id="publication" class="section">
-      <div class="section-heading"><h2>검토·발행</h2>${published ? badge('published', testTasks.length ? '테스트 발행 완료' : undefined) : `<div class="row-actions">${publishButton}<button type="button" class="btn btn-primary" data-action="publish" data-id="${id}" ${!canPublish ? 'disabled' : ''}>확인 후 발행</button></div>`}</div>
-      ${testRows}
-      ${published && p.reviewSources && !practiceSelected ? `<div class="row-actions"><button type="button" class="btn btn-primary" data-action="education-enrollments" data-id="${id}">입사자에게 교육 배정</button></div>` : ''}
-      ${practiceSelected ? `<p class="muted small">${p.runtime ? `교육용 실습 공간 ${escape([runtime?.name, p.runtime.resourceId].filter(Boolean).join(' · '))}` : '교육용 실습 공간을 선택해 주세요.'}</p>` : ''}
-      ${p.runtime?.workResources?.[0] ? `<p class="muted small">별도 연습용 작업본 ${escape(p.runtime.workResources[0].resourceId)}</p>` : ''}
+      <div class="section-heading"><h2>발행·배정</h2>
+        ${published ? badge('published', testTasks.length && !regularPublishedRows ? '테스트 발행 완료' : undefined)
+          : canPublish && (!practiceSelected || tasks.filter(t => t.status === 'draft').length > 1)
+            ? `<button type="button" class="btn btn-secondary" data-action="publish" data-id="${id}">${practiceSelected ? '전체 초안 발행' : '발행하기'}</button>` : ''}
+      </div>
+      ${regularPublishedRows}${testRows}
+      ${published && p.reviewSources && !practiceSelected ? '<button type="button" class="btn btn-primary" data-action="education-enrollments" data-id="' + id + '">입사자에게 교육 배정</button>' : ''}
+      ${!regularPublishedRows && !testRows && !published && practiceSelected ? '<p class="muted small">검수한 초안을 발행하면 여기에서 입사자에게 배정할 수 있어요.</p>' : ''}
       ${trainForm}
-      ${blockers.length && !published ? `<div class="notice"><strong>발행 전에 확인할 내용 ${blockers.length}개</strong>${blockers.map(b => `<p>${escape(text(b))}</p>`).join('')}</div>` : ''}
-      ${canPublish ? `<p class="muted small">${practiceSelected ? '초안의 실습 절차, 인계 조건, 입사자에게 공개할 내용과 시점을 확인하세요.' : '단원 내용과 원문 공개 범위를 확인하세요.'}</p>` : ''}
-      ${openGaps.length ? `<h3>근거·승인 확인 ${openGaps.length}개</h3>${openGaps.map(gapCard).join('')}` : ''}
+      ${testPublication}
+      ${blockers.length && !published ? `<details class="details"><summary>발행 전 확인 항목 ${blockers.length}개</summary>${blockers.map(b => `<p>${b.code ? escape(b.code) + ' · ' : ''}${escape(text(b))}</p>`).join('')}</details>` : ''}
+      ${openGaps.length ? `<div id="publication-gaps"><h3>근거·승인 확인 ${openGaps.length}개</h3>${openGaps.map(gapCard).join('')}</div>` : ''}
     </section>${jobsSection()}`);
 }
 const educationComponents = { concepts: '개념 및 핵심 지식', procedure: '실제 업무 절차', example: '실무 사례',
@@ -525,7 +711,7 @@ async function openEducationQuiz(index, savedBank) {
 function render() {
   if (!state.authenticated) return login();
   if (!state.data) return;
-  if (state.view === 'initial') state.view = state.data.airPremia ? 'air-premia' : 'prepare';
+  if (state.view === 'initial') state.view = state.data.airPremia ? 'status' : 'prepare';
   if (state.view === 'air-premia' && state.data.airPremia) {
     shell(trainingAdminMarkup(state.data.airPremia, state.data.setup, state.data.authorizedApps, state.data.connections, list(state.data.companyApps), escape, safeLink, providerName));
   } else if (state.view === 'review') reviewPage();
@@ -613,11 +799,13 @@ function taskDetail(id) {
   const t = list(state.data.tasks).find(t => t.id === id) || list(state.project?.tasks).find(t => t.id === id);
   if (!t) return showToast('과제 정보를 새로 불러온 뒤 다시 열어주세요.');
   const { practice, history } = taskProjectSections(t);
-  openModal(`${modalHeader(t.title || t.code)}<div class="badge-row"><span class="badge">${escape(t.code)}</span>${badge(t.status)}<span class="badge">버전 ${escape(t.version || 1)}</span></div><section class="detail-block" style="border:0;margin-top:15px"><h3>입사자에게 보일 요청</h3><p>${escape(text(t.learnerBrief || t.brief || '요청 내용 확인 필요'))}</p></section><section class="detail-block"><h3>입사자가 작성할 부분</h3><p>${escape(text(t.starter || '빈 작업본 확인 필요'))}</p></section>${practice}<section class="detail-block"><h3>교육용 AI 역할</h3>${list(t.roles).length ? list(t.roles).map(r => `<p><strong>${escape(r.role || r.name || '역할')}</strong> · ${escape(r.trigger || '시작 시')}</p><p style="margin:5px 0 16px">${escape(r.text || r.message || '')}</p>`).join('') : '<p>역할 대화 확인 필요</p>'}</section><section class="detail-block"><h3>최종 인계</h3><p>${escape(t.handoff?.action || '인계 행동 확인 필요')}${t.handoff?.pattern ? ` · ${escape(t.handoff.pattern)}` : ''}</p><p class="muted small">${escape(t.handoff?.resourceId || '')}</p></section>${t.exceptionRule?.text ? `<section class="detail-block"><h3>회사 예외 종료 기준</h3><p>${escape(t.exceptionRule.text)}</p><p class="small muted">보류 사유·다음 담당·재확인 시점이 실제 인계에 필요해요.</p></section>` : ''}<section class="detail-block"><h3>검토 기준</h3><ul>${list(t.rubric).map(r => `<li>${escape(r.label || r.criterion || text(r))}</li>`).join('') || '<li>근거와 연결된 검토 기준 확인 필요</li>'}</ul></section><section class="detail-block"><h3>실제 결과와 후속 공개</h3><p class="small muted">${(t.disclosure?.comparison === 'admin_only' || list(state.data.projects).some(project => project.id === t.projectId && project.reviewSources)) ? '모범 결과물은 관리자만 확인해요. 입사자는 평가 피드백과 승인된 후속 업무를 받아요.' : '실제 결과는 첫 유효 판정 뒤, 후속 업무는 인수 가능 판정 뒤에 공개해요.'}</p><details class="details"><summary>관리자용 실제 결과 확인</summary><pre>${escape(text(t.comparison || '실제 결과 근거 확인 필요'))}</pre></details><details class="details"><summary>관리자용 후속 업무 확인</summary><pre>${escape(text(t.successor || '후속 업무 근거 확인 필요'))}</pre></details></section>${history}<details class="details"><summary>근거와 실제 앱 연결 정보</summary><pre>${escape(JSON.stringify({ sourceRefs: t.sourceRefs, runtime: t.runtime, handoff: t.handoff, disclosure: t.disclosure }, null, 2))}</pre></details>${t.status === 'published' && !t.demoCourseId ? `<div class="modal-actions"><button type="button" class="btn btn-danger" data-action="revoke" data-id="${escape(t.id)}">발행 중지</button></div>` : ''}`);
+  openModal(`${modalHeader(t.title || t.code)}<div class="badge-row"><span class="badge">${escape(t.code)}</span>${badge(t.status)}<span class="badge">버전 ${escape(t.version || 1)}</span></div><section class="detail-block" style="border:0;margin-top:15px"><h3>받을 업무 요청</h3><p>${escape(text(t.learnerBrief || t.brief || '요청 내용 확인 필요'))}</p></section><section class="detail-block"><h3>작업할 파일과 작성 내용</h3><p>${escape(text(t.starter || '빈 작업본 확인 필요'))}</p></section>${practice}<details class="details"><summary>교육용 AI 역할</summary>${list(t.roles).length ? list(t.roles).map(r => `<p><strong>${escape(r.role || r.name || '역할')}</strong> · ${escape(r.trigger || '시작 시')}</p><p style="margin:5px 0 16px">${escape(r.text || r.message || '')}</p>`).join('') : '<p>역할 대화 확인 필요</p>'}</details><section class="detail-block"><h3>최종 인계</h3><p>${escape(t.handoff?.action || '인계 행동 확인 필요')}${t.handoff?.pattern ? ` · ${escape(t.handoff.pattern)}` : ''}</p><p class="muted small">${escape(t.handoff?.resourceId || '')}</p></section>${t.exceptionRule?.text ? `<section class="detail-block"><h3>회사 예외 종료 기준</h3><p>${escape(t.exceptionRule.text)}</p><p class="small muted">보류 사유·다음 담당·재확인 시점이 실제 인계에 필요해요.</p></section>` : ''}<section class="detail-block"><h3>검토 기준</h3><ul>${list(t.rubric).map(r => `<li>${escape(r.label || r.criterion || text(r))}</li>`).join('') || '<li>근거와 연결된 검토 기준 확인 필요</li>'}</ul></section><section class="detail-block"><h3>실제 결과와 후속 공개</h3><p class="small muted">${(t.disclosure?.comparison === 'admin_only' || list(state.data.projects).some(project => project.id === t.projectId && project.reviewSources)) ? '모범 결과물은 관리자만 확인해요. 입사자는 평가 피드백과 승인된 후속 업무를 받아요.' : '실제 결과는 첫 유효 판정 뒤, 후속 업무는 인수 가능 판정 뒤에 공개해요.'}</p><details class="details"><summary>관리자용 실제 결과 확인</summary><pre>${escape(text(t.comparison || '실제 결과 근거 확인 필요'))}</pre></details><details class="details"><summary>관리자용 후속 업무 확인</summary><pre>${escape(text(t.successor || '후속 업무 근거 확인 필요'))}</pre></details></section>${history}<details class="details"><summary>근거와 실제 앱 연결 정보</summary><pre>${escape(JSON.stringify({ sourceRefs: t.sourceRefs, runtime: t.runtime, handoff: t.handoff, disclosure: t.disclosure }, null, 2))}</pre></details>${t.status === 'published' && !t.demoCourseId ? `<div class="modal-actions"><button type="button" class="btn btn-danger" data-action="revoke" data-id="${escape(t.id)}">발행 중지</button></div>` : ''}`);
 }
-function assignForm() {
-  if (readyCount() < 28) return showToast('28개 과제를 모두 발행한 뒤 배정할 수 있어요.');
-  openModal(`${modalHeader('입사자에게 28개 과제 배정')}<p class="muted small" style="margin-bottom:24px">발행된 버전으로 카드를 보내고, 실제 업무앱에서 진행을 확인해요. 입사자별 비공개 교육 채널 또는 DM을 사용하세요. 여러 입사자가 함께 보는 채널은 사용할 수 없어요.</p><form id="assign-form"><div class="field"><label for="learner-id">입사자 식별자</label><input id="learner-id" name="learnerId" required placeholder="예: 회사 사번 또는 이메일"></div><div class="field"><label for="slack-user">업무앱 사용자 ID</label><input id="slack-user" name="slackUserId" required placeholder="예: Slack U0123456789"><span class="help">실제 작성자와 인계자를 확인하는 데 사용해요.</span></div><details class="details"><summary>교육용 발송 위치 지정</summary><div class="field"><label for="assign-channel">채널 ID</label><input id="assign-channel" name="channelId" placeholder="승인된 교육 채널 ID"><span class="help">입사자별 비공개 교육 채널 또는 DM을 사용하세요. 여러 입사자가 함께 보는 채널은 사용할 수 없어요. 비워두면 과제의 교육 위치를 사용해요.</span></div></details><details class="details"><summary>시작일·중간 보고·마감 설정</summary>${scheduleFields()}</details><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">취소</button><button type="submit" class="btn btn-primary">28개 과제 배정</button></div></form>`);
+function assignForm(taskId) {
+  const task = taskId && list(state.data.tasks).find(row => row.id === taskId && row.status === 'published' && row.mode !== 'demo');
+  if (taskId && !task) return showToast('배정할 발행 과제를 다시 선택해 주세요.');
+  if (!task && readyCount() < 28) return showToast('28개 과제를 모두 발행한 뒤 배정할 수 있어요.');
+  openModal(`${modalHeader(task ? '입사자에게 과제 배정' : '입사자에게 28개 과제 배정')}<p class="muted small" style="margin-bottom:24px">발행된 버전으로 카드를 보내고, 실제 업무앱에서 진행을 확인해요. 입사자별 비공개 교육 채널 또는 DM을 사용하세요. 여러 입사자가 함께 보는 채널은 사용할 수 없어요.</p>${task ? `<p><strong>${escape(task.code)} · ${escape(task.title)}</strong> · 버전 ${escape(task.version || 1)}</p>` : ''}<form id="assign-form" data-task="${escape(task?.id || '')}"><div class="field"><label for="learner-id">입사자 식별자</label><input id="learner-id" name="learnerId" required placeholder="예: 회사 사번 또는 이메일"></div><div class="field"><label for="slack-user">업무앱 사용자 ID</label><input id="slack-user" name="slackUserId" required placeholder="예: Slack U0123456789"><span class="help">실제 작성자와 인계자를 확인하는 데 사용해요.</span></div><details class="details"><summary>교육용 발송 위치 지정</summary><div class="field"><label for="assign-channel">채널 ID</label><input id="assign-channel" name="channelId" placeholder="승인된 교육 채널 ID"><span class="help">입사자별 비공개 교육 채널 또는 DM을 사용하세요. 여러 입사자가 함께 보는 채널은 사용할 수 없어요. 비워두면 과제의 교육 위치를 사용해요.</span></div></details><details class="details"><summary>시작일·중간 보고·마감 설정</summary>${scheduleFields()}</details><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">취소</button><button type="submit" class="btn btn-primary">${task ? "배정 및 발송" : "28개 배정 및 발송"}</button></div></form>`);
 }
 function scheduleFields(schedule = {}) {
   return [
@@ -716,19 +904,56 @@ function openWorkProgress(id, code) {
     </form>`);
   syncProgressIdentity(modal.querySelector('#progress-resource'));
 }
+function slackThreadLink(item) {
+  const thread = item?.delivery?.status === 'sent' && /^([CGD][A-Z0-9]+):(\d+)\.(\d{6})$/.exec(item.resourceId || '');
+  return thread ? 'https://app.slack.com/archives/' + thread[1] + '/p' + thread[2] + thread[3] : null;
+}
+function retryAssignmentDelivery(id) {
+  return run(null, async () => {
+    await post(`/api/assignments/${encodeURIComponent(id)}/retry`);
+    modal.close();
+    await refresh();
+    showToast('실패한 카드 발송을 다시 시도해요.');
+  });
+}
 function assignmentDetail(id) {
-  const a = list(state.data.assignments).find(v => v.id === id);
-  if (!a) return;
-  const deliveries = list(a.items || a.deliveries || a.tasks);
-  const verify = a.airPremiaPilot ? `<button type="button" class="btn btn-secondary" data-action="air-premia-check" data-id="${escape(id)}">Google 작업본 확인</button>
+  const assignment = list(state.data.assignments).find(row => row.id === id);
+  if (!assignment) return;
+  const items = list(assignment.items || assignment.deliveries || assignment.tasks);
+  const current = assignment.sequential && items.find(item => !['accepted', 'exception_closed'].includes(item.status));
+  const visible = current ? [current] : assignment.sequential ? [] : items;
+  const rest = current ? items.filter(item => item !== current) : items;
+  const row = item => {
+    const status = assignment.sequential ? lessonStatus(item, assignment) : { tone: item.status };
+    const thread = slackThreadLink(item);
+    const files = list(item.lessonWorkspace?.links).filter(link => typeof link.url === 'string' && link.url.startsWith('https://docs.google.com/'));
+    return `<div class="task-row"><span class="task-code">${escape(item.code || item.taskCode || '')}</span>
+      <div><strong>${escape(item.title || '과제')}</strong>${agentFeedbackStatus(item)}${workProgressControl(assignment, item)}
+      ${item.delivery?.error ? `<p class="error-text">${escape(item.delivery.error)}</p>` : ''}
+      ${thread || files.length ? `<p>${thread ? safeLink(thread, 'Slack 스레드') : ''}${files.map(link => ' · ' + safeLink(link.url, link.label)).join('')}</p>` : ''}</div>
+      ${badge(status.tone, status.label)}</div>`;
+  };
+  const verify = assignment.airPremiaPilot ? `<button type="button" class="btn btn-secondary" data-action="air-premia-check" data-id="${escape(id)}">Google 작업본 확인</button>
     ${state.data.authorizedApps?.['google-training-comms'] ? `<button type="button" class="btn btn-secondary" data-action="air-premia-comms" data-id="${escape(id)}">교육 메일·일정 준비</button>` : ''}` : '';
-  openModal(`${modalHeader(`${a.learnerName || a.learnerId} 교육 현황`)}<p class="muted small">입사자는 업무앱에서 수정하고 다시 인계해요.</p><div class="badge-row">${badge(a.status)}</div>${deliveries.length ? `<div class="catalog" style="margin-top:20px">${deliveries.map(d => `<div class="task-row"><span class="task-code">${escape(d.code || d.taskCode || '')}</span><div><span class="small">${escape(d.title || d.taskId || '과제')}</span>${agentFeedbackStatus(d)}${workProgressControl(a, d)}</div>${badge(d.status)}</div>`).join('')}</div>` : '<div class="notice info">상세 발송·검토 기록은 서버 처리 후 갱신돼요.</div>'}<div class="modal-actions">${verify}${!['completed', 'revoked'].includes(a.status) ? `<button type="button" class="btn btn-plain" data-action="assignment-schedule" data-id="${escape(id)}">배정 일정 수정</button>` : ''}<button type="button" class="btn btn-secondary" data-action="retry-assignment" data-id="${escape(id)}">실패한 카드 다시 보내기</button><button type="button" class="btn btn-plain" data-action="review-history" data-id="${escape(a.id)}">평가 이력</button></div><details class="details"><summary>처리 기록 보기</summary><pre>${escape(JSON.stringify(a, null, 2))}</pre></details>`);
+  openModal(`${modalHeader((assignment.learnerName || assignment.learnerId) + ' 교육 현황')}
+    <p>${assignment.completed || 0}/${items.length} 완료</p>
+    ${visible.length ? `<div class="catalog">${visible.map(row).join('')}</div>` : ''}
+    ${assignment.sequential && rest.length ? `<details class="details"><summary>전체 과제 순서</summary><div class="catalog">${rest.map(row).join('')}</div></details>` : ''}
+    <div class="modal-actions">${verify}
+      ${current?.status === 'manual_pending' && current.currentEventId
+        ? `<button type="button" class="btn btn-primary" data-action="manual-review" data-id="${escape(current.currentEventId)}">인계 검토</button>` : ''}
+      ${items.some(item => item.delivery?.status === 'failed') && assignment.status !== 'revoked'
+        ? `<button type="button" class="btn btn-secondary" data-action="retry-assignment" data-id="${escape(id)}">실패한 카드 다시 보내기</button>` : ''}
+      ${!['completed', 'revoked'].includes(assignment.status)
+        ? `<button type="button" class="btn btn-plain" data-action="assignment-schedule" data-id="${escape(id)}">배정 일정 수정</button>` : ''}
+      <button type="button" class="btn btn-plain" data-action="review-history" data-id="${escape(id)}">검토 기록</button>
+    </div>`);
 }
 const enrollmentPath = id => `/api/projects/${encodeURIComponent(id)}/enrollments`;
 async function openEducationEnrollments(id) {
   const rows = await api(enrollmentPath(id));
   openModal(`${modalHeader('입사자에게 교육 배정')}
-    <p class="muted">입사자가 등록된 이메일로 <a href="/learner" target="_blank" rel="noopener">내 교육</a>에 로그인하면 과정이 표시돼요.</p>
+    <p class="muted">입사자가 등록된 이메일로 <a href="${embedded ? '/employee/ojt' : '/learner'}" target="_blank" rel="noopener">내 교육</a>에 로그인하면 과정이 표시돼요.</p>
     <form id="education-enrollment-form" data-project="${escape(id)}">
       <div class="field"><label for="enrollment-email">등록된 입사자 이메일</label>
       <input id="enrollment-email" name="email" type="email" autocomplete="off" maxlength="254" required></div>
@@ -759,13 +984,22 @@ function openManualReview(id) {
   const item = assignment?.items.find(i => i.currentEventId === id);
   const task = item && state.data.tasks.find(t => t.id === item.taskId && t.reviewMode === 'manual');
   if (!task) return showToast('현재 검토할 인계를 다시 확인해 주세요.');
+  const next = assignment.sequential && assignment.items[assignment.items.indexOf(item) + 1];
   return openModal(`${modalHeader(task.code + ' 수동 검토')}<div class="notice"><strong>${escape(handoff.nativeProvider ? providerName(handoff.nativeProvider) : handoff.microsoftBindingId ? 'Microsoft' : 'Slack')} 최종 인계</strong><p style="white-space:pre-wrap">${escape(handoff.manualReviewText)}</p></div>
+    ${slackThreadLink(item) ? safeLink(slackThreadLink(item), 'Slack에서 스레드 확인') : ''}
     <form id="manual-review-form" data-event="${escape(id)}">
       ${task.rubric.map(rule => `<label class="check-line"><input type="checkbox" name="checked" value="${escape(rule.id)}"><span>${escape(rule.label)}</span></label>`).join('')}
       <div class="field"><label for="manual-feedback">입사자에게 보낼 피드백</label><textarea id="manual-feedback" name="feedback" required maxlength="1500"></textarea></div>
-      <div class="modal-actions"><button class="btn btn-secondary" type="submit" value="needs_revision">보완 요청</button><button class="btn btn-primary" type="submit" value="accepted">완료 처리</button></div>
+      <div class="modal-actions"><button class="btn btn-secondary" type="submit" value="needs_revision">보완 요청</button><button class="btn btn-primary" type="submit" value="accepted">${next ? '완료하고 다음 과제 발행' : '완료 처리'}</button></div>
     </form>`);
 }
+scope.addEventListener('toggle', (event) => {
+  const group = event.target;
+  if (!group.matches?.('[data-course-group]') || !group.isConnected) return;
+  const index = Number(group.dataset.courseGroup);
+  if (group.open) state.courseGroups.add(index);
+  else state.courseGroups.delete(index);
+}, { capture: true, signal: lifetime.signal });
 listen(scope, 'click', (event) => {
   const trainingTrigger = event.target.closest('[data-air-premia-simulation]');
   if (trainingTrigger) {
@@ -780,6 +1014,11 @@ listen(scope, 'click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
+  if (action === 'air-premia-lesson') return openAirPremiaLesson(id);
+  if (action === 'retry-assignment') return retryAssignmentDelivery(id);
+  if (action === 'manual-review') return openManualReview(id);
+  if (action === 'assign-task') return assignForm(id);
+  if (action === 'mvp-confirm') return confirmMvpAssignment();
   if (action === 'mvp-retry') return sendMvpAssignment(id);
   if (action === 'air-premia-prepare') return openModal(`${modalHeader('Google 실습 자료 준비')}
     <form id="air-premia-materials-form"><p>승인된 교육 계정의 Drive에 합성 자료를 만듭니다. 공유 권한은 교육용 계정에 직접 지정하세요.</p>
@@ -841,7 +1080,6 @@ listen(scope, 'click', (event) => {
   if (action === 'close-modal') return modal.close();
   if (action === 'change-login-email') { loginEmail = null; return login(); }
   if (action === 'navigate') { state.view = button.dataset.view; state.project = null; modal.close(); render(); scope.querySelector('#main')?.focus({ preventScroll: true }); return; }
-  if (action === 'filter') { state.filter = button.dataset.filter; render(); return; }
   if (action === 'settings') return settings();
   if (action === 'add-connection') return connectionPicker();
   if (action === 'register-files' || action === 'register-connected') return openProjectForm(action === 'register-files' ? 'files' : 'connected');
@@ -956,15 +1194,17 @@ listen(scope, 'click', (event) => {
     if (action === 'publish') {
       const p = state.project.project;
       const reviewed = escape(state.project.validation?.reviewRevision || '');
+      const task = list(state.project.tasks).find(row => row.id === button.dataset.task && row.status === 'draft');
+      if (button.dataset.task && !task) return showToast('최신 초안을 다시 열어 주세요.');
       if (button.dataset.mode === 'test') {
-        return openModal(`${modalHeader('테스트 발행')}<p>검수한 과제를 Slack 테스트 입사자에게 배정할 수 있는 버전으로 저장해요.</p><form id="publish-form" data-mode="test" data-project="${escape(id)}" data-review="${reviewed}"><label class="check-line"><input type="checkbox" name="approved" required><span>실습 내용과 테스트 채널에 공개할 범위를 확인했습니다.</span></label><div class="modal-actions"><button type="submit" class="btn btn-primary">테스트 발행 승인</button></div></form>`);
+        return openModal(`${modalHeader('테스트 발행')}<p>${task ? escape(task.code + ' · ' + task.title) + '을 ' : '검수한 과제를 '}Slack 테스트 입사자에게 배정할 수 있는 버전으로 저장해요.</p><form id="publish-form" data-mode="test" data-project="${escape(id)}" data-task="${escape(task?.id || '')}" data-review="${reviewed}"><label class="check-line"><input type="checkbox" name="approved" required><span>실습 내용과 테스트 채널에 공개할 범위를 확인했습니다.</span></label><div class="modal-actions"><button type="submit" class="btn btn-primary">테스트 발행 승인</button></div></form>`);
       }
       const practice = educationHasPractice(p);
-      const modes = practice ? educationReviewModes() : [];
+      const modes = practice ? educationReviewModes().sort(([a], [b]) => Number(b === 'manual') - Number(a === 'manual')) : [];
       const reviewChoice = practice && (modes.length ? `<div class="field"><label for="publish-review-mode">결과물 평가 방식</label>
         <select id="publish-review-mode" name="reviewMode" required>${modes.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></div>`
         : '<p class="notice">연결 및 설정에서 담당자 직접 평가를 켜거나 AI 결과물 평가를 설정해 주세요.</p>');
-      openModal(`${modalHeader('최종 확인 후 발행')}<p>${practice ? '확인한 초안을 입사자에게 배정할 수 있는 버전으로 고정해요.' : '확인한 단원을 발행 버전으로 고정해요.'}</p><div class="notice info"><strong>${escape(p.title || p.name || '완료 프로젝트')}</strong><p>${practice ? '실습 단계, 작업본, 인계 조건, 공개 범위와 시점을 확인하세요.' : '단원별 내용과 원문 공개 범위를 확인하세요.'}</p></div><form id="publish-form" data-project="${escape(id)}" data-review="${reviewed}">${reviewChoice || ''}<label class="check-line"><input type="checkbox" name="approved" required><span>공개 범위를 확인하고 이 버전의 발행을 승인합니다.</span></label><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">돌아가기</button><button type="submit" class="btn btn-primary" ${practice && !modes.length ? 'disabled' : ''}>${practice ? '확인한 과제 발행' : '확인한 교육자료 발행'}</button></div></form>`);
+      openModal(`${modalHeader('최종 확인 후 발행')}<p>${practice ? '확인한 초안을 입사자에게 배정할 수 있는 버전으로 고정해요.' : '확인한 단원을 발행 버전으로 고정해요.'}</p><div class="notice info"><strong>${escape(task ? task.code + ' · ' + task.title : p.title || p.name || '완료 프로젝트')}</strong><p>${practice ? '실습 단계, 작업본, 인계 조건, 공개 범위와 시점을 확인하세요.' : '단원별 내용과 원문 공개 범위를 확인하세요.'}</p></div><form id="publish-form" data-project="${escape(id)}" data-task="${escape(task?.id || '')}" data-review="${reviewed}">${reviewChoice || ''}<label class="check-line"><input type="checkbox" name="approved" required><span>공개 범위를 확인하고 이 버전의 발행을 승인합니다.</span></label><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">돌아가기</button><button type="submit" class="btn btn-primary" ${practice && !modes.length ? 'disabled' : ''}>${practice ? '확인한 과제 발행' : '확인한 교육자료 발행'}</button></div></form>`);
     }
     if (action === 'project-test-assign') {
       await post(`/api/projects/${encodeURIComponent(state.project.project.id)}/test-assign`, { taskId: id });
@@ -972,7 +1212,7 @@ listen(scope, 'click', (event) => {
       showToast('테스트 입사자에게 배정했어요. Slack으로 과제 카드를 보내고 있어요.');
     }
     if (action === 'revoke') openModal(`${modalHeader('과제 발행 중지')}<p class="muted small">이 과제를 사용하는 배정과 진행 상태도 다시 확인해요.</p><form id="revoke-form" data-task="${escape(id)}" style="margin-top:22px"><div class="field"><label for="revoke-reason">중지 이유</label><textarea id="revoke-reason" name="reason" required placeholder="예: 회사 기준 변경으로 재검토 필요"></textarea></div><div class="modal-actions"><button type="button" class="btn btn-plain" data-action="close-modal">취소</button><button type="submit" class="btn btn-danger">발행 중지</button></div></form>`);
-    if (action === 'retry-assignment') { await post(`/api/assignments/${encodeURIComponent(id)}/retry`); modal.close(); await refresh(); showToast('실패한 카드 발송을 다시 시도해요.'); }
+
   });
 });
 listen(scope, 'change', (event) => {
@@ -997,6 +1237,7 @@ listen(scope, 'submit', (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || form.closest('[data-react-modal]')) return;
   event.preventDefault();
+  if (form.id === 'mvp-confirm-form') return sendMvpAssignment();
   const fields = Object.fromEntries(new FormData(form));
   const button = event.submitter || form.querySelector('[type="submit"]');
   run(button, async () => {
@@ -1006,6 +1247,13 @@ listen(scope, 'submit', (event) => {
       await refresh();
       showToast('Google 교육 자료를 준비했어요.');
       return;
+    }
+    if (form.id === 'sequential-assignment-form') {
+      await post('/api/air-premia/sequential-assignment', { confirmed: Boolean(fields.confirmed), channelId: form.dataset.channel || undefined,
+        learnerEmail: fields.learnerEmail?.trim() || undefined, schedule: scheduleValues(fields) });
+      modal.close();
+      await refresh();
+      showToast('배정했어요. 교육 현황에서 첫 카드 발송 상태를 확인할 수 있어요.');
     }
     if (form.id === 'air-premia-assignment-form') {
       const assignment = await post('/api/air-premia/pilot-assignment', { confirmed: Boolean(fields.confirmed), schedule: scheduleValues(fields) });
@@ -1077,9 +1325,12 @@ listen(scope, 'submit', (event) => {
       modal.close(); await refresh(); showToast('OJT-10 데모를 배정했어요.');
     }
     if (form.id === 'manual-review-form') {
+      const event = list(state.data.events).find(row => row.id === form.dataset.event);
+      const assignment = event && list(state.data.assignments).find(row => row.id === event.assignmentId);
+      const next = assignment?.sequential && assignment.items[assignment.items.findIndex(item => item.currentEventId === event.id) + 1];
       const result = await post('/api/reviews/' + encodeURIComponent(form.dataset.event), { judgement: button.value, checked: new FormData(form).getAll('checked'), feedback: fields.feedback });
       modal.close(); await refresh();
-      showToast(result.result?.judgement === 'accepted' ? '이 과제를 완료했어요.' : result.result?.judgement === 'needs_revision' ? '보완을 요청했어요.' : '인계 원문을 다시 확인해 주세요.');
+      showToast(result.result?.judgement === 'accepted' ? (next ? '완료했어요. 다음 과제 발송을 준비하고 있어요.' : '이 과제를 완료했어요.') : result.result?.judgement === 'needs_revision' ? '보완을 요청했어요.' : '인계 원문을 다시 확인해 주세요.');
     }
     if (form.id === 'project-form' || form.id === 'project-folder-form') {
       const runtime = selectedTrainingLocation(fields);
@@ -1109,7 +1360,8 @@ listen(scope, 'submit', (event) => {
       await refresh(false);
       await projectPage(project.id);
       scope.querySelector('#main')?.focus();
-      showToast('프로젝트를 등록하고 자료 수집을 시작했어요.');
+      showToast(project.status === 'collected' ? '자료를 등록했어요. 교육 구성을 이어서 설정할 수 있어요.'
+        : '프로젝트를 등록했어요. 자료 수집 상태를 확인할 수 있어요.');
     }
     if (['education-design-form', 'education-unit-form', 'education-quiz-form', 'remove-upload-form'].includes(form.id)) {
       const { project, evidence } = state.project;
@@ -1165,7 +1417,7 @@ listen(scope, 'submit', (event) => {
       const testOnly = form.dataset.mode === 'test';
       const practice = educationHasPractice(state.project.project);
       await post(`/api/projects/${encodeURIComponent(form.dataset.project)}/publish`,
-        { approved: fields.approved === 'on', testOnly, ...(fields.reviewMode && { reviewMode: fields.reviewMode }),
+        { approved: fields.approved === 'on', testOnly, ...(form.dataset.task && { taskId: form.dataset.task }), ...(fields.reviewMode && { reviewMode: fields.reviewMode }),
           ...(form.dataset.review && { expectedReview: form.dataset.review }) });
       modal.close();
       await refresh();
@@ -1191,7 +1443,7 @@ listen(scope, 'submit', (event) => {
       assignmentDetail(id);
       showToast(result.status === 'received' ? '완료 기록을 확인했어요. 검토를 시작합니다.' : '업무를 연결했어요. 완료 기록을 자동으로 확인합니다.');
     }
-    if (form.id === 'assign-form') { await post('/api/assignments', { learnerId: fields.learnerId.trim(), slackUserId: fields.slackUserId.trim(), schedule: scheduleValues(fields), ...(fields.channelId?.trim() ? { channelId: fields.channelId.trim() } : {}) }); modal.close(); await refresh(); showToast('배정했어요. 지정한 시작일에 과제 카드를 보내요.'); }
+    if (form.id === 'assign-form') { await post('/api/assignments', { ...(form.dataset.task ? { taskId: form.dataset.task } : {}), learnerId: fields.learnerId.trim(), slackUserId: fields.slackUserId.trim(), schedule: scheduleValues(fields), ...(fields.channelId?.trim() ? { channelId: fields.channelId.trim() } : {}) }); modal.close(); await refresh(); showToast('배정했어요. 지정한 시작일에 과제 카드를 보내요.'); }
     if (form.id === 'assignment-schedule-form') {
       await post('/api/assignments/' + encodeURIComponent(form.dataset.id) + '/schedule', scheduleValues(fields));
       await refresh();
