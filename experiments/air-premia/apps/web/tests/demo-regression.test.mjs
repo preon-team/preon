@@ -15,6 +15,7 @@ let engineMod;
 let seedMod;
 let validateMod;
 let helpersMod;
+let preboardingMod;
 let spaceMapMod;
 let auditoriumMapMod;
 let modalFocusMod;
@@ -42,6 +43,7 @@ before(async () => {
   );
 
   const files = [
+    "preboarding.ts",
     "contracts.ts",
     "helpers.ts",
     "seed.ts",
@@ -67,6 +69,7 @@ before(async () => {
     );
   }
 
+  preboardingMod = await import(pathToFileURL(path.join(tempDir, "preboarding.js")).href);
   engineMod = await import(pathToFileURL(path.join(tempDir, "engine.js")).href);
   seedMod = await import(pathToFileURL(path.join(tempDir, "seed.js")).href);
   validateMod = await import(
@@ -2716,5 +2719,53 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
           prev = point;
         }
       }
+  });
+});
+
+
+describe("PRE-01~11 preboarding invariants", () => {
+  it("PRE-03/11: six confirmations neither approve documents nor select a kit nor change assigned learning", () => {
+    const storage = createMemoryStorage();
+    let { state } = engineMod.loadPersistedDemoState(storage);
+    const id = "hire-jimin";
+    const docs = structuredClone(state.documents);
+    const original = structuredClone(state.hires.find(h => h.id === id));
+    let result = engineMod.commitDemoMutation(storage, state, p => engineMod.buildAcceptOffer(p, id, original.name));
+    assert.equal(result.ok, true); state = result.state;
+    for (const step of [2,3,4,5]) {
+      result = engineMod.commitDemoMutation(storage, state, p => engineMod.buildCompletePreboardingStep(p,id,step,true));
+      assert.equal(result.ok, true); state = result.state;
+    }
+    const beforeTransition = state.hires.find(h => h.id === id);
+    const summary = preboardingMod.preboardingReadiness(beforeTransition, state.documents);
+    assert.equal(summary.confirmed, 6); assert.equal(summary.kitSelected,false);
+    assert.ok(summary.required.missing > 0);
+    result = engineMod.commitDemoMutation(storage,state,p => engineMod.buildStartOnboardingPhase(p,id));
+    assert.equal(result.ok,true);
+    assert.deepEqual(result.state.documents,docs);
+    const reloaded = engineMod.loadPersistedDemoState(storage).state.hires.find(h => h.id === id);
+    assert.deepEqual(reloaded.assignedActivities, original.assignedActivities);
+    assert.deepEqual(reloaded.completions, original.completions);
+    assert.equal(reloaded.welcomeKitChoice,"none");
+    assert.equal(reloaded.onboardingPhase,"onboarding");
+  });
+  it("PRE-10: legacy lower view cursor resumes at first unconfirmed step without rewriting records", () => {
+    const state = seedMod.createInitialDemoState();
+    const hire = {...state.hires[0], offerAccepted:true, preboardingStep:1,preboardingCompletedSteps:[0,1,2]};
+    const original = structuredClone(hire);
+    assert.equal(preboardingMod.preboardingResumeStep(hire),3);
+    assert.deepEqual(hire,original);
+    assert.equal(preboardingMod.preboardingResumeStep({...hire,preboardingCompletedSteps:[0,1,2,3,4,5]}),5);
+  });
+  it("PRE-03/04: separates required missing/pending/correction/approved from conditional docs and other hires", () => {
+    const state = seedMod.createInitialDemoState(); const hire=state.hires[0];
+    const base=state.documents.find(d=>d.hireId===hire.id);
+    const docs=["not_submitted","pending_review","changes_requested","approved","scan_failed"].map((reviewStatus,i)=>({...base,id:`r${i}`,hireId:hire.id,required:true,category:"core",reviewStatus}));
+    docs.push({...base,id:"optional",hireId:hire.id,required:false,category:"conditional",reviewStatus:"pending_review"});
+    docs.push({...base,id:"other",hireId:"other",required:true,category:"core",reviewStatus:"approved"});
+    const summary=preboardingMod.preboardingReadiness(hire,docs);
+    assert.deepEqual(summary.required,{missing:1,pending:1,correction:2,approved:1,total:5});
+    assert.equal(summary.conditional.pending,1);
+    assert.equal(summary.conditional.total,1);
   });
 });

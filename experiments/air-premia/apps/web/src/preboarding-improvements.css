@@ -1,0 +1,32 @@
+.air-preboarding { overflow-wrap: anywhere; }
+.air-preboarding .gc-landing-copy h1 { font-size: clamp(1.75rem, 3.8vw, 3.4rem); max-width: 28ch; word-break: keep-all; }
+.air-preboarding .preboarding-hire-facts { font-size: .95rem; margin-top: .7rem; }
+.air-preboarding .gc-landing-hero-full { min-height: auto; padding-top: 6rem; }
+.air-preboarding .gc-landing-hero-full .gc-landing-video { width: min(100%, 640px); }
+.preboarding-company-intro, .preboarding-readiness { padding: 1.5rem; border: 1px solid var(--preon-line-strong); border-radius: 18px; background: white; margin-bottom: 1.5rem; }
+.preboarding-company-intro h2 { font-size: 1.1rem; }
+.preboarding-readiness .pb-status-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.preboarding-readiness dd { margin: .5rem 0; line-height: 1.7; }
+.preboarding-guide { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; width: 100%; min-width: 0; }
+.preboarding-guide .gc-moohan-copy { flex: 1 1 260px; min-width: 0; }
+.preboarding-guide-controls { display: flex; gap: 1rem; margin-top: .4rem; }
+.preboarding-guide-controls button { border: 0; background: transparent; color: var(--preon-cobalt); text-decoration: underline; cursor: pointer; padding: .4rem 0; }
+.preboarding-next-action { margin-left: auto; }
+.preboarding-resume { padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.preboarding-sign-method { display: flex; flex-wrap: wrap; gap: 1rem; border: 0; padding: 0; }
+.preboarding-sign-method label { display: flex; align-items: center; gap: .4rem; }
+.air-preboarding .gc-pb-slim-count { white-space: nowrap; font-size: .8rem; }
+@media (max-width: 600px) {
+ .air-preboarding .gc-landing-hero-full { padding-top: 5rem; }
+ .air-preboarding .preboarding-hire-facts { font-size: .85rem; }
+ .preboarding-readiness .pb-status-strip { grid-template-columns: minmax(0,1fr); }
+ .preboarding-guide { gap: .6rem; }
+ .preboarding-guide .gc-moohan-copy { flex-basis: 220px; }
+ .preboarding-next-action { width: 100%; }
+ .preboarding-next-action .btn { width: 100%; white-space: normal; }
+ .air-preboarding .gc-pb-slim-header { gap: .3rem; }
+ .air-preboarding .gc-pb-slim-left { display: none; }
+ .air-preboarding .gc-pb-slim-center { flex: 1; }
+}
+
+.preboarding-overlay-count { display: block; text-align: center; padding: .35rem; color: var(--preon-ink); font-size: .8rem; }

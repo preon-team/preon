@@ -77,7 +77,7 @@ export function PreOnGuide() {
   // EMP-007 / EMP-008: When an in-office or in-auditorium mission popup is open,
   // the popup embeds the single unified PreOn Guide companion inside itself —
   // hide the external floating dock so Guide is NEVER duplicated.
-  if (learningBridge?.inModal) {
+  if (isPreboarding || learningBridge?.inModal) {
     return null;
   }
 

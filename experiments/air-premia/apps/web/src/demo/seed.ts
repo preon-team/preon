@@ -290,7 +290,7 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
   welcomeKitEnabled: true,
   welcomeKitTitle: "합격을 축하하며 준비한 웰컴 키트",
   welcomeKitDescription:
-    "교육 예시용 텀블러, 하드커버 노트, 팀의 환영 편지를 담은 웰컴 키트를 준비했어요. 원하는 수령 방식을 선택해 주세요.",
+    "노트, 러기지 태그, 사원증 스트랩과 환영 카드를 담았어요. 수령 방법을 선택해 주세요.",
 };
 
 export const INITIAL_OJT_CATALOG: OjtCatalogEntry[] = [
