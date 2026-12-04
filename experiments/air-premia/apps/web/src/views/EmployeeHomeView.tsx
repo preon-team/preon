@@ -110,7 +110,7 @@ export function EmployeeHomeView() {
         <Link to="/employee/journey" className="em-portal-feature">
           <div className="em-portal-visual">
             <img
-              src="/media/journey-landscape.jpg"
+              src="/ojt-brand/wing-at-sunrise.webp"
               alt="온보딩 여정 지도 미리보기"
             />
           </div>
@@ -118,8 +118,7 @@ export function EmployeeHomeView() {
             <span className="pb-eyebrow">ONBOARDING JOURNEY MAP</span>
             <h2>한눈에 보는 나의 온보딩 여정 지도</h2>
             <p>
-              Day 1부터 Month 1까지 HR이 배정한 교육과 OJT 미션 흐름을 일러스트
-              여정 맵으로 확인하고 바로 학습하세요.
+              비행 항로에서 서류 제출, 실습, 여정 완료까지 확인하세요.
             </p>
             <span className="em-portal-link">여정 지도 열기 →</span>
           </div>

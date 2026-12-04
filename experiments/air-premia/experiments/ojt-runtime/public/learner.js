@@ -23,20 +23,37 @@ const api = async (path, input) => {
   }
   return data;
 };
-const cardLink = (url, label, prominent) => {
-  const value = URL.canParse(url || '') ? new URL(url) : null;
-  return value?.protocol === 'https:' && !value.username && !value.password
-    ? `<a class="btn ${prominent ? 'btn-primary' : 'btn-secondary'}" href="${escape(value.href)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : '';
+const externalUrl = value => {
+  const url = URL.canParse(value || '') ? new URL(value) : null;
+  return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
 };
+function cardLink(value, label) {
+  const url = externalUrl(value);
+  return url ? `<a class="btn btn-primary" href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : '';
+}
 const state = { codeSent: false, email: '', authenticated: false, selected: null, course: null, mentorOpen: true, navigation: 0 };
 let trainingProfile = null;
 let airPremia = false;
 async function openLearnerSession() {
-  if (airPremia) trainingProfile = await api('air-premia');
+  if (airPremia && !ojtCode && !practiceOnly) {
+    try { trainingProfile = await api('air-premia'); }
+    catch (error) {
+      if (error.status === 401 || lifetime.signal.aborted) throw error;
+      trainingProfile = null;
+    }
+  }
   await openStart();
 }
-const statusLabels = { accepted: '완료', exception_closed: '완료', assigned: '배정됨', manual_pending: '검토 대기', reviewing: '검토 중', needs_revision: '수정 필요', held: '확인 필요' };
-const rowLabel = status => statusLabels[status] || '진행 중';
+const statusLabels = {
+  accepted: ['완료', 'complete'], exception_closed: ['예외 종료', 'complete'],
+  assigned: ['배정됨', 'active'], in_progress: ['진행 중', 'active'],
+  manual_pending: ['검토 대기', 'waiting'], reviewing: ['검토 중', 'waiting'],
+  needs_revision: ['수정 필요', 'revision'], held: ['확인 필요', 'waiting'],
+};
+function statusMarkup(status, available = true) {
+  const [label, tone] = available || status === 'held' ? statusLabels[status] || statusLabels.in_progress : ['시작 대기', 'waiting'];
+  return `<span class="learner-task-status is-${tone}">${label}</span>`;
+}
 const taskKey = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/OJT-\d{2}$/i;
 const courseKey = /^course\/([a-f0-9]{64})$/;
 const stageLabels = { inspect: '자료 확인', edit: '작업본 작성', report: '중간 보고', revise: '수정·재보고', handoff: '최종 인계' };
@@ -44,24 +61,27 @@ const providerLabels = { slack: 'Slack', teams: 'Teams' };
 
 function currentAction(task) {
   const provider = providerLabels[task.provider] || '업무앱';
-  const work = `${provider}에서 과제 열기`;
+  const location = task.provider === 'slack' ? 'Slack 스레드' : `${provider} 과제`;
+  const open = `${location} 열기`;
+  const record = `${location} 기록 보기`;
   switch (task.status) {
     case 'accepted':
+      return { title: '실습을 완료했어요', body: '검토 결과와 업무 기록을 확인할 수 있어요.', label: record };
     case 'exception_closed':
-      return { title: '실습을 완료했어요', body: '받은 피드백과 평가 기준을 확인할 수 있어요.', label: `${provider} 기록 보기` };
+      return { title: '예외 인계가 종료됐어요', body: '검토 결과와 업무 기록을 확인할 수 있어요.', label: record };
     case 'manual_pending':
     case 'reviewing':
-      return { title: '인계를 확인하고 있어요', body: '검토가 끝나면 결과와 다음 할 일이 여기에 표시돼요.', label: `${provider} 기록 보기` };
+      return { title: '최종 인계를 검토하고 있어요', body: '검토 결과가 나오면 이 화면에서 확인할 수 있어요.', label: record };
     case 'needs_revision':
-      return { title: '피드백을 확인하고 수정하세요', body: '수정한 작업본에서 변경한 부분을 설명하고 다시 인계해 주세요.', label: work, prominent: true };
+      return { title: '검토 의견을 반영하고 다시 인계하세요', body: '작업본에서 바뀐 부분을 정리하고 최종 인계 위치에 수정본을 전달하세요.', label: open, stage: 'revise' };
     case 'held':
-      return { title: '진행 상태를 확인해 주세요', body: task.holdReason || '업무앱의 기록과 받은 피드백을 확인해 주세요.', label: work, prominent: true };
+      return { title: '진행 상태를 확인하세요', body: task.holdReason || '배정된 업무앱에서 최근 기록을 확인해 주세요.', label: record };
     default:
-      if (task.reportStatus === 'sent') return { title: '중간 보고 답변을 확인하세요', body: '업무앱에서 피드백을 확인하고, 수정한 작업본을 인계해 주세요.', label: work, prominent: true };
+      if (task.reportStatus === 'sent') return { title: '중간 보고에 달린 의견을 확인하세요', body: '보고에 달린 의견을 작업본에 반영하고 최종 인계를 준비하세요.', label: record, stage: 'revise' };
       if (task.reportStatus === 'failed' || task.reportStatus === 'uncertain') {
-        return { title: '중간 보고 상태를 확인하세요', body: '업무앱에서 중간 보고와 답변 기록을 확인해 주세요.', label: work, prominent: true };
+        return { title: '중간 보고 기록을 확인하세요', body: '배정된 업무앱에서 중간 보고와 답변을 확인하세요.', label: record, stage: 'report' };
       }
-      return { title: '요청과 실습 순서를 확인하세요', body: '업무앱에서 자료를 확인하고 지정된 시점에 중간 보고를 남겨 주세요.', label: work, prominent: true };
+      return { title: '배정된 요청을 확인하세요', body: '업무앱에서 요청을 읽고 아래 실습 절차에 따라 작업을 진행하세요.', label: open };
   }
 }
 function layout(body) {
@@ -100,17 +120,50 @@ function quizMarkup(quizzes, label) {
       </form></details>`;
   }).join('');
 }
-function stepsMarkup(task) {
+function stepsMarkup(task, currentStage) {
   const steps = task.steps?.filter(step => step.instruction || step.destination);
-  if (steps?.length) return `<section class="learner-block"><h2>실습 순서</h2><ol class="learner-steps">
-    ${steps.map(step => `<li><h3>${escape(stageLabels[step.stage] || '실습 단계')}</h3>
-      ${step.destination ? `<p class="muted small">위치 · ${text(step.destination)}</p>` : ''}
-      ${step.instruction ? `<p>${text(step.instruction)}</p>` : ''}</li>`).join('')}
+  if (steps?.length) return `<section class="learner-block" aria-labelledby="learner-steps-title">
+    <h2 id="learner-steps-title">실습 절차</h2><ol class="learner-steps" role="list">
+    ${steps.map((step, index) => `<li ${step.stage === currentStage ? 'aria-current="step"' : ''}>
+      <span class="learner-stage-number" aria-hidden="true">${index + 1}</span>
+      <div><h3>${escape(stageLabels[step.stage] || '실습 단계')}</h3>
+        ${step.destination ? `<p class="learner-stage-destination">${text(step.destination)}</p>` : ''}
+        ${step.instruction ? `<p>${text(step.instruction)}</p>` : ''}</div>
+      </li>`).join('')}
     </ol></section>`;
-  return task.guide ? `<section class="learner-block"><h2>실습 순서</h2><p>${text(task.guide)}</p></section>` : '';
+  return task.guide ? `<section class="learner-block"><h2 id="learner-steps-title">실습 절차</h2><p>${text(task.guide)}</p></section>` : '';
+}
+function propertiesMarkup(rows, className) {
+  const populated = rows.filter(([, value]) => value);
+  return populated.length ? `<dl class="${className}">${populated.map(([label, value]) => `<div><dt>${label}</dt><dd>${text(value)}</dd></div>`).join('')}</dl>` : '';
+}
+function resourcesMarkup(links, communication) {
+  const resources = [...(links || [])];
+  if (communication?.apps?.includes('gmail')) resources.push({ url: 'https://mail.google.com/', label: '교육 메일 열기', app: 'Gmail' });
+  if (communication?.apps?.includes('google-calendar')) resources.push({ url: 'https://calendar.google.com/', label: '검토 일정 열기', app: 'Google Calendar' });
+  const rows = resources.map(({ url: value, label, app }) => {
+    const url = externalUrl(value);
+    if (!url) return '';
+    const workspaceApp = { drive: 'Google Drive', document: 'Google Docs', spreadsheets: 'Google Sheets' };
+    const workspaceType = url.hostname === 'drive.google.com' ? 'drive' : url.hostname === 'docs.google.com' && url.pathname.split('/')[1];
+    const sourceApp = app || (Object.hasOwn(workspaceApp, workspaceType) && workspaceApp[workspaceType]) ||
+      (/^(.+\.)?notion\.(so|site|com)$/.test(url.hostname) ? 'Notion' : url.hostname);
+    const fullTitle = String(label || url.hostname);
+    const duplicate = ' · ' + sourceApp;
+    const title = fullTitle.endsWith(duplicate) ? fullTitle.slice(0, -duplicate.length) : fullTitle;
+    return `<li><a href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">
+      <span><small>${escape(sourceApp)}</small><strong>${escape(title)}</strong></span><span aria-hidden="true">↗</span>
+    </a></li>`;
+  }).join('');
+  if (!rows && !communication?.reference) return '';
+  return `<section class="learner-block" aria-labelledby="learner-resources-title">
+    <h2 id="learner-resources-title">배정된 작업 자료</h2>
+    ${rows ? `<ul class="learner-resources" role="list">${rows}</ul>` : ''}
+    ${communication?.reference ? `<p class="muted small">교육 메일에 회신하거나 검토 일정을 등록할 때 제목에 <strong>${escape(communication.reference)}</strong>를 넣으세요.</p>` : ''}
+  </section>`;
 }
 function focusHeading(preservePosition = false) {
-  const heading = root.querySelector('main h1');
+  const heading = root.querySelector('main h1') || root.querySelector('main h2');
   heading?.setAttribute('tabindex', '-1');
   heading?.focus({ preventScroll: preservePosition });
 }
@@ -119,6 +172,7 @@ async function showAssignments(request = ++state.navigation) {
   if (request !== state.navigation) return;
   const unauthorized = [assignmentResult, courseResult].find(result => result.reason?.status === 401);
   if (unauthorized) throw unauthorized.reason;
+  const returning = Boolean(state.selected);
   state.selected = null;
   state.course = null;
   const assignments = (assignmentResult.value || []).flatMap(assignment => {
@@ -160,17 +214,24 @@ async function showAssignments(request = ++state.navigation) {
     ${courseResult.status === 'rejected' ? '<p class="muted">공통교육을 불러오지 못했어요.</p>' : `<ul class="learner-tasks">${courses.map(course =>
     `<li><span><strong>${escape(course.title)}</strong><br><small>${escape(course.completed)}/${escape(course.total)} 완료</small></span><a class="btn btn-secondary btn-small"
       href="#course/${escape(course.id)}" aria-label="${escape(course.title)} 열기">교육 열기</a></li>`).join('')}</ul>`}</section>` : '';
-  const assignmentList = assignments.length || assignmentResult.status === 'rejected' ? `<section class="learner-block"><h2>업무 실습</h2>
+  const assignmentList = assignments.length || assignmentResult.status === 'rejected' ? `<section class="learner-block learner-assignment-list">
+    <h2>배정된 업무 실습</h2>
     ${assignmentResult.status === 'rejected' ? '<p class="muted">업무 실습을 불러오지 못했어요.</p>' : assignments.map(assignment => `<div class="learner-assignment">
-      <h3>${escape(assignment.completed)}/${escape(assignment.total)} 완료</h3>
-      ${date(assignment.schedule?.startsAt) ? `<p class="muted small">시작 · ${date(assignment.schedule.startsAt)}</p>` : ''}
-      <ul class="learner-tasks">${assignment.items.map(item => `<li><span>${escape(item.code)} · ${escape(item.title)}</span>
-      ${item.available ? `<a class="btn btn-secondary btn-small" href="#${escape(assignment.id + '/' + item.code)}" aria-label="${escape(item.title)} 열기">${rowLabel(item.status)} · 열기</a>` : '<span class="muted small">시작 대기</span>'}</li>`).join('')}</ul></div>`).join('')}</section>` : '';
+      <div class="learner-assignment-summary">
+        <strong>${escape(assignment.completed)}/${escape(assignment.total)} 완료</strong>
+        ${date(assignment.schedule?.startsAt) ? `<span>시작 ${date(assignment.schedule.startsAt)}</span>` : ''}
+        ${date(assignment.schedule?.dueAt) ? `<span>마감 ${date(assignment.schedule.dueAt)}</span>` : ''}
+      </div>
+      <ul class="learner-tasks learner-assignment-tasks" role="list">${assignment.items.map(item => `<li>
+        <span class="learner-assignment-task-name"><small>${escape(item.code)}</small><strong>${escape(item.title)}</strong></span>
+        ${statusMarkup(item.status, item.available)}
+        ${item.available ? `<a class="btn btn-secondary btn-small" href="#${escape(assignment.id + '/' + item.code)}" aria-label="${escape(item.title)} 열기">과제 열기</a>` : ''}
+      </li>`).join('')}</ul></div>`).join('')}</section>` : '';
   const retry = failed ? '<button class="btn btn-secondary" type="button" id="learner-list-retry">다시 불러오기</button>' : '';
   const title = embedded ? '' : '<h1>내 교육</h1>';
   layout(`${title || retry ? `<div class="learner-task-toolbar">${title}${retry}</div>` : ''}
     ${courseList}${assignmentList}${!courseList && !assignmentList ? `<p class="muted">${practiceOnly ? '아직 배정된 업무 실습이 없어요. 교육 담당자가 과제를 배정하면 여기에 표시돼요.' : '아직 배정된 교육이 없어요.'}</p>` : ''}${trainingProfile && !ojtCode && !practiceOnly ? trainingLearnerMarkup(trainingProfile) : ''}`);
-  if (!embedded) focusHeading();
+  if (!embedded || returning) focusHeading();
 }
 async function openStart() {
   const key = embedded ? embeddedKey : location.hash.slice(1);
@@ -184,7 +245,7 @@ async function openStart() {
     }
     catch (error) {
       if (request !== state.navigation) return;
-      if (![404, 409].includes(error.status)) throw error;
+      if (![403, 404, 409].includes(error.status)) throw error;
       await showAssignments(request);
       if (request === state.navigation) showError('이 교육을 열 수 없어요. 내 교육에서 배정된 항목을 선택해 주세요.');
       return;
@@ -248,34 +309,58 @@ async function showTask(key, request = ++state.navigation) {
     }])
     : []);
   const action = currentAction(task);
+  const workflow = task.workflow || {};
+  const handoff = task.handoff || {};
+  const receiver = handoff.receiver || workflow.handoffRecipient;
+  const handoffLocation = task.provider === 'slack' ? '이 과제의 Slack 스레드' :
+    task.steps?.find(step => step.stage === 'handoff')?.destination || providerLabels[task.provider];
+  const handoffInstruction = handoff.signal || (handoff.pattern && [handoff.pattern, handoff.receiver].filter(Boolean).join(' '));
   const quiz = practiceOnly ? '' : quizMarkup(task.quizzes);
-  const schedule = [
-    ['중간 보고', date(task.reportAt)], ['마감', date(task.deadline)],
-  ].filter(([, value]) => value);
+  const requestDetails = propertiesMarkup([
+    [workflow.requester && workflow.requester === workflow.reportRecipient ? '요청 및 중간 검토' : '요청자', workflow.requester],
+    ['중간 보고 대상', workflow.reportRecipient !== workflow.requester ? workflow.reportRecipient : ''],
+    ['결과물', workflow.deliverable],
+  ], 'learner-task-facts');
+  const schedule = propertiesMarkup([
+    ['중간 보고 시각', date(task.reportAt)], ['최종 인계 마감', date(task.deadline)],
+  ], 'learner-schedule');
+  const handoffDetails = propertiesMarkup([
+    ['인수 담당', receiver], ['인계 위치', handoffLocation], ['인계 시작 문구', handoffInstruction],
+  ], 'learner-task-facts');
+  const taskSteps = stepsMarkup(task, action.stage);
+  const workLink = cardLink(task.workUrl, action.label);
+  const nextButton = workLink || `<button class="btn btn-primary" type="button" data-focus-section="${taskSteps ? 'learner-steps-title' : 'learner-request-title'}">${taskSteps ? '실습 절차 보기' : '업무 요청 보기'}</button>`;
   state.selected = key;
   state.course = null;
-  const trainingLinks = (task.trainingLinks || []).map(link => cardLink(link.url, link.label, false)).join('');
-  layout(`<div class="learner-task-toolbar"><a href="#" class="btn btn-plain">← 내 교육</a><button type="button" class="btn btn-plain" id="learner-refresh">진행 새로고침</button></div>
+  layout(`<div class="learner-task-toolbar"><a href="#" class="btn btn-plain">${practiceOnly ? '← 배정 목록' : '← 내 교육'}</a><button type="button" class="btn btn-plain" id="learner-refresh">진행 새로고침</button></div>
   <div class="learner-grid ${task.mentorEnabled ? '' : 'learner-grid-wide'}">
-    <article>
-      <p class="muted small">${escape(task.code)} · ${rowLabel(task.status)}</p><h1>${escape(task.title)}</h1>
-      <section class="learner-current" aria-labelledby="learner-current-title"><p class="learner-step-label">지금 할 일</p>
-        <h2 id="learner-current-title">${escape(action.title)}</h2><p>${text(action.body)}</p>
-        ${cardLink(task.workUrl, action.label, action.prominent)}
+    <article class="learner-task">
+      <header class="learner-task-header">
+        <div class="learner-task-meta"><span>${escape(task.code)}</span>${statusMarkup(task.status)}</div>
+        <h1>${escape(task.title)}</h1>
+        ${schedule}
+      </header>
+      <section class="learner-current" aria-labelledby="learner-current-title">
+        <div class="learner-current-copy"><p class="learner-step-label">지금 할 일</p>
+          <h2 id="learner-current-title">${escape(action.title)}</h2><p>${text(action.body)}</p>
+          ${workLink ? '' : '<p class="small muted">배정된 업무앱 링크를 확인할 수 없어요.</p>'}
+        </div>
+        ${nextButton}
       </section>
-      <section class="learner-block"><h2>업무 요청</h2><p>${text(task.brief)}</p>
-        ${schedule.length ? `<dl class="learner-schedule">${schedule.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}
-        ${task.conditions ? `<p><strong>실습 조건</strong><br>${text(task.conditions)}</p>` : ''}
+      ${task.feedback ? `<section class="learner-feedback" aria-labelledby="learner-feedback-title"><h2 id="learner-feedback-title">받은 검토 의견</h2><p>${text(task.feedback)}</p></section>` : ''}
+      <section class="learner-block" aria-labelledby="learner-request-title">
+        <h2 id="learner-request-title">업무 요청</h2><p>${text(task.brief)}</p>
+        ${requestDetails}
+        ${task.conditions ? propertiesMarkup([['실습 조건', task.conditions]], 'learner-task-facts') : ''}
       </section>
-      ${stepsMarkup(task)}
-      ${trainingLinks ? `<section class="learner-block"><h2>배정된 업무앱과 작업본</h2><div class="row-actions">${trainingLinks}</div></section>` : ''}
-      ${task.communication ? `<section class="learner-block"><h2>메일·검토 일정</h2><p>교육 담당자의 메일이나 일정을 확인하세요. 답장 제목과 회의 제목에는 <strong>${escape(task.communication.reference)}</strong>를 넣어 주세요.</p>
-        <div class="row-actions">${task.communication.apps?.includes('gmail') ? cardLink('https://mail.google.com/', '교육용 Gmail', false) : ''}
-        ${task.communication.apps?.includes('google-calendar') ? cardLink('https://calendar.google.com/', '교육용 Calendar', false) : ''}</div></section>` : ''}
-      ${task.feedback ? `<section class="learner-block" aria-labelledby="learner-feedback-title"><h2 id="learner-feedback-title">받은 피드백</h2><p>${text(task.feedback)}</p></section>` : ''}
-      ${task.starter ? `<section class="learner-block"><h2>작업본</h2><p>${text(task.starter)}</p></section>` : ''}
-      <section class="learner-block"><h2>최종 인계</h2><p>${escape(task.handoff?.pattern)}${task.handoff?.receiver ? ' · ' + escape(task.handoff.receiver) : ''}</p>
-        ${task.rubric?.length ? `<h3>평가 기준</h3><ul>${task.rubric.map(rule => `<li>${escape(rule)}</li>`).join('')}</ul>` : ''}</section>
+      ${resourcesMarkup(task.trainingLinks, task.communication)}
+      ${taskSteps}
+      ${task.starter ? `<details class="learner-block learner-template"><summary>작업본 양식</summary><p>${text(task.starter)}</p></details>` : ''}
+      ${handoffDetails || task.rubric?.length ? `<section class="learner-block" aria-labelledby="learner-handoff-title">
+        <h2 id="learner-handoff-title">최종 인계</h2>
+        ${handoffDetails}
+        ${task.rubric?.length ? `<h3>검토 기준</h3><ul class="learner-rubric">${task.rubric.map(rule => `<li>${escape(rule)}</li>`).join('')}</ul>` : ''}
+      </section>` : ''}
       ${task.course?.units?.length ? `<section class="learner-block"><h2>교육 자료</h2>
         ${task.course.units.map(unit => `<details class="learner-material"><summary>${escape(unit.title)}</summary>${unit.sections.map(section => `<p>${text(section.text)}</p>`).join('')}</details>`).join('')}
       </section>` : ''}
@@ -285,7 +370,7 @@ async function showTask(key, request = ++state.navigation) {
       <div id="learner-chat" ${state.mentorOpen ? '' : 'hidden'}>
         <div id="learner-turns" class="learner-turns" role="log" aria-label="사수 대화" tabindex="0">${task.turns?.length ? turnsMarkup(task.turns) : '<p class="muted small">자료를 어디서 확인하는지, 다음에 무엇을 할지 물어보세요.</p>'}</div>
         <form id="learner-question-form"><label for="learner-question">질문</label><textarea id="learner-question" name="question" required maxlength="1200">${escape(draft)}</textarea>
-          <p class="small error-text learner-form-error" role="alert"></p><button class="btn btn-primary" type="submit">보내기</button></form>
+          <p class="small error-text learner-form-error" role="alert"></p><button class="btn btn-secondary" type="submit">질문 보내기</button></form>
       </div>
     </aside>` : ''}
   </div>`);
@@ -334,6 +419,11 @@ root.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
   if (target.dataset.airPremiaSimulation) return openTrainingSimulation(root, target.dataset.airPremiaSimulation, escape, target);
+  if (target.dataset.focusSection) {
+    const heading = root.querySelector('#' + target.dataset.focusSection);
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  }
   if (target.id === 'learner-list-retry') {
     target.disabled = true;
     void run(showAssignments).finally(() => { target.disabled = false; });
@@ -348,7 +438,7 @@ root.addEventListener('click', event => {
   if (target.id === 'learner-refresh' && state.selected) {
     if (root.querySelector('form[aria-busy=true]')) return;
     target.disabled = true;
-    void run(() => showTask(state.selected)).finally(() => { target.disabled = false; });
+    void run(openStart).finally(() => { target.disabled = false; });
   }
   if (target.id === 'learner-change-email') { state.codeSent = false; login(true); }
   if (target.id === 'learner-toggle') {

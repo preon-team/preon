@@ -296,10 +296,26 @@ function reviewPage() {
 function statusPage() {
   shell(`<div id="execution-status"></div>${jobsSection()}`);
   showExecutionStatus(scope.querySelector('#execution-status'), {
-    assignments: state.data.assignments, events: state.data.events, ready: readyCount(), timestamp,
-    actions: { assign: assignForm, details: assignmentDetail, manualReview: openManualReview,
+    assignments: state.data.assignments, events: state.data.events, ready: readyCount(), timestamp, localMvp: state.data.setup?.localMvp,
+    actions: { assign: state.data.setup?.localMvp ? () => sendMvpAssignment() : assignForm, details: assignmentDetail, manualReview: openManualReview,
       review: () => { state.view = 'review'; state.project = null; render(); scope.querySelector('#main')?.focus(); },
       retry: id => void run(null, () => retryEvent(id)) },
+  });
+}
+function sendMvpAssignment(retryId) {
+  void run(null, async () => {
+    openModal(`${modalHeader('업무앱에 과제를 보내는 중')}<p role="status">교육 자료를 확인하고 있어요.</p>`);
+    let result;
+    try { result = await post('/api/local-mvp/assignment', retryId ? { retryId } : {}); }
+    catch (error) {
+      return openModal(`${modalHeader('발송 설정 확인')}<p role="alert">${escape(error.message)}</p>`);
+    }
+    const sent = result.slack === 'sent' && result.gmail === 'sent';
+    const status = value => value === 'sent' ? '발송됨' : '발송 확인 필요';
+    openModal(`${modalHeader(sent ? '과제를 보냈어요' : '발송 결과를 확인해 주세요')}
+      <p>Slack ${status(result.slack)} · Gmail ${status(result.gmail)}</p>
+      <div class="row-actions">${safeLink(result.slackUrl, 'Slack 교육 스레드')}${result.links.map(([label, url]) => safeLink(url, label)).join('')}</div>
+      ${sent ? '' : `<div class="modal-actions"><button type="button" class="btn btn-primary" data-action="mvp-retry" data-id="${escape(result.id)}">실패한 발송만 다시 시도</button></div>`}`);
   });
 }
 async function projectPage(id) {
@@ -764,6 +780,7 @@ listen(scope, 'click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
+  if (action === 'mvp-retry') return sendMvpAssignment(id);
   if (action === 'air-premia-prepare') return openModal(`${modalHeader('Google 실습 자료 준비')}
     <form id="air-premia-materials-form"><p>승인된 교육 계정의 Drive에 합성 자료를 만듭니다. 공유 권한은 교육용 계정에 직접 지정하세요.</p>
     <label class="check-line"><input type="checkbox" name="confirmed" required>교육 계정에만 가상 자료를 만드는 것을 확인했어요.</label>

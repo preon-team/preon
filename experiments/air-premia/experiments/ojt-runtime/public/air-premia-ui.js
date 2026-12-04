@@ -18,12 +18,15 @@ export function trainingAdminMarkup(info, setup, authorized, connections, compan
   };
   const active = connections.filter(connection => connection.status === 'active');
   const connectionStatus = providers => {
-    if (active.some(connection => providers.includes(connection.provider))) return '연결됨';
+    if (active.some(connection => providers.includes(connection.provider) && connection.capabilities?.sourceRead)) return '자료 확인됨';
     if (providers.some(id => authorized[id])) return '계정 승인됨';
     return '';
   };
   const status = program => {
     if (program.type === 'simulation') return '화면 체험';
+    if ((program.id === 'google' && info.materials?.rootUrl) ||
+      (program.id === 'google-docs' && info.materials?.reportUrl) ||
+      (program.id === 'google-sheets' && info.materials?.datasetUrl)) return '실습 자료 준비됨';
     const providers = programProviders(program.id);
     return connectionStatus(providers) ||
       (providers.some(id => setup.documentOAuth?.[id]) || (program.id === 'slack' && setup.slackOAuthConfigured)
@@ -43,21 +46,56 @@ export function trainingAdminMarkup(info, setup, authorized, connections, compan
       ${program.type === 'simulation' ? `<button type="button" class="btn btn-secondary btn-small air-premia-practice-open" data-air-premia-simulation="${program.id}" aria-label="${escape(program.name)} 열기">체험하기</button>` : `<small class="air-premia-state">${status(program)}</small>`}
     </div>`).join('')}</div>` : '<p class="muted small">선택된 항목이 없어요.</p>'}
   </section>`;
+  const pilot = info.pilot;
+  const materialsReady = materials?.reportUrl && materials?.datasetUrl;
+  const canPrepare = authorized['google-training'] && info.selected.includes('google');
+  const next = pilot ? {
+    label: pilot.pendingReview ? '최종 인계 검토' : '교육 현황 보기',
+    help: pilot.pendingReview ? '입사자가 넘긴 최신 작업본과 수정 기록을 확인하세요.'
+      : pilot.status === 'completed' ? '교육 담당자의 검토가 끝났어요.' : 'Slack 스레드에서 중간 보고와 최종 인계를 기다리고 있어요.',
+    action: 'data-action="navigate" data-view="status"',
+  } : materialsReady ? {
+    label: '교육용 입사자에게 과제 배정',
+    help: '지정한 비공개 Slack 스레드에서 입사자가 선임 요청을 확인해요.',
+    action: 'data-action="air-premia-assign"',
+  } : canPrepare ? {
+    label: 'Drive·Docs·Sheets 실습 자료 준비',
+    help: '교육 계정에 제출 폴더와 합성 문의 데이터, 빈 보고서 양식을 만들어요.',
+    action: 'data-action="air-premia-prepare"',
+  } : {
+    label: '업무앱 연결 및 설정',
+    help: 'Slack 교육 채널과 Google 교육 계정을 먼저 준비하세요.',
+    action: 'data-action="settings"',
+  };
   return `<section class="section air-premia-config" aria-labelledby="air-premia-admin-title">
-    <div class="section-heading"><h2 id="air-premia-admin-title">에어프레미아 공통 OJT</h2></div>
-    <p class="muted">설정에서 선택한 교육 항목과 연결한 업무앱을 보여줘요.</p>
-    ${programGroup('업무앱', [...selected.filter(program => program.type === 'api'), ...otherApps])}
-    ${programGroup('교육용 화면', selected.filter(program => program.type === 'simulation'))}
-    <section class="air-premia-sample">
-      <h3>${airPremiaBrief.title}</h3><p class="muted">${airPremiaBrief.description}</p>
-      ${materials ? `<p>교육 계정 ${escape(materials.account)} · 폴더 ${materials.folders.length}개 준비</p><div class="row-actions">
-        ${safeLink(materials.rootUrl, 'Google 교육 폴더')}${materials.reportUrl ? safeLink(materials.reportUrl, '보고서 양식') : ''}${materials.datasetUrl ? safeLink(materials.datasetUrl, '합성 데이터') : ''}</div>` : ''}
-      <div class="row-actions">${authorized['google-training'] && info.selected.includes('google') ? '<button class="btn btn-primary" data-action="air-premia-prepare" type="button">Drive·Docs·Sheets 실습 자료 준비</button>' : ''}
-      ${materials?.reportUrl && materials?.datasetUrl ? '<button class="btn btn-secondary" data-action="air-premia-assign" type="button">교육용 입사자에게 과제 배정</button>' : ''}</div>
-      ${info.selected.includes('notion') && authorized.notion ? `<div class="row-actions"><button class="btn btn-secondary" data-action="air-premia-notion" type="button">Notion 보고 가이드 준비</button>
-        ${info.notionGuide ? safeLink(info.notionGuide.url, 'Notion 보고 가이드 열기') : ''}</div>` : ''}
-      ${info.slackChannelSetup && info.selected.includes('slack') && authorized.slack ? '<div class="row-actions"><button class="btn btn-secondary" data-action="air-premia-slack" type="button">Slack 비공개 교육 채널 준비</button></div>' : ''}
+    <section class="air-premia-sample" aria-label="지금 할 일">
+      <div class="air-ojt-next-copy">
+        <p class="air-ojt-action-label">지금 할 일${pilot ? ` <span>${pilot.completed}/${pilot.total} 완료</span>` : ''}</p>
+        <h2 id="air-premia-admin-title">${airPremiaBrief.title}</h2>
+        <p>${next.help}</p>
+      </div>
+      <button class="btn btn-primary" type="button" ${next.action}${info.preparing && next.action.includes('air-premia-prepare') ? ' disabled' : ''}>${next.label}</button>
     </section>
+    <section class="air-ojt-process" aria-labelledby="air-ojt-process-title">
+      <h3 id="air-ojt-process-title">입사자는 이렇게 진행해요</h3>
+      <ol>
+        <li><strong>요청 확인</strong><span>Slack에서 선임 요청을 받고 Notion의 VOC 기록을 읽어요.</span></li>
+        <li><strong>초안과 중간 보고</strong><span>Sheets로 검산하고 Docs 초안을 같은 스레드에 공유해요.</span></li>
+        <li><strong>피드백 반영과 인계</strong><span>수정 기록과 최신본을 교육 담당자에게 넘겨요.</span></li>
+      </ol>
+    </section>
+    <details class="details air-ojt-preparation">
+      <summary>교육 자료와 교육 채널</summary>
+      <div class="row-actions">
+        ${materials ? `${safeLink(materials.rootUrl, 'Drive 교육 폴더')}${materials.reportUrl ? safeLink(materials.reportUrl, 'Docs 보고서 양식') : ''}${materials.datasetUrl ? safeLink(materials.datasetUrl, 'Sheets 합성 데이터') : ''}` : ''}
+        ${canPrepare && (pilot || materialsReady) ? '<button class="btn btn-secondary" data-action="air-premia-prepare" type="button">실습 자료 확인·준비</button>' : ''}
+        ${info.selected.includes('notion') && authorized.notion ? '<button class="btn btn-secondary" data-action="air-premia-notion" type="button">Notion VOC 가이드 준비</button>' : ''}
+        ${info.notionGuide ? safeLink(info.notionGuide.url, 'Notion VOC 가이드 열기') : ''}
+        ${info.slackChannelSetup && info.selected.includes('slack') && authorized.slack ? '<button class="btn btn-secondary" data-action="air-premia-slack" type="button">Slack 비공개 교육 채널 준비</button>' : ''}
+      </div>
+    </details>
+    ${programGroup('업무앱', [...selected.filter(program => program.type === 'api'), ...otherApps])}
+    ${programGroup('사내 시스템 실습', selected.filter(program => program.type === 'simulation'))}
   </section>`;
 }
 
@@ -67,9 +105,13 @@ export function trainingLearnerMarkup(profile) {
   const demos = programs.filter(program => program.type === 'simulation');
   return `<section class="learner-block" aria-label="에어프레미아 실습 프로그램">
     <h2>에어프레미아 실습 프로그램</h2>
-    <p class="muted">업무앱 링크와 제출 위치는 배정된 과제에서 확인하세요.</p>
-    <details class="details"><summary>통합 실습 예시 · ${airPremiaBrief.title}</summary>
-      <p>${airPremiaBrief.description}</p><ol>${profile.brief.steps.map(step => `<li><strong>${names.get(step.app)}</strong> · ${step.label}</li>`).join('')}</ol>
+    <p class="muted">실제 업무앱 위치는 배정 카드에서 열 수 있어요.</p>
+    <details class="details"><summary>업무앱을 사용하는 순서</summary>
+      <p>${airPremiaBrief.description}</p><ol class="air-ojt-tool-steps">${profile.brief.steps.map(step => {
+        const format = airPremiaBrief.steps.find(entry => entry.app === step.app);
+        return `<li><strong>${names.get(step.app) || ''} · ${format?.label || ''}</strong>
+          ${format ? `<span>${format.destination}${format.optional ? ' · 필요할 때' : ''}</span><p>${format.instruction}</p>` : ''}</li>`;
+      }).join('')}</ol>
     </details>
     ${demos.length ? `<div class="row-actions">${demos.map(program => `<button type="button" class="btn btn-secondary" data-air-premia-simulation="${program.id}">${program.name}</button>`).join('')}</div>` : ''}
   </section>`;
@@ -84,6 +126,12 @@ export function openTrainingSimulation(scope, id, escape, trigger) {
   dialog.dataset.system = id;
   dialog.setAttribute('aria-labelledby', 'air-premia-simulation-title');
   scope.append(dialog);
+  const drafts = new Map();
+
+  function formValues(form) {
+    return Object.fromEntries([...new FormData(form)].map(([name, value]) =>
+      [name, typeof value === 'string' ? value : value.name]));
+  }
 
   function showMode() {
     const select = dialog.querySelector('[name="type"]');
@@ -141,19 +189,23 @@ export function openTrainingSimulation(scope, id, escape, trigger) {
     if (!button) return;
     const select = dialog.querySelector('[name="type"]');
     if (select.value !== button.dataset.trainingSwitch) {
-      select.value = button.dataset.trainingSwitch;
-      select.dispatchEvent(new Event('input', { bubbles: true }));
-      showMode();
+      const current = drafts.get(select.value);
+      drafts.set(select.value, { values: formValues(dialog.querySelector('form')), submitted: current?.submitted || false });
+      const next = drafts.get(button.dataset.trainingSwitch);
+      render(next?.values || { type: button.dataset.trainingSwitch }, next?.submitted || false);
+      dialog.querySelector('[aria-pressed="true"]')?.focus();
     }
   });
   dialog.addEventListener('input', () => {
+    const mode = dialog.querySelector('[name="type"]').value;
+    drafts.delete(mode);
     for (const receipt of dialog.querySelectorAll('[data-training-result], [role="status"]')) receipt.remove();
   });
   dialog.addEventListener('submit', event => {
     event.preventDefault();
     event.stopPropagation();
-    const values = Object.fromEntries([...new FormData(event.target)].map(([name, value]) =>
-      [name, typeof value === 'string' ? value : value.name]));
+    const values = formValues(event.target);
+    drafts.set(values.type, { values, submitted: true });
     render(values, true);
     const receipt = dialog.querySelector('[role="status"]');
     if (receipt) {

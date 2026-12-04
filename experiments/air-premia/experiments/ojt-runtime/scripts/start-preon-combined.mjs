@@ -33,7 +33,8 @@ async function startLiveOjt() {
   const app = await createApp({ env: { ...liveEnv, HOST: '127.0.0.1', PORT: port,
     COMPANY_ID: 'air-premia-training', OJT_PREON_EMBEDDED: 'true', OJT_AIR_PREMIA: 'true', OJT_AIR_PREMIA_REAL: 'true',
     DATABASE_PATH: fileURLToPath(new URL('../.local/air-premia-training.sqlite', import.meta.url)),
-    GOOGLE_LOCAL_ORIGIN: previewOrigin } });
+    GOOGLE_LOCAL_ORIGIN: previewOrigin, JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN: previewOrigin,
+    OJT_LOCAL_MVP: String(localAdmin) } });
   try {
     const address = await app.start(0);
     return { origin: 'http://127.0.0.1:' + address.port, close: () => app.close() };

@@ -18,13 +18,14 @@ import {
   isHireAssigned,
   resolveActivityMeta,
   resolveHireStages,
-  stageLabel,
+  summarizePreboardingDocs,
   summarizeProgress,
   zoneLabel,
 } from "../demo/helpers";
 import { SPACE_ROOMS, type SpaceRoom } from "../demo/spaceMap";
 import { useDemo } from "../demo/store";
 import { EmployeeOjtEntry } from "../ojt/OjtEntry";
+import { getOjtStop, OjtFlightMap, type JourneyMilestone, type JourneyStopId } from "../ojt/OjtFlightMap";
 import { opensOjtPractice } from "../ojt/integration";
 
 type JourneyNodeKind = "preboarding" | "activity" | "finish";
@@ -32,9 +33,7 @@ type JourneyNodeKind = "preboarding" | "activity" | "finish";
 interface MapNode {
   id: string;
   kind: JourneyNodeKind;
-  symbol: string;
   title: string;
-  shortTitle: string;
   stageTag: string;
   stageId?: StageId | undefined;
   purpose: string;
@@ -47,8 +46,6 @@ interface MapNode {
   room?: SpaceRoom | undefined;
   colleague?: TeamMemberProfile | undefined;
   guideTip: string;
-  x: number;
-  y: number;
 }
 
 const STAGE_ORDER: Record<StageId, number> = {
@@ -57,80 +54,51 @@ const STAGE_ORDER: Record<StageId, number> = {
   month1: 2,
 };
 
-function friendlyStageLabel(stageId: StageId): string {
-  if (stageId === "day1") return "Day 1 · 첫날";
-  if (stageId === "week1") return "Week 1 · 협업·실무";
-  return "Month 1 · 심화·인계";
+interface RuntimeAssignment {
+  id: string;
+  items: { code: string; available: boolean; status: string }[];
 }
+
+const OJT_ENABLED = import.meta.env.VITE_PREON_EMBEDDED_OJT === "true";
 
 function cleanDisplayTitle(title: string): string {
   return title.replace(/^OJT-\d+\s*·\s*/i, "").trim();
 }
 
-function symbolForNode(
-  kind: JourneyNodeKind,
-  activity?: JourneyActivity,
-): string {
-  if (kind === "preboarding") return "🏠";
-  if (kind === "finish") return "★";
-  if (!activity) return "●";
-  if (activity.kind === "C") return "💬";
-  if (activity.kind === "B") return "🤝";
-  return "🧭";
-}
-
-function computeCurveCoordinates(count: number): { x: number; y: number }[] {
-  const controlPts: { x: number; y: number }[] = [
-    { x: 11, y: 74 },
-    { x: 26, y: 58 },
-    { x: 42, y: 56 },
-    { x: 58, y: 46 },
-    { x: 74, y: 42 },
-    { x: 88, y: 34 },
-  ];
-  if (count <= 1) return [controlPts[0]!];
-  if (count === controlPts.length) return controlPts;
-
-  const result: { x: number; y: number }[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const t = i / (count - 1);
-    const scaled = t * (controlPts.length - 1);
-    const seg = Math.min(Math.floor(scaled), controlPts.length - 2);
-    const localT = scaled - seg;
-    const p0 = controlPts[seg]!;
-    const p1 = controlPts[seg + 1]!;
-    result.push({
-      x: Math.round((p0.x + (p1.x - p0.x) * localT) * 10) / 10,
-      y: Math.round((p0.y + (p1.y - p0.y) * localT) * 10) / 10,
-    });
-  }
-  return result;
-}
-
-function buildSvgCurvePath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0]!.x} ${points[0]!.y}`;
-  const parts = [`M ${points[0]!.x} ${points[0]!.y}`];
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const curr = points[i]!;
-    const next = points[i + 1]!;
-    const midX = (curr.x + next.x) / 2;
-    parts.push(`C ${midX} ${curr.y}, ${midX} ${next.y}, ${next.x} ${next.y}`);
-  }
-  return parts.join(" ");
+function getNodeCode(node: MapNode) {
+  return node.activity?.ojtCode ?? node.content?.ojtCode;
 }
 
 export function EmployeeJourneyView() {
-  const { state, activeHire } = useDemo();
+  const { state, activeHire, setPreboardingStep } = useDemo();
   const { setJourneyBridge } = useGuide();
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedStop, setSelectedStop] = useState<JourneyStopId | null>(null);
   const [hasViewedDetail, setHasViewedDetail] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [runtimeProgress, setRuntimeProgress] = useState<{
+    hireId: string;
+    assignments: RuntimeAssignment[];
+  } | null>(null);
   const [avatarOverrideId, setAvatarOverrideId] = useState<string | null>(null);
   const navTimerRef = useRef<number | null>(null);
+  const otherActivitiesRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (!OJT_ENABLED || !activeHire.offerAccepted || activeHire.onboardingPhase !== "onboarding") return;
+    const controller = new AbortController();
+    void fetch("/ojt-runtime/api/learner/assignments", { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((assignments: RuntimeAssignment[] | null) => {
+        if (!controller.signal.aborted && Array.isArray(assignments)) {
+          setRuntimeProgress({ hireId: activeHire.id, assignments });
+        }
+      })
+      .catch(() => { /* The journey still shows PreOn activities when the OJT session is unavailable. */ });
+    return () => controller.abort();
+  }, [activeHire.id, activeHire.offerAccepted, activeHire.onboardingPhase]);
 
   useEffect(() => {
     return () => {
@@ -186,13 +154,11 @@ export function EmployeeJourneyView() {
     );
     const lobbyRoom = SPACE_ROOMS.find((r) => r.id === "lobby");
 
-    const raw: Omit<MapNode, "x" | "y" | "status">[] = [
+    const raw: Omit<MapNode, "status">[] = [
       {
         id: "milestone-preboarding",
         kind: "preboarding",
-        symbol: "🏠",
         title: "입사 전 안내",
-        shortTitle: "입사 준비",
         stageTag: "입사 준비",
         purpose:
           "합격 축하부터 입사 제안 수락, 조직도·동료 확인, 필수 서류와 첫 출근 동선까지 입사 전 준비를 마치는 단계예요.",
@@ -215,9 +181,7 @@ export function EmployeeJourneyView() {
         const colleague = room?.npcId ? memberById.get(room.npcId) : undefined;
         const cleanTitle = cleanDisplayTitle(act.title);
         const meta = resolveActivityMeta(act);
-        const customStage = act.stageKey
-          ? hireStages.find((s) => s.id === act.stageKey)
-          : undefined;
+        const stop = getOjtStop(act.ojtCode ?? content?.ojtCode);
         const scheduledIso = addDaysToIsoDate(
           activeHire.startDate,
           meta.dayOffset,
@@ -238,24 +202,11 @@ export function EmployeeJourneyView() {
                   ? "실제 팀 협업 상황에서 안전한 의사결정과 공유 방식을 연습하는 단계예요."
                   : "실무 메신저·요청 상황을 직접 체험하며 업무 요청 해석과 인계 감각을 익히는 단계예요.");
 
-        const nodeSymbol =
-          meta.activityType === "auditorium"
-            ? "🏛"
-            : meta.activityType === "team_meeting" ||
-                meta.activityType === "offline_training"
-              ? "🗓"
-              : meta.activityType === "project_task"
-                ? "📋"
-                : symbolForNode("activity", act);
-
         return {
           id: act.id,
           kind: "activity" as const,
-          symbol: nodeSymbol,
           title: cleanTitle,
-          shortTitle:
-            cleanTitle.length > 13 ? `${cleanTitle.slice(0, 12)}…` : cleanTitle,
-          stageTag: customStage?.title ?? friendlyStageLabel(act.stageId),
+          stageTag: stop ? `${stop.title} OJT` : "입사 활동",
           stageId: act.stageId,
           purpose,
           learnings: [
@@ -293,9 +244,7 @@ export function EmployeeJourneyView() {
       {
         id: "milestone-finish",
         kind: "finish",
-        symbol: "★",
         title: "온보딩 완주",
-        shortTitle: "온보딩 완주",
         stageTag: "완주",
         purpose:
           "배정된 필수 온보딩 활동을 모두 완료하고 내 학습·탐험 기록을 한눈에 확인하는 단계예요.",
@@ -313,8 +262,7 @@ export function EmployeeJourneyView() {
     ];
 
     let foundCurrent = false;
-    const coords = computeCurveCoordinates(raw.length);
-    return raw.map((item, idx) => {
+    return raw.map((item) => {
       let isDone = false;
       if (item.kind === "preboarding") {
         isDone = preDone;
@@ -332,12 +280,9 @@ export function EmployeeJourneyView() {
         foundCurrent = true;
       }
 
-      const pt = coords[idx] ?? { x: 50, y: 50 };
       return {
         ...item,
         status,
-        x: pt.x,
-        y: pt.y,
       };
     });
   }, [
@@ -348,7 +293,6 @@ export function EmployeeJourneyView() {
     activeHire.startDate,
     assigned,
     contentById,
-    hireStages,
     memberById,
     progress.completedAllRequired,
     progress.requiredCount,
@@ -412,22 +356,6 @@ export function EmployeeJourneyView() {
     setJourneyBridge,
   ]);
 
-  const doneCountForPath = useMemo(() => {
-    let lastDoneIdx = 0;
-    nodes.forEach((n, idx) => {
-      if (n.status === "done" || n.status === "current") {
-        lastDoneIdx = idx;
-      }
-    });
-    return lastDoneIdx;
-  }, [nodes]);
-
-  const fullPathD = useMemo(() => buildSvgCurvePath(nodes), [nodes]);
-  const completedPathD = useMemo(
-    () => buildSvgCurvePath(nodes.slice(0, doneCountForPath + 1)),
-    [nodes, doneCountForPath],
-  );
-
   function selectNode(node: MapNode) {
     setSelectedId(node.id);
     setHasViewedDetail(true);
@@ -453,21 +381,116 @@ export function EmployeeJourneyView() {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    if (prefersReduced || node.id === avatarNode.id) {
+    if (prefersReduced || viewMode === "list" || !getNodeCode(node)) {
       navigate(dest);
       return;
     }
 
-    // Smooth avatar glide toward the started milestone before entering
+    if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
     setAvatarOverrideId(node.id);
     navTimerRef.current = window.setTimeout(() => {
       navigate(dest);
     }, 340);
   }
 
-  // Gentle focus pan toward the selected landmark without clipping edges
-  const focusShiftX = Math.max(-2.5, Math.min(2.5, (50 - activeNode.x) * 0.06));
-  const focusShiftY = Math.max(-2, Math.min(2, (50 - activeNode.y) * 0.05));
+  const routeAssignments = new Map<string, { completion: boolean; start: () => void }>();
+  for (const node of nodes) {
+    const code = getNodeCode(node);
+    if (!code) continue;
+    const existing = routeAssignments.get(code);
+    if (!existing || (existing.completion && node.status !== "done")) {
+      routeAssignments.set(code, {
+        completion: node.status === "done",
+        start: () => startNodeAction(node),
+      });
+    }
+  }
+  if (runtimeProgress?.hireId === activeHire.id) {
+    const runtimeByCode = new Map<string, { completion: boolean; start: () => void }>();
+    for (const assignment of runtimeProgress.assignments) {
+      for (const item of assignment.items) {
+        if (!item.available || !getOjtStop(item.code)) continue;
+        const completion = item.status === "accepted" || item.status === "exception_closed";
+        if (runtimeByCode.get(item.code)?.completion === false) continue;
+        const taskKey = `${encodeURIComponent(assignment.id)}/${item.code}`;
+        runtimeByCode.set(item.code, {
+          completion,
+          start: () => navigate(`/employee/ojt#${taskKey}`),
+        });
+      }
+    }
+    for (const [code, task] of runtimeByCode) routeAssignments.set(code, task);
+  }
+  const otherNodes = nodes.filter((node) => !getNodeCode(node));
+  const flightTarget = avatarOverrideId ? getOjtStop(getNodeCode(avatarNode))?.id ?? null : null;
+  const documents = summarizePreboardingDocs(state, activeHire.id);
+  const otherActivities = otherNodes.filter((node) => node.kind === "activity");
+  const requiredOther = otherActivities.filter((node) => node.required);
+  const otherDone = requiredOther.filter((node) => node.status === "done").length;
+  const pendingOjt = nodes.some((node) => {
+    const code = getNodeCode(node);
+    return node.required && code && !routeAssignments.get(code)?.completion;
+  }) || [...routeAssignments.values()].some((task) => !task.completion);
+
+  async function openPreboardingStep(step: number) {
+    const result = await setPreboardingStep(activeHire.id, step);
+    if (result.ok) navigate("/employee/preboarding");
+  }
+
+  const milestones: JourneyMilestone[] = [
+    {
+      id: "prep",
+      title: "입사 준비",
+      done: activeHire.offerAccepted && (activeHire.preboardingFinished || activeHire.preboardingCompletedSteps.includes(2)),
+      summary: "합격 안내와 입사 제안을 확인하고 회사와 팀을 살펴보세요.",
+      action: "입사 안내 열기",
+      onOpen: () => openPreboardingStep(activeHire.offerAccepted ? 2 : Math.min(activeHire.preboardingStep, 1)),
+    },
+    {
+      id: "documents",
+      title: "서류 제출",
+      done: documents.coreSubmitted === documents.coreTotal,
+      summary: `필수 서류 ${documents.coreSubmitted}/${documents.coreTotal} 제출 · ${documents.coreApproved}건 승인`,
+      action: "입사 서류 열기",
+      onOpen: () => openPreboardingStep(3),
+    },
+    {
+      id: "first-day",
+      title: "첫 출근",
+      done: activeHire.preboardingFinished || activeHire.preboardingCompletedSteps.includes(4),
+      summary: "첫 출근 시간과 장소, 당일 일정을 확인하세요.",
+      action: "첫 출근 안내 열기",
+      onOpen: () => openPreboardingStep(4),
+    },
+  ];
+  if (otherActivities.length > 0) {
+    milestones.push({
+      id: "activities",
+      title: "입사 활동",
+      done: otherDone === requiredOther.length,
+      summary: `오리엔테이션과 팀 활동을 확인하세요. 필수 활동 ${otherDone}/${requiredOther.length} 완료`,
+      action: "입사 활동 보기",
+      onOpen: () => {
+        const details = otherActivitiesRef.current;
+        if (!details) return;
+        details.open = true;
+        details.querySelector("summary")?.focus({ preventScroll: true });
+        details.scrollIntoView({ block: "start" });
+      },
+    });
+  }
+  const journeyDone = assigned && activeHire.preboardingFinished &&
+    milestones.every((stop) => stop.done) && !pendingOjt;
+  const finish: JourneyMilestone = {
+    id: "finish",
+    title: "여정 완료",
+    done: journeyDone,
+    summary: journeyDone
+      ? "필수 온보딩을 마쳤어요. 내 온보딩 기록을 확인해 보세요."
+      : "입사 전 안내, 필수 활동, 배정된 OJT를 마치면 여정이 완료돼요.",
+    action: "내 온보딩 기록 보기",
+    onOpen: () => navigate("/employee/profile"),
+  };
 
   const activeActMeta = activeNode.activity
     ? resolveActivityMeta(activeNode.activity)
@@ -688,10 +711,7 @@ export function EmployeeJourneyView() {
       <header className="jm-header jm-header-v31">
         <div className="jm-header-copy">
           <h1>{activeHire.name}님의 온보딩 여정</h1>
-          <p>
-            각 단계를 눌러 내용을 확인한 뒤, 가상 오피스에서 동료들과 함께
-            시작해 보세요.
-          </p>
+          <p>입사 준비부터 실습과 여정 완료까지, 항로에서 다음 할 일을 확인하세요.</p>
         </div>
 
         <div className="jm-header-right">
@@ -703,7 +723,7 @@ export function EmployeeJourneyView() {
             </strong>
           </div>
           <div
-            className="jm-mode-toggle"
+            className="jm-mode-toggle ojt-journey-mode"
             role="tablist"
             aria-label="여정 보기 방식"
           >
@@ -758,142 +778,25 @@ export function EmployeeJourneyView() {
         </div>
       )}
 
-      {/* EMP-004 Split Interactive Journey Map + Side Detail Panel */}
-      {viewMode === "map" && (
-        <div className="jm-workspace-v31">
-          <section
-            className="jm-stage-section jm-stage-v31"
-            aria-label="인터랙티브 온보딩 여정 지도"
-          >
-            <div className="jm-canvas jm-canvas-v31">
-              <div
-                className="jm-pan-layer"
-                style={{
-                  transform: `scale(1.03) translate(${focusShiftX}%, ${focusShiftY}%)`,
-                }}
-              >
-                <img
-                  src="/media/journey-landscape.jpg"
-                  alt={`${state.companyName} 온보딩 여정 일러스트`}
-                  className="jm-backdrop"
-                />
-                <div className="jm-backdrop-veil" aria-hidden="true" />
+      <OjtFlightMap
+        catalog={state.ojtCatalog}
+        assignments={routeAssignments}
+        milestones={milestones}
+        finish={finish}
+        selected={selectedStop}
+        flightTarget={flightTarget}
+        onSelect={setSelectedStop}
+        showMap={viewMode === "map"}
+      />
 
-                <svg
-                  className="jm-path-svg"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d={fullPathD} className="jm-path-base" />
-                  <path d={completedPathD} className="jm-path-done" />
-                </svg>
-
-                {/* Employee Avatar synced to real progress (glides smoothly on activity start) */}
-                <div
-                  className="jm-floating-avatar"
-                  style={{
-                    left: `${avatarNode.x}%`,
-                    top: `${avatarNode.y}%`,
-                  }}
-                  aria-label={`${activeHire.name} 현재 진행 위치`}
-                >
-                  <span className="jm-avatar-marker jm-avatar-marker-v31">
-                    <span className="jm-avatar-dot">
-                      {activeHire.name.slice(0, 1)}
-                    </span>
-                    <span className="jm-avatar-tag">{activeHire.name}</span>
-                  </span>
-                </div>
-
-                {/* Minimal Clean Landmark Medallions (zero heavy rectangular boxes!) */}
-                {nodes.map((node, index) => {
-                  const isSelected = activeNode.id === node.id;
-                  const isHovered = hoveredId === node.id;
-                  const isOptional = node.kind === "activity" && !node.required;
-                  const labelAbove =
-                    index > 0 && index < nodes.length - 1 && index % 2 === 1;
-
-                  return (
-                    <div
-                      key={node.id}
-                      className={`jm-node-anchor ${
-                        isSelected ? "jm-node-selected" : ""
-                      } ${isHovered ? "jm-node-hovered" : ""}`}
-                      style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                    >
-                      <button
-                        type="button"
-                        className={`jm-landmark-btn jm-landmark-${node.status} ${
-                          isOptional ? "jm-landmark-optional" : ""
-                        }`}
-                        onClick={() => selectNode(node)}
-                        onMouseEnter={() => setHoveredId(node.id)}
-                        onMouseLeave={() => setHoveredId(null)}
-                        aria-pressed={isSelected}
-                        aria-label={`${node.stageTag} ${node.title} (${
-                          node.status === "done"
-                            ? "완료"
-                            : node.status === "current"
-                              ? "진행 중"
-                              : "예정"
-                        })`}
-                      >
-                        <span
-                          className="jm-landmark-medallion"
-                          aria-hidden="true"
-                        >
-                          {node.status === "done" ? "✓" : node.symbol}
-                        </span>
-                        <span
-                          className={`jm-landmark-pill ${
-                            labelAbove
-                              ? "jm-landmark-pill-above"
-                              : "jm-landmark-pill-below"
-                          }`}
-                        >
-                          <span className="jm-landmark-stage">
-                            {node.stageTag}
-                            {isOptional && " · 선택"}
-                          </span>
-                          <strong>{node.shortTitle}</strong>
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Compact Map Legend Overlay */}
-              <div className="jm-map-legend" aria-hidden="true">
-                <span>
-                  <i className="jm-leg-dot leg-done" /> 완료
-                </span>
-                <span>
-                  <i className="jm-leg-dot leg-curr" /> 진행 중
-                </span>
-                <span>
-                  <i className="jm-leg-dot leg-next" /> 예정
-                </span>
-                <span>
-                  <i className="jm-leg-dot leg-opt" /> 선택
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Desktop Right Detail Panel */}
-          <aside
-            className="jm-detail-aside"
-            aria-label="선택한 온보딩 단계 상세 정보"
-          >
-            {detailPanelContent}
-          </aside>
-        </div>
+      {hasViewedDetail && (
+        <aside className="jm-detail-aside" aria-label="선택한 활동 상세">
+          {detailPanelContent}
+        </aside>
       )}
 
       {/* Mobile Bottom Sheet for Selected Stage Detail */}
-      {viewMode === "map" && mobileSheetOpen && (
+      {mobileSheetOpen && (
         <div
           className="jm-sheet-backdrop"
           onClick={() => setMobileSheetOpen(false)}
@@ -920,24 +823,10 @@ export function EmployeeJourneyView() {
         </div>
       )}
 
-      {/* Accessible List View (and Mobile Vertical Timeline) */}
-      <section
-        className={`jm-list-section ${viewMode === "map" ? "jm-mobile-only-list" : ""}`}
-        aria-label="온보딩 여정 단계별 목록"
-      >
-        <div className="jm-mobile-banner">
-          <img
-            src="/media/journey-landscape.jpg"
-            alt="온보딩 여정 일러스트 배너"
-          />
-          <div className="jm-mobile-banner-caption">
-            <span>전체 진행률 {progress.percent}%</span>
-            <strong>{activeHire.name}님의 온보딩 여정</strong>
-          </div>
-        </div>
-
+      <details className="ojt-journey-other" ref={otherActivitiesRef}>
+        <summary>입사 활동 상세 목록</summary>
         <div className="pb-hairline-list">
-          {nodes.map((node, idx) => (
+          {otherActivities.map((node, idx) => (
             <div key={node.id} className="pb-hairline-row jm-list-row">
               <span
                 className={`jm-list-badge jm-list-badge-${node.status}`}
@@ -959,7 +848,7 @@ export function EmployeeJourneyView() {
                 <h3>{node.title}</h3>
                 <p>
                   {node.activity
-                    ? `${stageLabel(node.activity.stageId)} · ${zoneLabel(node.activity.zoneId)}`
+                    ? zoneLabel(node.activity.zoneId)
                     : node.purpose}
                 </p>
               </div>
@@ -999,7 +888,7 @@ export function EmployeeJourneyView() {
             </button>
           </div>
         )}
-      </section>
+      </details>
     </div>
   );
 }

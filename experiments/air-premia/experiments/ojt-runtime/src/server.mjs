@@ -38,7 +38,7 @@ import { companyEducationFeatures, educationFeatures } from './company-education
 import { createEducationQuiz } from './education-quiz.mjs';
 import { createEducationEnrollments } from './education-enrollments.mjs';
 import { providerSetupLinks } from './app-connection-setup.mjs';
-import { airPremiaPrograms, airPremiaBrief } from '../public/air-premia-profile.js';
+import { airPremiaPrograms, airPremiaBrief, airPremiaLearnerWorkflow, airPremiaPracticeSteps } from '../public/air-premia-profile.js';
 import { createAirPremiaGoogle } from './air-premia-google.mjs';
 import { airPremiaGuideText, prepareAirPremiaNotion } from './air-premia-notion.mjs';
 
@@ -62,9 +62,15 @@ export async function createApp(options = {}) {
   const host = env.HOST || '127.0.0.1';
   const mountPath = preonMountPath(env);
   const adminReturnPath = mountPath ? '/admin/ojt' : '/';
+  const jiraServiceLocalOrigin = !env.PUBLIC_URL && host === '127.0.0.1' &&
+    env.JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN === `http://127.0.0.1:${Number(env.PORT || 5189)}`
+    ? env.JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN : null;
+  if (!jiraServiceLocalOrigin) delete env.JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN;
   const microsoftLocalOrigin = !env.PUBLIC_URL && ['127.0.0.1', 'localhost'].includes(host) && env.MICROSOFT_LOCAL_ORIGIN === `http://localhost:${Number(env.PORT || 5189)}` ? env.MICROSOFT_LOCAL_ORIGIN : null;
   if (!microsoftLocalOrigin) delete env.MICROSOFT_LOCAL_ORIGIN;
   const supabase = createOjtSupabase(env, options.supabaseFetch);
+  const localMvp = env.OJT_LOCAL_MVP === 'true' && !env.PUBLIC_URL && !supabase && host === '127.0.0.1';
+  let mvpDeliveryInProgress = false;
   if (supabase?.storageEnabled && !/^[\w-]{1,100}$/.test(companyId)) throw new Error('교육 파일 저장소에 사용할 회사 ID를 확인해 주세요.');
   const notionRelay = !env.PUBLIC_URL && notionRedirectOverride(env.NOTION_OAUTH_CALLBACK_URL);
   const notionLocalOrigin = !env.PUBLIC_URL && !notionRelay &&
@@ -185,7 +191,9 @@ export async function createApp(options = {}) {
       return { status: 'held', reason, invalidated: /(?:_404|_403|PERMISSION|ACCESS_REVOKED)$/.test(reason) };
     }
   };
-  const runtime = createRuntime({ store, connectors, ai, quizzes, enqueue: jobs.enqueue, readMicrosoftHandoff, readWorkProgress,
+  const localSlackTestEnabled = !env.PUBLIC_URL && ['127.0.0.1', '::1', 'localhost'].includes(host) && /^[CG][A-Z0-9]+$/.test(env.OJT_TEST_SLACK_CHANNEL || '');
+  const localSlackTest = connection => localSlackTestEnabled && connection.id === findDemoSlackConnection()?.id;
+  const runtime = createRuntime({ store, connectors, ai, quizzes, enqueue: jobs.enqueue, readMicrosoftHandoff, readWorkProgress, localSlackTest,
     readTrainingWork: async training => trainingGoogle.mentorEvidence(await documents.token(training.installId), training),
     learnerOrigin: supabase && env.PUBLIC_URL, learnerPath: mountPath ? '/employee/ojt' : '/learner',
     featureEnabled, demoCardDelayMs: options.demoCardDelayMs, verifyPublication: ref => {
@@ -193,9 +201,8 @@ export async function createApp(options = {}) {
   } });
   const enrollments = createEducationEnrollments({ store, quizzes, learnerCourse: runtime.learnerCourse, featureEnabled });
   const teamsPilot = env.OJT_TEAMS_PILOT === 'true';
-  const localSlackTestEnabled = !env.PUBLIC_URL && ['127.0.0.1', '::1', 'localhost'].includes(host) && /^[CG][A-Z0-9]+$/.test(env.OJT_TEST_SLACK_CHANNEL || '');
   const poller = createSlackPoller({ store, companyId, connectors, enqueue: jobs.enqueue, allowSlack: false, allowTeams: teamsPilot,
-    localSlackTest: connection => localSlackTestEnabled && connection.id === findDemoSlackConnection()?.id,
+    localSlackTest,
   });
   const microsoftPoller = createMicrosoftHandoffPoller({ store, companyId, runtime });
   function recipient(input) {
@@ -280,7 +287,8 @@ export async function createApp(options = {}) {
   function startAppConnection(provider, sessionId, incoming) {
     if (provider === 'slack') return slackOAuth.start(sessionId);
     if (!documentProviders.includes(provider) && !(airPremia && trainingGoogleProviders.includes(provider))) reject(404, '이 업무앱 연결은 아직 지원하지 않아요.');
-    const localOrigin = microsoftLocalOrigin && microsoftReadProviders.has(provider) ? microsoftLocalOrigin : provider === 'notion' ? notionStartOrigin : null;
+    const providerLocalOrigins = { notion: notionStartOrigin, 'jira-service-management': jiraServiceLocalOrigin };
+    const localOrigin = microsoftReadProviders.has(provider) ? microsoftLocalOrigin : providerLocalOrigins[provider];
     if (localOrigin && `http://${incoming}` !== localOrigin) reject(409, '등록한 로컬 관리자 주소에서 연결을 시작해 주세요.');
     return documents.start(provider, sessionId);
   }
@@ -330,15 +338,19 @@ export async function createApp(options = {}) {
   }
   function overview() {
     runtime.reconcile(companyId);
-    const tasks = store.list('tasks', companyId); const assignments = store.list('assignments', companyId);
+    const tasks = store.list('tasks', companyId);
+    const assignments = store.list('assignments', companyId);
     const events = store.list('events', companyId);
     const published = new Set(tasks.filter(t => t.status === 'published' && t.mode !== 'demo').map(t => t.code)).size;
     const readiness = runtime.readiness(companyId);
     const agentAI = aiStatus();
+    const pilot = airPremia && assignments.filter(row => row.airPremiaPilot && row.status !== 'revoked').at(-1);
     return {
       companyId, catalog: CATALOG, progressProviders, projects: store.list('projects', companyId), tasks,
       companyApps: store.get('settings', 'company-apps', companyId)?.providers || [],
       ...(airPremia && { airPremia: { selected: selectedTrainingPrograms(), preparing: preparingTraining,
+        pilot: pilot ? { status: pilot.status, completed: pilot.completed, total: pilot.items.length,
+          pendingReview: pilot.items.some(item => item.status === 'manual_pending') } : null,
         slackChannelSetup: env.AIR_PREMIA_SLACK_AUTO_CHANNEL === 'true' && !env.AIR_PREMIA_SLACK_CHANNEL_ID,
         materials: store.get('settings', 'air-premia-materials', companyId)?.materials || null,
         notionGuide: store.get('settings', 'air-premia-notion-guide', companyId)?.guide || null } }),
@@ -352,7 +364,7 @@ export async function createApp(options = {}) {
       readiness,
       summary: { published, ready: readiness.filter(entry => entry.ready).length, assigned: assignments.filter(a => a.mode !== 'integration-test').length, completed: assignments.filter(a => a.mode !== 'integration-test' && a.status === 'completed').length,
         blocked: store.list('projects', companyId).filter(p => /failed|blocked|gap|hold/.test(p.status)).length },
-      setup: { aiConfigured: agentAI.configured, aiModel: agentAI.model, aiProvider: agentAI.provider, mentorConfigured: mentor.configured(), mentorKeyError, slackEventsConfigured: Boolean(env.SLACK_SIGNING_SECRET && env.PUBLIC_URL), slackOAuthConfigured: slackOAuth.configured, ojtStorage: Boolean(supabase?.storageEnabled),
+      setup: { localMvp, aiConfigured: agentAI.configured, aiModel: agentAI.model, aiProvider: agentAI.provider, mentorConfigured: mentor.configured(), mentorKeyError, slackEventsConfigured: Boolean(env.SLACK_SIGNING_SECRET && env.PUBLIC_URL), slackOAuthConfigured: slackOAuth.configured, ojtStorage: Boolean(supabase?.storageEnabled),
         documentOAuth: Object.fromEntries([...documentProviders, ...(airPremia ? trainingGoogleProviders : [])].map(p => [p, documents.enabled(p)])), teamsPilot: teamsPilot && documents.enabled('teams'), outlookPilot: Boolean(outlookPilot && documents.enabled('outlook-mail')),
         managedWorkApps: Object.fromEntries(Object.keys(koreanWorkProviders).filter(managedWorkApp).map(provider => [provider, managedReady(provider)])),
         slackTestConnectionId: findDemoSlackConnection()?.id || null,
@@ -1053,27 +1065,50 @@ export async function createApp(options = {}) {
             const notionGuide = notion && store.get('settings', 'air-premia-notion-guide', companyId);
             if (notion) resources.unshift({ label: '업무보고 참고 자료 · Notion',
               url: notionGuide?.connectionId === notion.id ? notionGuide.guide.url : 'https://www.notion.so/' + notion.resourceIds[0] });
+            const jiraExample = selected.includes('jira-service-management') && store.list('connections', companyId).find(c =>
+              c.provider === 'jira-service-management' && c.status === 'active' && c.approved?.disclose &&
+              c.resourceIds?.length === 1 && store.get('capabilities', c.id, companyId)?.sourceRead);
+            if (jiraExample) {
+              const site = URL.parse(jiraExample.sourceLocation || '');
+              const key = jiraExample.resourceIds[0].split(':').at(-1);
+              if (site?.protocol === 'https:' && !site.port && /^[a-z0-9-]+\.atlassian\.net$/.test(site.hostname) &&
+                /^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
+                resources.push({ label: 'IT 접근 요청 예시 · Jira', url: site.origin + '/browse/' + key });
+              }
+            }
             if (!store.get('tasks', taskId, companyId)) {
-              const target = { connectionId: connection.id, resourceId: channel, reportPattern: '중간 보고' };
-              store.put('tasks', { id: taskId, companyId, title: airPremiaBrief.title, code: 'OJT-16', version: 1,
+              const workFiles = await Promise.all([[doc, 'Docs 보고서'], [sheet, 'Sheets 분석표']].map(async ([resourceId, name]) => {
+                const workConnection = { id: randomUUID(), companyId, provider: 'google', name, status: 'active',
+                  documentInstallId: installId, resourceIds: [resourceId],
+                  approved: { read: true, transform: false, ai: false, disclose: false } };
+                const capabilities = await connectors.probe(workConnection);
+                if (!capabilities.practiceRead) reject(409, '교육용 Docs·Sheets 작업본을 다시 읽을 수 있는지 확인해 주세요.');
+                return { workConnection, capabilities, resourceId };
+              }));
+              const workResources = workFiles.map(({ workConnection, resourceId }) => ({ connectionId: workConnection.id, resourceId }));
+              const target = { connectionId: connection.id, resourceId: channel, reportPattern: '중간 보고', workResources };
+              const publishedTask = { id: taskId, companyId, title: airPremiaBrief.title, code: 'OJT-16', version: 1,
                 status: 'published', publishedAt: stamp(), mode: 'demo', projectTestPublication: true, reviewMode: 'manual',
-                learnerBrief: airPremiaBrief.description, disclosure: { approved: true }, runtime: target,
-                handoff: { ...target, action: 'message', pattern: '최종 인계', receiver: '교육 담당', reportBeforeHandoff: true },
+                learnerBrief: airPremiaBrief.description, workflow: airPremiaLearnerWorkflow, disclosure: { approved: true }, runtime: target,
+                handoff: { ...target, action: 'message', pattern: '최종 인계', signal: '최종 인계 교육 담당자',
+                  receiver: airPremiaBrief.recipient, requiresBody: true, reportBeforeHandoff: true },
                 trainingLinks: resources, googleTraining: { folderId, doc, sheet, installId },
                 ...(notionGuide?.connectionId === notion?.id && notionGuide?.guide ? { trainingMentorGuide: airPremiaGuideText } : {}),
                 starter: { template: '분석 범위 / 발견한 문제 / 우선순위 / 후속 요청', containsAnswer: false },
-                practiceSteps: [
-                  { stage: 'inspect', instruction: notion ? 'Notion 가이드를 확인하고 교육용 데이터의 범위를 살펴보세요.' : '교육용 데이터와 보고서 양식에서 요청 범위를 확인하세요.', destination: '연결된 실습 자료' },
-                  { stage: 'edit', instruction: 'Sheets에서 유형·처리 시간·재문의 패턴을 분석하고 Docs 작업본에 결과를 정리하세요.', destination: '제출 폴더 안의 Docs·Sheets' },
-                  { stage: 'report', instruction: '중간 보고로 분석 범위, 잠정 발견, 확인이 필요한 점을 남겨 주세요.', destination: '이 과제의 Slack 스레드' },
-                  { stage: 'revise', instruction: '교육 담당자의 피드백을 반영하고 바뀐 내용을 남겨 주세요.', destination: '보고서 작업본' },
-                  { stage: 'handoff', instruction: '최종 인계 문구로 보고서와 분석 작업본의 링크를 전달하세요.', destination: 'Slack 교육 스레드' },
-                ],
+                practiceSteps: airPremiaPracticeSteps(Boolean(notion)),
                 rubric: [
                   { id: 'analysis', label: '문의 유형과 개선 우선순위의 근거를 제시했는가' },
                   { id: 'report', label: '중간 보고 내용과 피드백 반영 내용이 확인되는가' },
                   { id: 'handoff', label: '지정 제출 위치의 최신 보고서와 분석 작업본을 넘겼는가' },
                 ],
+              };
+              store.transaction(() => {
+                for (const { workConnection, capabilities } of workFiles) {
+                  const id = workConnection.id;
+                  store.put('connections', workConnection);
+                  store.put('capabilities', { ...capabilities, id, companyId, connectionId: id });
+                }
+                store.put('tasks', publishedTask);
               });
             }
             const assignment = await runtime.assign(companyId, { taskId, learnerId: email, slackUserId: learner, schedule }, channel, undefined, { airPremiaPilot: true });
@@ -1087,6 +1122,15 @@ export async function createApp(options = {}) {
           if (match[2] === 'probe') {
             const input = await body(req); c = { ...c, probePost: input.verifyPosting === true };
             const capabilities = await connectors.probe(c);
+            if (input.verifyLocalThread === true && localSlackTest(c)) {
+              const slot = capabilities.resources.find(item => item.resourceId === c.trainingResourceId);
+              if (slot?.practiceRead && c.approved?.disclose) {
+                const proof = await connectors.verifySlackTrainingChannel(c, c.trainingResourceId);
+                capabilities.post = capabilities.post || proof.postVerified;
+                slot.post = slot.post || proof.postVerified;
+                slot.localThreadRead = proof.threadVerified;
+              }
+            }
             store.put('capabilities', { ...capabilities, id: c.id, companyId, connectionId: c.id, verifiedAt: stamp() });
             store.audit(companyId, 'connection.probed', { connectionId: c.id });
             return json(res, 200, publicConnection(c));
@@ -1298,6 +1342,70 @@ export async function createApp(options = {}) {
           const channel = env.OJT_TEST_SLACK_CHANNEL;
           if (!/^[CG][A-Z0-9]+$/.test(channel || '')) reject(409, '서버에 비공개 통합 테스트 채널을 먼저 설정해 주세요.');
           return json(res, 201, await runtime.assign(companyId, await body(req), channel));
+        }
+        if (localMvp && airPremia && path === '/api/local-mvp/assignment' && method === 'POST') {
+          const input = await body(req);
+          if (mvpDeliveryInProgress) reject(409, '업무앱에 발송하고 있어요. 결과를 확인한 후 다시 눌러 주세요.');
+          if (input.retryId !== undefined && (typeof input.retryId !== 'string' || !/^[a-f0-9-]{36}$/.test(input.retryId))) reject(400, '발송 기록을 확인해 주세요.');
+          const previous = input.retryId && store.get('mvpDeliveries', input.retryId, companyId);
+          if (input.retryId && !previous) reject(404, '재시도할 발송 기록을 찾을 수 없어요.');
+          const destination = demoSlackConnection();
+          const assignment = store.list('assignments', companyId).findLast(row =>
+            row.airPremiaPilot && row.status !== 'revoked' && (!previous || row.id === previous.assignmentId) &&
+            row.items?.some(item => item.code === 'OJT-16' && item.connectionId === destination.id && item.delivery?.status === 'sent'));
+          const item = assignment?.items.find(entry => entry.code === 'OJT-16' && entry.connectionId === destination.id);
+          const task = item && store.get('tasks', item.taskId, companyId);
+          const training = task?.googleTraining;
+          const commsId = authorizedApps()['google-training-comms']?.installId;
+          if (!training || task.status !== 'published' || task.version !== item.taskVersion || !commsId) reject(409, '발송한 교육용 OJT-16 배정과 Google 교육 계정 승인을 확인해 주세요.');
+          const [channel, thread] = item.resourceId.split(':');
+          if (channel !== destination.trainingResourceId || !/^\d+\.\d+$/.test(thread || '')) reject(409, '승인된 교육 스레드를 확인해 주세요.');
+          mvpDeliveryInProgress = true;
+          try {
+            await connectors.assertAudience(destination, item.resourceId, item.actorId);
+            const notionId = env.AIR_PREMIA_MVP_NOTION_PAGE_ID?.replaceAll('-', '').toLowerCase();
+            const notion = /^[a-f0-9]{32}$/.test(notionId || '') && store.list('connections', companyId).find(c =>
+              c.provider === 'notion' && c.status === 'active' && c.approved?.read && c.resourceIds?.includes(notionId));
+            if (!notion) reject(409, '승인된 OJT Notion 교육 가이드를 지정해 주세요.');
+            await connectors.read(notion, notionId);
+            const word = await trainingGoogle.prepareWordCopy(await documents.token(training.installId), training);
+            const slackUrl = 'https://app.slack.com/archives/' + channel + '/p' + thread.replace('.', '');
+            const links = [
+              ['Notion 교육 가이드', 'https://www.notion.so/' + notionId],
+              ['Drive 실습 폴더', 'https://drive.google.com/drive/folders/' + training.folderId],
+              ['Docs 보고서', 'https://docs.google.com/document/d/' + training.doc + '/edit'],
+              ['Word 작업본', word],
+              ['Sheets 분석 작업본', 'https://docs.google.com/spreadsheets/d/' + training.sheet + '/edit'],
+            ];
+            const jira = store.list('connections', companyId).find(c => c.provider === 'jira-service-management' &&
+              c.status === 'active' && c.approved?.read && store.get('capabilities', c.id, companyId)?.sourceRead &&
+              c.resourceIds?.length === 1 && task.trainingLinks?.some(link =>
+                URL.parse(link.url)?.pathname.endsWith('/' + c.resourceIds[0].split(':').at(-1))));
+            const jiraSite = jira && URL.parse(jira.sourceLocation || '');
+            const jiraKey = jira?.resourceIds[0].split(':').at(-1);
+            if (jiraSite?.protocol === 'https:' && !jiraSite.port && /^[a-z0-9-]+\.atlassian\.net$/.test(jiraSite.hostname) &&
+              /^[A-Z][A-Z0-9_]*-\d+$/.test(jiraKey || '')) links.push(['Jira IT 지원 요청 예시', jiraSite.origin + '/browse/' + jiraKey]);
+            const message = '11월 23~29일 고객 문의를 분석해 먼저 개선할 한 가지를 골라 주세요. Notion에서 기준을 확인하고 Sheets의 지표 두 가지를 근거로 보고서를 작성하세요. 같은 Slack 스레드에 중간 보고를 남기고 피드백 반영 후 최종 인계하세요.';
+            const id = previous?.id || randomUUID();
+            const deliveries = { slack: previous?.slack || 'pending', gmail: previous?.gmail || 'pending' };
+            const save = () => store.put('mvpDeliveries', { id, companyId, assignmentId: assignment.id, ...deliveries });
+            save();
+            const operations = {
+              slack: () => connectors.post(destination, item.resourceId, { idempotencyKey: id,
+                text: '[교육용 OJT · 선임 요청] <@' + item.actorId + '> OJT-16 과제를 보내드려요.\n' + message +
+                  '\n' + links.map(([label, url]) => '<' + url + '|' + label + '>').join('\n') }),
+              gmail: async () => trainingGoogle.sendSelfAssignmentMail(await documents.token(commsId),
+                message + '\n\nSlack 교육 스레드 · ' + slackUrl + '\n' + links.map(([label, url]) => label + ' · ' + url).join('\n')),
+            };
+            await Promise.all(Object.entries(operations).map(async ([provider, send]) => {
+              if (deliveries[provider] === 'sent') return;
+              try { await send(); deliveries[provider] = 'sent'; } catch { deliveries[provider] = 'failed'; }
+              save();
+            }));
+            return json(res, 200, { assignmentId: assignment.id, id, ...deliveries, slackUrl, links });
+          } finally {
+            mvpDeliveryInProgress = false;
+          }
         }
         match = path.match(/^\/api\/assignments\/([^/]+)\/retry$/);
         if (match && method === 'POST') {

@@ -53,7 +53,7 @@ const clientId = service => `fake-${service.toLowerCase()}-client`;
 const clientSecret = service => `fake-${service.toLowerCase()}-secret`;
 const grants = Object.fromEntries(Object.keys(apps).map(provider => [`test-code-${provider}`, provider]));
 
-async function setup(t, envOverrides = {}) {
+async function setup(t, envOverrides = {}, browserOrigin = origin) {
   const store = new Store();
   const providerCalls = [];
   let slackAvailable = true;
@@ -81,11 +81,11 @@ async function setup(t, envOverrides = {}) {
   const app = await createApp({ store, env: { ...env, ...envOverrides }, slackFetch: oauthFetch, documentFetch: oauthFetch, connectorFetch: oauthFetch });
   t.after(async () => { await app.close(); store.close(); });
   const address = await app.start(0);
-  function call(path, { data, cookie, requestOrigin = origin } = {}) {
+  function call(path, { data, cookie, requestOrigin = browserOrigin } = {}) {
     return new Promise((resolve, reject) => {
       const req = request({
         hostname: '127.0.0.1', port: address.port, path, method: data === undefined ? 'GET' : 'POST',
-        headers: { Host: new URL(origin).host, Origin: requestOrigin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+        headers: { Host: new URL(browserOrigin).host, Origin: requestOrigin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
       }, res => {
         const chunks = [];
         res.on('data', chunk => chunks.push(chunk));
@@ -102,6 +102,31 @@ async function setup(t, envOverrides = {}) {
   }
   return { call, login, providerCalls, store, revokeSlack: () => { slackAvailable = false; } };
 }
+
+test('Jira Service Management has a loopback OAuth callback for the embedded local administrator', async t => {
+  const localOrigin = 'http://127.0.0.1:5483';
+  const { call, login, providerCalls } = await setup(t, {
+    PUBLIC_URL: '', PORT: '5483', OJT_PREON_EMBEDDED: 'true',
+    JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN: localOrigin,
+  }, localOrigin);
+  const cookie = await login();
+  const provider = 'jira-service-management';
+  const result = await call(startPath(provider), { data: {}, cookie });
+  assert.equal(result.status, 200);
+  assert.equal(result.json().status, 'authorization_required');
+  const authorization = new URL(result.json().url);
+  const path = callbackPath(provider);
+  const redirect = localOrigin + '/ojt-runtime' + path;
+  assert.equal(authorization.searchParams.get('redirect_uri'), redirect);
+  assert.equal(authorization.searchParams.get('audience'), 'api.atlassian.com');
+
+  const params = new URLSearchParams({ state: authorization.searchParams.get('state'), code: 'test-code-' + provider });
+  const callback = await call(path + '?' + params, { cookie });
+  assert.equal(callback.status, 303);
+  assert.match(callback.headers.location, /^\/admin\/ojt#document-install=/);
+  assert.equal(providerCalls.at(-1).params.redirect_uri, redirect);
+  assert.ok((await call('/api/overview', { cookie })).json().authorizedApps[provider].installId);
+});
 
 function callback(provider, state, extra = { code: `test-code-${provider}` }) {
   return `${callbackPath(provider)}?${new URLSearchParams({ state, ...extra })}`;

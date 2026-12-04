@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp } from '../src/server.mjs';
 import { Store } from '../src/store.mjs';
 import { createEducationQuiz } from '../src/education-quiz.mjs';
+import { airPremiaBrief, airPremiaLearnerWorkflow, airPremiaPracticeSteps } from '../public/air-premia-profile.js';
 
 export const previewPublicUrl = 'https://preon-ojt-demo.invalid';
 export const syntheticNotionCode = 'preon-demo-notion';
@@ -108,6 +109,18 @@ export async function startIntegratedOjtPreview() {
         handoff: { pattern: '최종 인계', action: 'message', receiver: '교육 담당' }, delivery: { status: 'sent' } }] });
     store.put('events', { ...common, id: eventId, assignmentId, status: 'manual_pending', action: 'message',
       manualReviewText: message.text, version: message.ts, messageTs: message.ts, revisionSeq: 1 });
+    const reviewTask = { id: 'preview-ojt-16', companyId, code: 'OJT-16', title: airPremiaBrief.title, version: 1,
+      status: 'published', mode: 'demo', reviewMode: 'manual', learnerBrief: airPremiaBrief.description, workflow: airPremiaLearnerWorkflow,
+      practiceSteps: airPremiaPracticeSteps(true), starter: { template: '개선안 / 근거 수치 / 수정 내역 / 다음 조치', containsAnswer: false },
+      rubric: [{ id: 'evidence', label: '개선안에 근거 수치와 해석의 한계가 있는지 확인' },
+        { id: 'revision', label: '중간 보고 후 수정 사항과 다음 담당을 인계했는지 확인' }] };
+    store.put('tasks', reviewTask);
+    store.put('assignments', { id: '00000000-0000-4000-8000-000000000016', companyId, mode: 'integration-test',
+      airPremiaPilot: true, learnerId: '교육용 입사자', slackUserId: actor, status: 'in_progress', completed: 0,
+      items: [{ ...common, resourceId: training + ':130.000016', code: reviewTask.code, title: reviewTask.title,
+        taskId: reviewTask.id, taskVersion: reviewTask.version, status: 'in_progress', revisionSeq: 0,
+        handoff: { pattern: '최종 인계', signal: '최종 인계 교육 담당자', action: 'message', receiver: airPremiaBrief.recipient },
+        delivery: { status: 'sent' } }] });
     const { port } = await app.start(0);
     const origin = 'http://127.0.0.1:' + port;
     return {

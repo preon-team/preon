@@ -13,6 +13,17 @@
 - [실제 API 연결 설정 안내](experiments/ojt-runtime/docs/AIR-PREMIA-LOCAL.md)
 - [통합 실행 구조](experiments/ojt-runtime/PREON-MVP-V4-INTEGRATION.md)
 
+## 팀원이 이어서 수정하기
+
+저장소의 `demo/air-premia` 브랜치를 받은 뒤 `experiments/air-premia` 폴더에서 시작합니다.
+
+- `apps/web/src/views/EmployeeJourneyView.tsx`와 `apps/web/src/ojt/OjtFlightMap.tsx`: 입사 준비·서류 제출·첫 출근·공통 OJT·여정 완료를 연결하는 이용자 항로
+- `apps/web/src/views/AdminOjtView.tsx`: 관리자 공통 OJT 화면
+- `experiments/ojt-runtime/public/`: 입사자 실습, 배정·연동 화면, SAP ERP·e-HR·그룹웨어 교육 화면
+- `experiments/ojt-runtime/src/`: 발행·배정·인계·검토와 업무 앱 연동
+
+기본 데모로 화면과 흐름을 확인할 수 있습니다. 실제 API 연결을 테스트할 때는 교육용 계정과 리소스를 별도로 지정하세요.
+
 ## 검증 명령
 
 ```powershell
@@ -21,5 +32,7 @@ npm run build
 node --test apps/web/tests/*.test.mjs
 npm --prefix experiments/ojt-runtime ci
 npm --prefix experiments/ojt-runtime run build
+# Windows에서 python 실행 경로가 PATH에 없으면 테스트 전에 지정
+# $env:PYTHON_BIN = (py -3 -c "import sys; print(sys.executable)")
 npm --prefix experiments/ojt-runtime test
 ```

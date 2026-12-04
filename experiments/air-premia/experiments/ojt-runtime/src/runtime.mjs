@@ -7,6 +7,7 @@ import { practiceGuide } from './practice-plan.mjs';
 import { mentorEvidence, practiceHint } from './mentor-knowledge.mjs';
 import { supportsWorkProgress, workProgressActor, workProgressProviderAllowed } from './work-progress.mjs';
 import { airPremiaReference } from './air-premia-google.mjs';
+import { airPremiaLearnerWorkflow } from '../public/air-premia-profile.js';
 
 const CODES = Array.from({ length: 28 }, (_, i) => `OJT-${String(i + 1).padStart(2, '0')}`);
 const END = new Set(['accepted', 'exception_closed']);
@@ -85,7 +86,7 @@ function isReport(item, text) {
 }
 
 export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyPublication, readMicrosoftHandoff, readWorkProgress, readTrainingWork, learnerOrigin, learnerPath = '/learner',
-  featureEnabled = () => true, demoCardDelayMs = 1100 }) {
+  featureEnabled = () => true, localSlackTest = () => false, demoCardDelayMs = 1100 }) {
   function get(collection, id, companyId) { const obj = store.get(collection, id, companyId); if (!obj) throw fail('대상을 찾을 수 없습니다.', 'NOT_FOUND'); return obj; }
   function conn(companyId, id, resourceId, purpose = 'read') {
     const value = get('connections', id, companyId);
@@ -175,7 +176,9 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     if (connection.provider !== 'slack' && !(teamsPilot && connection.provider === 'teams' && task.code === 'OJT-10' && task.reviewMode === 'manual' && connection.teamsPilot?.resourceId === resourceId)) throw fail('승인된 Slack 교육 위치 또는 Teams OJT-10 파일럿이 필요합니다.', 'UNSUPPORTED_RUNTIME');
     const cap = capability(companyId, connectionId, resourceId);
     const verifiedAt = cap?.verifiedAt || store.list('capabilities', companyId).find(c => c.connectionId === connectionId)?.verifiedAt;
-    if (!cap?.practiceRead || !verifiedAt || (!teamsPilot && (!cap.post || !cap.handoff))) throw fail('교육 위치의 읽기·게시·인계 이벤트 확인이 필요합니다.', 'CAPABILITY');
+    const localHandoff = task.mode === 'demo' && task.projectTestPublication === true &&
+      task.reviewMode === 'manual' && localSlackTest(connection) && cap?.localThreadRead === true;
+    if (!cap?.practiceRead || !verifiedAt || (!teamsPilot && (!cap.post || !(cap.handoff || localHandoff)))) throw fail('교육 위치의 읽기·게시·인계 이벤트 확인이 필요합니다.', 'CAPABILITY');
     if (!task.disclosure?.approved || !task.handoff?.pattern || !task.handoff?.action || !task.rubric?.length) throw fail('공개 승인, 인계 조건과 검토 기준을 확인해 주세요.', 'TASK_NOT_READY');
     for (const resource of workResources) {
       conn(companyId, resource.connectionId, resource.resourceId);
@@ -988,8 +991,10 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
     const assessment = currentLearnerAssessment(companyId, item);
     const project = task.projectId && store.get('projects', task.projectId, companyId);
     const communication = assignment.airPremiaPilot && store.get('settings', 'air-comms:' + assignment.id, companyId);
+    const workflow = task.workflow || (assignment.airPremiaPilot && code === 'OJT-16' ? airPremiaLearnerWorkflow : null);
     return { code, title: task.title, version: task.version, status: item.status, provider: connection.provider,
       brief: task.learnerBrief, guide: practiceGuide(task.practiceSteps),
+      ...(workflow && { workflow }),
       steps: (task.practiceSteps || []).map(({ stage, instruction, destination }) => ({ stage, instruction, destination })),
       starter: typeof task.starter === 'string' ? task.starter : task.starter?.template || task.starter?.text || '',
       rubric: task.rubric.map(rule => rule.label), deadline: assignment.schedule?.dueAt, reportAt: assignment.schedule?.reportAt,
@@ -1000,7 +1005,8 @@ export function createRuntime({ store, connectors, ai, quizzes, enqueue, verifyP
       ...(communication && { communication: {
         reference: airPremiaReference(assignment.id), apps: communication.enabled,
       } }),
-      feedback: assessment?.feedback || '', handoff: { pattern: item.handoff.pattern, receiver: item.handoff.receiver },
+      feedback: assessment?.feedback || '', handoff: { pattern: item.handoff.pattern, receiver: item.handoff.receiver,
+        ...(item.handoff.signal && { signal: item.handoff.signal }) },
       mentorEnabled: featureEnabled('mentor'),
       course: learnerCourse(companyId, project), turns: learnerMentorTurns(companyId, context),
       quizzes: featureEnabled('quiz') ? quizzes?.learnerQuizzes(companyId, project, { assignment, item, identity }) || [] : [],

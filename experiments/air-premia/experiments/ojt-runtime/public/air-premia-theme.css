@@ -117,9 +117,7 @@
 
 :host .air-premia-config {
   margin-top: 0;
-  padding: clamp(16px, 3vw, 28px);
-  border: 1px solid var(--line);
-  border-radius: 22px;
+  max-inline-size: 1020px;
 }
 
 :host .air-premia-programs {
@@ -133,28 +131,54 @@
 :host .air-premia-grid { margin-block: 8px 0; }
 :host .air-premia-program {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 12px 14px;
-  border-color: #cfb4a4;
-  border-radius: 14px;
-  background: #fffaf6;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
 }
 :host .air-premia-program span { min-width: 0; overflow-wrap: anywhere; }
 :host .air-premia-program .air-premia-state {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--muted);
   text-align: left;
 }
 
 :host .air-premia-sample {
-  margin-top: 24px;
-  padding: clamp(16px, 3vw, 24px);
-  border: 1px solid #f2e5dc;
-  border-radius: 18px;
-  background: #fff8f2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid #ece4df;
+  border-inline-start: 4px solid var(--air-accent);
+  border-radius: 16px;
+  background: #faf7f4;
 }
 
+:host .air-ojt-next-copy h2 { font-size: clamp(20px, 3vw, 29px); line-height: 1.25; }
+:host .air-ojt-next-copy > p:last-child { margin-block: 8px 0; color: var(--muted); }
+:host .air-ojt-action-label { margin: 0 0 8px; color: #8a351a; font-weight: 700; }
+:host .air-ojt-action-label span { margin-inline-start: 8px; color: var(--ink); }
+:host .air-ojt-process { margin-block: 24px; }
+:host .air-ojt-process h3 { margin-block: 0 10px; }
+:host .air-ojt-process ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding-inline-start: 24px;
+  gap: 24px;
+}
+:host .air-ojt-process li { padding: 6px 8px 7px 2px; }
+:host .air-ojt-process li::marker { color: #994426; font-weight: 700; }
+:host .air-ojt-process span, :host .air-ojt-tool-steps span { display: block; color: var(--muted); margin-block-start: 4px; }
+:host .air-ojt-tool-steps { padding-inline-start: 24px; }
+:host .air-ojt-tool-steps li { margin-block: 12px; }
+:host .air-ojt-tool-steps p { margin-block: 2px 0; }
+:host .air-ojt-preparation { margin: 0; }
+:host .air-ojt-preparation .row-actions { margin-inline-start: 0; margin-block-start: 12px; }
 :host .air-premia-sample .row-actions { margin-inline-start: 0; }
 :host .next-action { background: #fcf3ec; border-color: #f2e5dc; box-shadow: none; }
 :host .learner-main { padding-block-start: 4px; }
@@ -179,4 +203,12 @@
   :host .embedded-operations .nav { width: 100%; }
   :host .embedded-operations .nav button { flex: 1 1 auto; padding-inline: 9px; }
   :host .embedded-operations .row-actions { flex-wrap: wrap; }
+  :host .air-premia-sample, :host .air-ojt-process ol { grid-template-columns: minmax(0, 1fr); }
+  :host .air-ojt-process ol { gap: 5px; }
+  :host .air-premia-sample > button { justify-self: start; }
+}
+
+@media (max-width: 400px) {
+  :host .air-premia-program { grid-template-columns: minmax(0, 1fr); }
+  :host .air-premia-program button { justify-self: start; }
 }

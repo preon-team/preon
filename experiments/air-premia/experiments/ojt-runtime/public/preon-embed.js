@@ -2,6 +2,7 @@ import baseStyles from './styles.css?inline';
 import buttonStyles from './eli/button/Button.css?inline';
 import learnerStyles from './learner.css?inline';
 import airPremiaTheme from './air-premia-theme.css?inline';
+import trainingSimulations from './training-simulations.css?inline';
 
 const scopedStyles = css => css.replaceAll(':root', ':host').replace(/(^|[{}])(\s*)body(?=\s*\{)/g, '$1$2:host');
 
@@ -20,7 +21,7 @@ export async function mountPreonOjt(host, { variant, ojtCode, signal, preview, p
     .login-page { min-height:300px; border-radius:16px; }
     .learner-login { padding-top:12px; }
     .error-screen { margin:0 auto; }
-  ` + '\n' + airPremiaTheme);
+  ` + '\n' + airPremiaTheme + '\n' + trainingSimulations);
   scope.adoptedStyleSheets = [stylesheet];
   scope.innerHTML = variant === 'admin'
     ? '<div id="app"><p role="status">OJT 운영 화면을 불러오고 있어요…</p></div><div id="toast" class="toast" role="status" aria-live="polite" hidden></div><dialog id="modal" aria-labelledby="modal-title"></dialog>'

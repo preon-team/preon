@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const drive = 'https://www.googleapis.com/drive/v3/files';
 const docs = 'https://docs.googleapis.com/v1/documents';
@@ -11,7 +11,8 @@ const practiceEmail = /^[a-z0-9][a-z0-9._+\-]*@[a-z0-9.-]+\.[a-z]{2,}$/;
 const trainingError = (message, status = 409) => Object.assign(new Error(message), { status });
 export const airPremiaReference = id => 'PREON-' + id.replaceAll('-', '').slice(0, 12).toUpperCase();
 const folderNames = ['100. 공통교육 자료', '200. 업무 참고자료', '300. 실습 데이터', '400. 개인별 업무 폴더', '500. 과제 제출', '600. 완료된 프로젝트'];
-const report = '고객 문의 현황 보고서 · 실습용 양식\n\n1. 보고 목적과 조사 범위\n\n2. 관찰한 문의 유형과 근거\n\n3. 우선 개선 사항과 이유\n\n4. 다음 조치와 담당자에게 확인할 사항\n';
+const report = '에어프레미아 고객 문의 개선 제안 · 교육용 작업본\n\n1. 추천 개선안과 적용 대상\n\n2. 비교 기간, 근거 수치 두 가지, 해석의 한계\n\n3. 검토 의견과 수정한 위치\n\n4. 다음 담당과 다시 확인할 시점\n';
+const earlierReport = '고객 문의 현황 보고서 · 실습용 양식\n\n1. 보고 목적과 조사 범위\n\n2. 관찰한 문의 유형과 근거\n\n3. 우선 개선 사항과 이유\n\n4. 다음 조치와 담당자에게 확인할 사항\n';
 const dataset = [
   ['문의 ID', '접수일', '분류', '채널', '처리 시간(분)', '재문의', '합성 문의 요약'],
   ['AP-101', '2026-11-23', '수하물', '웹', 24, true, '무료 수하물 기준을 찾기 어려움'],
@@ -22,6 +23,11 @@ const dataset = [
   ['AP-106', '2026-11-26', '환불', '전화', 58, true, '환불 진행 상태 안내 요청'],
   ['AP-107', '2026-11-26', '일정 변경', '웹', 32, false, '변경 가능 시간 문의'],
   ['AP-108', '2026-11-27', '체크인', '웹', 12, false, '좌석 선택과 체크인의 차이 문의'],
+  ['AP-109', '2026-11-28', '수하물', '전화', 30, false, '사전 수하물 추가 구매 위치 문의'],
+  ['AP-110', '2026-11-28', '환불', '전화', 62, true, '환불 예상 기한 재문의'],
+  ['AP-111', '2026-11-28', '수하물', '이메일', '', true, '접수 후 처리 시간 누락'],
+  ['AP-104', '2026-11-24', '일정 변경', '이메일', 36, true, '신청 후 처리 상태를 알 수 없음'],
+  ['AP-112', '2026-11-30', '수하물', '웹', 31, true, '11월 23~29일 비교 기간 이후 접수'],
 ];
 
 export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEmail }) {
@@ -90,7 +96,7 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
     }
     if (selected.includes('google-sheets')) {
       const id = await item(token, 'dataset', '가상 고객 문의 데이터 · 실습 원본', sheetMime, folders[2].id);
-      const range = sheets + '/' + id + '/values/A1:G9';
+      const range = sheets + '/' + id + '/values/A1:G' + dataset.length;
       const existing = await request(token, range, { query: { valueRenderOption: 'FORMULA' } });
       if (!existing.values?.length) {
         await request(token, range, { method: 'PUT', query: { valueInputOption: 'RAW' }, payload: { values: dataset } });
@@ -154,7 +160,8 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
       met: !sharing.nextPageToken && Boolean(sharing.permissions?.some(p => p.type === 'user' && p.role === 'writer' && p.emailAddress?.toLowerCase() === learnerEmail)) &&
         sharing.permissions.every(p => p.type === 'user' && [account, learnerEmail].includes(p.emailAddress?.toLowerCase())) });
     const written = (document.body?.content || []).flatMap(row => row.paragraph?.elements || []).map(element => element.textRun?.content || '').join('').trim();
-    checks.push({ id: 'report', label: '보고서 본문이 원본 양식에서 변경됐어요', met: Boolean(written && written !== report.trim()) });
+    checks.push({ id: 'report', label: '보고서 본문이 원본 양식에서 변경됐어요',
+      met: Boolean(written && written !== report.trim() && written !== earlierReport.trim()) });
     checks.push({ id: 'formula', label: 'Sheets의 확인 범위에 수식이 있어요',
       met: (spreadsheet.values || []).some(row => row.some(value => typeof value === 'string' && value.startsWith('='))) });
     return checks;
@@ -182,6 +189,53 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
   const calendar = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
   const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
   const reference = airPremiaReference;
+  async function prepareWordCopy(token, { folderId, doc }) {
+    await verifyAccount(token);
+    if (![folderId, doc].every(id => fileId.test(id || ''))) throw trainingError('교육용 보고서와 제출 폴더를 확인해 주세요.');
+    const mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const source = await request(token, drive + '/' + doc, { query: { fields: 'id,parents,trashed,mimeType' } });
+    if (source.trashed || source.mimeType !== documentMime || !source.parents?.includes(folderId)) throw trainingError('지정된 교육용 Docs 보고서가 필요해요.');
+    const property = mark + '-word-' + doc;
+    const { files = [], nextPageToken } = await request(token, drive, { query: {
+      q: `trashed=false and '${folderId}' in parents and appProperties has { key='preonTraining' and value='${property}' }`,
+      fields: 'nextPageToken,files(id,mimeType)', pageSize: '5',
+    } });
+    if (nextPageToken || files.length > 1 || files.length && files[0].mimeType !== mime) throw trainingError('교육용 Word 파일을 확인해 주세요.');
+    let word = files[0];
+    if (!word) {
+      const headers = { Authorization: 'Bearer ' + token };
+      const exported = await fetchImpl(drive + '/' + doc + '/export?' + new URLSearchParams({ mimeType: mime }), {
+        headers, redirect: 'error', signal: AbortSignal.timeout(12000),
+      });
+      if (!exported.ok) throw trainingError('Docs 보고서를 Word 파일로 내보내지 못했어요.');
+      const bytes = Buffer.from(await exported.arrayBuffer());
+      if (bytes.length < 4 || bytes.length > 10_000_000 || bytes.readUInt32LE(0) !== 0x04034b50) throw trainingError('내보낸 Word 파일을 확인해 주세요.');
+      const boundary = 'preon-' + randomUUID();
+      const metadata = { name: 'OJT-16 고객 문의 개선안 · Word 작업본.docx', mimeType: mime,
+        parents: [folderId], appProperties: { preonTraining: property } };
+      const upload = await fetchImpl('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,mimeType', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { ...headers, 'Content-Type': 'multipart/related; boundary=' + boundary },
+        body: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`),
+          bytes, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+      });
+      if (!upload.ok) throw trainingError('교육 폴더에 Word 작업본을 만들지 못했어요.');
+      word = await upload.json();
+    }
+    if (!fileId.test(word?.id || '') || word.mimeType !== mime) throw trainingError('저장된 Word 작업본을 확인해 주세요.');
+    return 'https://drive.google.com/file/d/' + word.id + '/view';
+  }
+  async function sendSelfAssignmentMail(token, body) {
+    const account = (await verifyAccount(token)).toLowerCase();
+    if (!practiceEmail.test(account)) throw trainingError('교육 메일 주소를 확인해 주세요.');
+    const subject = Buffer.from('[OJT-16] 선임 업무 요청').toString('base64');
+    const content = Buffer.from(body).toString('base64').match(/.{1,76}/g).join('\r\n');
+    const encoded = ['From: ' + account, 'To: ' + account, 'Subject: =?UTF-8?B?' + subject + '?=', 'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', content].join('\r\n');
+    const receipt = await request(token, gmail + '/send', { method: 'POST', payload: { raw: Buffer.from(encoded).toString('base64url') } });
+    if (!receipt.id) throw trainingError('Gmail 발송 결과를 확인해 주세요.');
+    return receipt;
+  }
   async function sendTrainingMail(token, assignment, learnerEmail, workUrl) {
     const account = (await verifyAccount(token)).toLowerCase();
     if (!practiceEmail.test(account) || !practiceEmail.test(learnerEmail || '') || account === learnerEmail) throw trainingError('메일을 받을 별도 교육용 계정을 지정해 주세요.');
@@ -239,5 +293,6 @@ export function createAirPremiaGoogle({ fetchImpl = fetch, companyId, trainingEm
     return [{ id: 'gmail', label: '교육 담당자에게 지정 보고서 링크가 도착했어요', met: submitted },
       { id: 'calendar', label: '입사자가 교육 계정만 포함한 30분 회의를 만들었어요', met: scheduled }];
   }
-  return { prepare, learnerSpace, inspect, mentorEvidence, reference, sendTrainingMail, reserveTrainingSlot, checkComms };
+  return { prepare, learnerSpace, inspect, mentorEvidence, reference, sendTrainingMail, reserveTrainingSlot, checkComms,
+    prepareWordCopy, sendSelfAssignmentMail };
 }

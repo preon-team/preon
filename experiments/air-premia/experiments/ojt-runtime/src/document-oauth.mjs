@@ -73,17 +73,12 @@ export function createDocumentOAuth({ env, store, companyId, fetchImpl = fetch }
     if (config.prefix !== 'MICROSOFT' || !microsoftTenant) return config[type];
     return config[type].replace('/organizations/', `/${microsoftTenant}/`);
   };
-  const scopeFor = provider => {
-    const scope = documentOAuthRegistration(provider, env).scope;
-    if (env.OJT_AIR_PREMIA === 'true' && isGoogle(provider) && !trainingGoogleProviders.includes(provider)) {
-      return googleIdentity + ' ' + scope;
-    }
-    return scope;
-  };
+  const scopeFor = provider => documentOAuthRegistration(provider, env).scope;
   const publicOrigin = httpsPublicOrigin(env.PUBLIC_URL);
   const baseUrl = provider => {
     if (env.PUBLIC_URL) return publicOrigin;
     if (isGoogle(provider) && /^http:\/\/127\.0\.0\.1:\d+$/.test(env.GOOGLE_LOCAL_ORIGIN || '')) return env.GOOGLE_LOCAL_ORIGIN;
+    if (provider === 'jira-service-management' && /^http:\/\/127\.0\.0\.1:\d+$/.test(env.JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN || '')) return env.JIRA_SERVICE_MANAGEMENT_LOCAL_ORIGIN;
     if (providers[provider]?.prefix === 'MICROSOFT' && /^http:\/\/localhost:\d+$/.test(env.MICROSOFT_LOCAL_ORIGIN || '')) return env.MICROSOFT_LOCAL_ORIGIN;
     return null;
   };
