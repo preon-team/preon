@@ -3,7 +3,7 @@ import type { AuditoriumSeat, AuditoriumSession } from "../demo/auditoriumMap";
 import type { LearningContent } from "../demo/contracts";
 import { IconCheck } from "./Icons";
 
-const SEATED_ASPECT = 1376 / 768;
+const SEATED_ASPECT = 1672 / 941;
 
 interface AuditoriumSeatedViewProps {
   companyName: string;
@@ -321,7 +321,7 @@ export function AuditoriumSeatedView({
         <div className="aud-mobile-seated">
           <div className="aud-mobile-hero-strip">
             <img
-              src="/media/hanbit-auditorium-seated.jpg"
+              src="/media/air-spaces/auditorium.png"
               alt={`${companyName} 대강의장 착석 시점`}
             />
             <div className="aud-mobile-seat-tag">
@@ -337,7 +337,7 @@ export function AuditoriumSeatedView({
           style={{ width: `${stageW}px`, height: `${stageH}px` }}
         >
           <img
-            src="/media/hanbit-auditorium-seated.jpg"
+            src="/media/air-spaces/auditorium.png"
             alt={`${companyName} 대강의장 ${assignedSeat.id} 좌석 착석 시점`}
             className="aud-seated-bg"
             draggable={false}

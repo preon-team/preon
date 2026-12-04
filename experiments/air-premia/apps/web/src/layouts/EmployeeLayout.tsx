@@ -11,6 +11,7 @@ import {
 } from "../components/Icons";
 import { PreOnGuide } from "../components/PreOnGuide";
 import { useDemo } from "../demo/store";
+import { SpaceLocationBar } from "../components/SpaceLocationBar";
 import { AirOjtLogo } from "../ojt/AirOjtBrand";
 import { opensOjtPractice } from "../ojt/integration";
 
@@ -30,7 +31,7 @@ const EMPLOYEE_NAV = [
   },
   {
     path: "/employee/space",
-    label: "가상 오피스",
+    label: "가상 근무공간",
     exact: false,
     Icon: IconOffice,
   },
@@ -91,9 +92,7 @@ function EmployeeShellInner() {
         activeHire.onboardingPhase === "preboarding")) &&
     activeHire.preboardingStep === 0;
   const isFullscreenSpace =
-    (location.pathname === "/employee/space" ||
-      location.pathname.startsWith("/employee/space/auditorium")) &&
-    activeHire.spaceEnabled;
+    location.pathname.startsWith("/employee/space") && activeHire.spaceEnabled;
   const isFullBleedRoute =
     location.pathname === "/employee/preboarding" ||
     location.pathname.startsWith("/employee/space") ||
@@ -184,7 +183,16 @@ function EmployeeShellInner() {
             </div>
           </div>
         )}
-        <Outlet />
+        {location.pathname.startsWith("/employee/space") ? (
+          <>
+            <SpaceLocationBar />
+            <div className="air-space-content">
+              <Outlet />
+            </div>
+          </>
+        ) : (
+          <Outlet />
+        )}
       </main>
 
       <nav className="em-bottom-nav" aria-label="모바일 하단 메뉴">
@@ -205,7 +213,9 @@ function EmployeeShellInner() {
         })}
       </nav>
 
-      {!isAirOjt && <PreOnGuide />}
+      {!isAirOjt && location.pathname !== "/employee/space/airport" && (
+        <PreOnGuide />
+      )}
     </div>
   );
 }

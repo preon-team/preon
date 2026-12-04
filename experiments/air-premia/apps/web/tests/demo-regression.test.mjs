@@ -50,6 +50,7 @@ before(async () => {
     "engine.ts",
     "mockAi.ts",
     "spaceMap.ts",
+    "airportMap.ts",
     "auditoriumMap.ts",
   ];
   for (const file of files) {
@@ -2662,5 +2663,58 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       minsuDone.completions[projectAct.id]?.confirmedBy,
       "박준서 (팀장)",
     );
+  });
+  it("AIR-SPACE-01: preserves six HQ destinations and avoids the solid reception counter", () => {
+    const { SPACE_ROOMS, OFFICE_EDGES, getWaypoint, findWaypointPath } =
+      spaceMapMod;
+    assert.equal(SPACE_ROOMS.length, 6);
+    for (const from of SPACE_ROOMS)
+      for (const to of SPACE_ROOMS) {
+        if (from.id !== to.id)
+          assert.ok(findWaypointPath(from.waypointId, to.waypointId).length);
+      }
+    for (const [from, to] of OFFICE_EDGES) {
+      const a = getWaypoint(from),
+        b = getWaypoint(to);
+      for (let step = 0; step <= 100; step++) {
+        const x = a.x + ((b.x - a.x) * step) / 100,
+          y = a.y + ((b.y - a.y) * step) / 100;
+        assert.equal(
+          x > 37 && x < 63 && y > 50 && y < 69,
+          false,
+          `${from}->${to}`,
+        );
+      }
+    }
+  });
+
+  it("AIR-SPACE-02: airport routes stay outside queue barriers and keep all destinations reachable", async () => {
+    const { AIRPORT_POINTS, airportPath } = await import(
+      pathToFileURL(path.join(tempDir, "airportMap.js")).href
+    );
+    for (const from of AIRPORT_POINTS)
+      for (const to of AIRPORT_POINTS) {
+        const route = airportPath(from.id, to.id);
+        if (from.id === to.id) {
+          assert.deepEqual(route, []);
+          continue;
+        }
+        assert.equal(route.at(-1), to.id);
+        let prev = from;
+        for (const id of route) {
+          const point = AIRPORT_POINTS.find((p) => p.id === id);
+          assert.ok(prev.neighbors.includes(id));
+          for (let step = 0; step <= 100; step++) {
+            const x = prev.x + ((point.x - prev.x) * step) / 100,
+              y = prev.y + ((point.y - prev.y) * step) / 100;
+            assert.equal(
+              x > 10 && x < 90 && y > 62 && y < 86,
+              false,
+              `${prev.id}->${id}`,
+            );
+          }
+          prev = point;
+        }
+      }
   });
 });
