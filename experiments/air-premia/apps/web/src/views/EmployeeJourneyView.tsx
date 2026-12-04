@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useGuide } from "../components/GuideContext";
+import { airWorkbooks } from "../demo/air-workbook";
 import type {
   JourneyActivity,
   LearningContent,
@@ -73,16 +74,17 @@ export function EmployeeJourneyView() {
   const { state, activeHire, setPreboardingStep } = useDemo();
   const { setJourneyBridge } = useGuide();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const stop = searchParams.get("stop");
+  const selectedStop = stop && Object.hasOwn(airWorkbooks, stop) ? stop as JourneyStopId : null;
 
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
-  const [selectedStop, setSelectedStop] = useState<JourneyStopId | null>(null);
   const [hasViewedDetail, setHasViewedDetail] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [runtimeProgress, setRuntimeProgress] = useState<{
     hireId: string;
     assignments: RuntimeAssignment[];
   } | null>(null);
-  const [avatarOverrideId, setAvatarOverrideId] = useState<string | null>(null);
   const navTimerRef = useRef<number | null>(null);
   const otherActivitiesRef = useRef<HTMLDetailsElement>(null);
 
@@ -306,10 +308,6 @@ export function EmployeeJourneyView() {
   const [selectedId, setSelectedId] = useState<string>(currentNode.id);
 
   const activeNode = nodes.find((n) => n.id === selectedId) ?? currentNode;
-  const avatarNode =
-    (avatarOverrideId
-      ? nodes.find((n) => n.id === avatarOverrideId)
-      : undefined) ?? currentNode;
 
   const sameStageActivities = useMemo(() => {
     if (!activeNode.stageId) return [];
@@ -387,7 +385,6 @@ export function EmployeeJourneyView() {
     }
 
     if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
-    setAvatarOverrideId(node.id);
     navTimerRef.current = window.setTimeout(() => {
       navigate(dest);
     }, 340);
@@ -422,7 +419,6 @@ export function EmployeeJourneyView() {
     for (const [code, task] of runtimeByCode) routeAssignments.set(code, task);
   }
   const otherNodes = nodes.filter((node) => !getNodeCode(node));
-  const flightTarget = avatarOverrideId ? getOjtStop(getNodeCode(avatarNode))?.id ?? null : null;
   const documents = summarizePreboardingDocs(state, activeHire.id);
   const otherActivities = otherNodes.filter((node) => node.kind === "activity");
   const requiredOther = otherActivities.filter((node) => node.required);
@@ -712,6 +708,7 @@ export function EmployeeJourneyView() {
         <div className="jm-header-copy">
           <h1>{activeHire.name}님의 온보딩 여정</h1>
           <p>입사 준비부터 실습과 여정 완료까지, 항로에서 다음 할 일을 확인하세요.</p>
+          <Link className="btn btn-secondary btn-sm" to="/employee/space/auditorium?lesson=onboarding">대강의실 교육 영상 보기</Link>
         </div>
 
         <div className="jm-header-right">
@@ -784,8 +781,11 @@ export function EmployeeJourneyView() {
         milestones={milestones}
         finish={finish}
         selected={selectedStop}
-        flightTarget={flightTarget}
-        onSelect={setSelectedStop}
+        onSelect={(id) => {
+          const next = new URLSearchParams(searchParams);
+          next.set("stop", id);
+          setSearchParams(next, { replace: true });
+        }}
         showMap={viewMode === "map"}
       />
 

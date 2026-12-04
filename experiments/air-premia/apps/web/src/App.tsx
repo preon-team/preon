@@ -1,7 +1,7 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { HealthResponseSchema } from "@preon/shared";
 import { DemoErrorBoundary } from "./components/DemoErrorBoundary";
-import { DemoProvider } from "./demo/store";
+import { DemoProvider, useDemo } from "./demo/store";
 import { AdminLayout } from "./layouts/AdminLayout";
 import { EmployeeLayout } from "./layouts/EmployeeLayout";
 import { EmployeeOjtInbox } from "./ojt/OjtEntry";
@@ -16,11 +16,12 @@ import { AdminScheduleView } from "./views/AdminScheduleView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminSpacesView } from "./views/AdminSpacesView";
 import { AdminStudioView } from "./views/AdminStudioView";
+import { AirCommonTrainingView } from "./views/AirCommonTrainingView";
+import { AirWorkbookView } from "./views/AirWorkbookView";
 import { EmployeeAuditoriumView } from "./views/EmployeeAuditoriumView";
-import { EmployeeHomeView } from "./views/EmployeeHomeView";
 import { EmployeeJourneyView } from "./views/EmployeeJourneyView";
 import { EmployeeLearningView } from "./views/EmployeeLearningView";
-import { EmployeePreboardingView } from "./views/EmployeePreboardingView";
+import { EmployeePreboardingView } from "./views/AirTemplatePreboarding";
 import { EmployeeProfileView } from "./views/EmployeeProfileView";
 import { EmployeeAirportView } from "./views/EmployeeAirportView";
 import { EmployeeSpaceView } from "./views/EmployeeSpaceView";
@@ -35,6 +36,13 @@ HealthResponseSchema.parse({
   timestamp: "2026-11-29T00:00:00.000Z",
 });
 
+function EmployeeDepartureGate() {
+  const { activeHire } = useDemo();
+  return activeHire.offerAccepted && activeHire.preboardingFinished && activeHire.onboardingPhase === "onboarding"
+    ? <Outlet />
+    : <Navigate to="/employee/preboarding" replace />;
+}
+
 export function App() {
   return (
     <DemoErrorBoundary>
@@ -43,9 +51,12 @@ export function App() {
           <Route path="/" element={<PreviewRoleView />} />
 
           <Route path="/employee" element={<EmployeeLayout />}>
-            <Route index element={<EmployeeHomeView />} />
+            <Route index element={<Navigate to="preboarding" replace />} />
             <Route path="preboarding" element={<EmployeePreboardingView />} />
+            <Route element={<EmployeeDepartureGate />}>
             <Route path="journey" element={<EmployeeJourneyView />} />
+            <Route path="common-training" element={<AirCommonTrainingView />} />
+            <Route path="workbook/:station" element={<AirWorkbookView />} />
             <Route path="space" element={<EmployeeSpaceView />} />
             <Route path="space/airport" element={<EmployeeAirportView />} />
             <Route path="practice/:system" element={<EmployeeWorkPracticeView />} />
@@ -59,6 +70,7 @@ export function App() {
             />
             <Route path="profile" element={<EmployeeProfileView />} />
             <Route path="ojt" element={<EmployeeOjtInbox />} />
+            </Route>
           </Route>
 
           <Route path="/admin" element={<AdminLayout />}>

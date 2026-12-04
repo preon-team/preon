@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { AirOnboardingLesson } from "../components/AirOnboardingLesson";
 import {
   AuditoriumIsoMap,
   type AuditoriumIsoMapHandle,
@@ -25,6 +26,18 @@ import { checkpointKey, resolveHireAuditoriumCourse } from "../demo/helpers";
 import { useDemo, type ActionFeedback } from "../demo/store";
 
 export function EmployeeAuditoriumView() {
+  const [searchParams] = useSearchParams();
+  const lessonParams = new URLSearchParams(searchParams);
+  if (lessonParams.get("lesson") === "onboarding") {
+    lessonParams.delete("lesson");
+    const query = lessonParams.toString();
+    return <AirOnboardingLesson auditoriumPath={query ? `?${query}` : "?"} />;
+  }
+  lessonParams.set("lesson", "onboarding");
+  return <AuditoriumRoom lessonPath={`?${lessonParams.toString()}`} />;
+}
+
+function AuditoriumRoom({ lessonPath }: { lessonPath: string }) {
   const { state, activeHire, saveLearningCheckpoint, completeActivity } =
     useDemo();
   const { setAuditoriumBridge, triggerCelebration } = useGuide();
@@ -662,6 +675,9 @@ export function EmployeeAuditoriumView() {
           aria-label="온보딩 여정 지도로 이동"
         >
           여정 지도
+        </Link>
+        <Link to={lessonPath} className="vo-hud-pill air-lesson-entry">
+          ▶ 신입 온보딩 브리핑
         </Link>
 
         <div className="vo-hud-pill aud-hud-program">
