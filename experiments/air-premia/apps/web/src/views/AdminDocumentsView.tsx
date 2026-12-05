@@ -1,16 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { reviewStatusLabel, scanStateLabel } from "../demo/helpers";
 import { adminToday } from "../demo/adminOperations";
 import { addDaysToIsoDate } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
-export function AdminDocumentsView({ embedded }: {
-  embedded?: { documentId: string; queue: string[]; onSelect: (id: string | null, message?: string) => void };
-} = {}) {
+export function AdminDocumentsView() {
   const { state, reviewDocument, sendResubmitNotice } = useDemo();
   const [params, setParams] = useSearchParams();
-  const selectedDocId = embedded?.documentId ?? params.get("document");
+  const returnSearch = (useLocation().state as { adminReturn?: { search: string; scroll: number } } | null)?.adminReturn;
+  const selectedDocId = params.get("document");
   const statusFilter = params.get("status") ?? "pending_review";
   const [draft, setDraft] = useState({ id: "", text: "" });
   const [busy, setBusy] = useState(false);
@@ -19,17 +18,16 @@ export function AdminDocumentsView({ embedded }: {
   const detailHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (transitionFocus.current) {
-      detailHeading.current?.focus({ preventScroll: true });
+      detailHeading.current?.focus({ preventScroll: !window.matchMedia("(max-width: 850px)").matches });
       transitionFocus.current = false;
     }
   }, [selectedDocId]);
   function selectDocument(id: string | null, status = statusFilter, replace = false) {
-    if (embedded) { embedded.onSelect(id); setDraft({ id: "", text: "" }); return; }
     const next = new URLSearchParams(params);
     next.set("status", status);
     if (id) next.set("document", id);
     else next.delete("document");
-    setParams(next, { replace, preventScrollReset: true });
+    setParams(next, { replace, preventScrollReset: true, state: returnSearch ? { adminReturn: returnSearch } : null });
     setDraft({ id: "", text: "" });
   }
   const filteredDocs = state.documents.filter((d) => {
@@ -38,8 +36,7 @@ export function AdminDocumentsView({ embedded }: {
       (!params.has("department") || hire?.department === params.get("department")) &&
       (!params.has("cohort") || state.cohorts.some((group) => group.id === params.get("cohort") && group.hireIds.includes(d.hireId)));
   });
-  const selectedDoc = embedded ? state.documents.find((d) => d.id === embedded.documentId) :
-    selectedDocId ? filteredDocs.find((d) => d.id === selectedDocId) : filteredDocs[0];
+  const selectedDoc = selectedDocId ? filteredDocs.find((d) => d.id === selectedDocId) : filteredDocs[0];
   const reason = draft.id === selectedDoc?.id ? draft.text : "";
   const latest = selectedDoc?.submissions.at(-1);
   const ownerHire = state.hires.find((h) => h.id === selectedDoc?.hireId);
@@ -71,15 +68,7 @@ export function AdminDocumentsView({ embedded }: {
         ? await sendResubmitNotice(selectedDoc.id)
         : await reviewDocument(selectedDoc.id, decision, reason);
       setResult({ ok: response.ok, message: (ownerHire?.name ?? "") + " · " + (response.message ?? "처리 결과를 확인해 주세요.") });
-      if (response.ok && (decision !== "resubmit" || embedded)) {
-        if (embedded) {
-          const index = embedded.queue.indexOf(selectedDoc.id);
-          const next = [...embedded.queue.slice(index + 1), ...embedded.queue.slice(0, Math.max(0, index))]
-            .find((id) => id !== selectedDoc.id);
-          setDraft({ id: "", text: "" });
-          embedded.onSelect(next ?? null, response.message);
-          return;
-        }
+      if (response.ok && decision !== "resubmit") {
         const index = filteredDocs.findIndex((doc) => doc.id === selectedDoc.id);
         const next = [...filteredDocs.slice(index + 1), ...filteredDocs.slice(0, Math.max(0, index))]
           .find((doc) => doc.id !== selectedDoc.id && (doc.reviewStatus === "pending_review" || doc.reviewStatus === "scan_failed"));
@@ -94,17 +83,20 @@ export function AdminDocumentsView({ embedded }: {
   }
 
   return (
-    <div className={"biz-stack admin-documents-flat" + (embedded ? " admin-documents-embedded" : "")}>
-      {!embedded && <section className="biz-page-header">
+    <div className="biz-stack admin-documents-flat">
+      <section className="biz-page-header">
         <div>
           <h1>입사 서류 검수</h1>
         </div>
         <div className="hero-actions">
+          {returnSearch && <Link className="admin-text-action"
+            to={{ pathname: "/admin", search: returnSearch.search }}
+            state={{ restoreScroll: returnSearch.scroll }}>오늘 할 일로 돌아가기</Link>}
           <Link className="btn btn-secondary btn-sm" to="/admin/settings?tab=access">
             검수 권한 설정
           </Link>
         </div>
-      </section>}
+      </section>
 
       {state.reviewerAccessMode === "unassigned" ? (
         <section className="biz-card alert-warn" role="alert">
@@ -112,7 +104,7 @@ export function AdminDocumentsView({ embedded }: {
         </section>
       ) : (
         <><p role={result?.ok ? "status" : "alert"} hidden={!result}>{result?.message}</p><div className="biz-master-detail">
-          {!embedded && <section className="biz-card biz-master-pane" aria-label="서류 목록">
+          <section className="biz-card biz-master-pane" aria-label="서류 목록">
             <div className="biz-filter-chips" style={{ marginBottom: 12 }}>
               {(
                 [
@@ -135,60 +127,48 @@ export function AdminDocumentsView({ embedded }: {
               ))}
             </div>
 
-            <ul className="content-card-list">
+            <div className="table-scroll" tabIndex={0} aria-label="입사 서류 목록">
+              <table className="v4-table admin-document-table">
+                <thead><tr><th>입사자</th><th>서류</th><th>최근 제출</th><th>상태</th><th>처리</th></tr></thead>
+                <tbody>
               {filteredDocs.map((doc) => {
                 const hire = state.hires.find((h) => h.id === doc.hireId);
                 return (
-                  <li
-                    key={doc.id}
-                    className={`sub-panel doc-row-card ${
-                      selectedDoc?.id === doc.id ? "doc-row-selected" : ""
-                    }`}
-                  >
-                    <div>
-                      <div className="mission-item-badges">
-                        <span
-                          className={`pill ${
-                            doc.reviewStatus === "approved"
-                              ? "pill-success"
-                              : doc.reviewStatus === "pending_review"
-                                ? "pill-brand"
-                                : doc.reviewStatus === "scan_failed" ||
-                                    doc.reviewStatus === "changes_requested"
-                                  ? "pill-warn"
-                                  : "pill-muted"
-                          }`}
-                        >
-                          {reviewStatusLabel(doc.reviewStatus)}
-                        </span>
-                        <span className="pill pill-muted">
-                          보안 검사: {scanStateLabel(doc.scanState)}
-                        </span>
-                      </div>
-                      <strong>
-                        {hire?.name ?? doc.hireId} · {doc.title}
-                      </strong>
-                      <p className="muted">
-                        접수 v{doc.latestReceivedVersion} · 검수가능 v
-                        {doc.latestReviewableVersion ?? "-"} · 승인 v
-                        {doc.latestApprovedVersion ?? "-"}
-                      </p>
-                    </div>
-                    <button type="button" className="admin-text-action"
-                      aria-label={(hire?.name ?? doc.hireId) + " " + doc.title + " 검수"}
-                      disabled={busy} onClick={() => { setResult(null); selectDocument(doc.id); }}>
+                  <tr key={doc.id} className={selectedDoc?.id === doc.id ? "doc-row-selected" : undefined}>
+                    <td><strong>{hire?.name ?? doc.hireId}</strong></td>
+                    <td>{doc.title}</td>
+                    <td><span>{doc.submissions.at(-1)?.submittedAt || "—"}</span>
+                      {doc.latestReceivedVersion > 1 && <small>재제출</small>}</td>
+                    <td><span className={doc.reviewStatus === "scan_failed" || doc.reviewStatus === "changes_requested" ? "admin-overdue" : undefined}>
+                      {reviewStatusLabel(doc.reviewStatus)}
+                    </span></td>
+                    <td><button type="button" className="admin-text-action"
+                      aria-pressed={selectedDoc?.id === doc.id}
+                      aria-label={(hire?.name ?? doc.hireId) + " " + doc.title + " " + (doc.reviewStatus === "pending_review" || doc.reviewStatus === "scan_failed" ? "검수" : "상세")}
+                      disabled={busy} onClick={() => {
+                        setResult(null);
+                        transitionFocus.current = selectedDoc?.id !== doc.id;
+                        selectDocument(doc.id);
+                        if (selectedDoc?.id === doc.id) detailHeading.current?.focus();
+                      }}>
                       {doc.reviewStatus === "pending_review" || doc.reviewStatus === "scan_failed" ? "검수" : "상세"}
-                    </button>
-                  </li>
+                    </button></td>
+                  </tr>
                 );
               })}
-              {filteredDocs.length === 0 && (
-                <li className="muted">해당 상태의 서류가 없습니다.</li>
-              )}
-            </ul>
-          </section>}
+                </tbody>
+              </table>
+            </div>
+            {filteredDocs.length === 0 && <p className="admin-empty">해당 상태의 서류가 없어요.</p>}
+          </section>
 
-          <section className="biz-card biz-detail-pane">
+          <section className="biz-card biz-detail-pane"
+            data-guide-document={selectedDoc ? "true" : undefined}
+            data-guide-submitted={Boolean(latest)}
+            data-guide-scan-passed={selectedDoc?.scanState === "passed"}
+            data-guide-reviewable={isReviewable}
+            data-guide-approved={isAlreadyApprovedLatest}
+            data-guide-reason={Boolean(reason.trim())}>
             {selectedDoc ? (
               <>
                 <div className="card-header admin-review-heading">
@@ -212,7 +192,7 @@ export function AdminDocumentsView({ embedded }: {
                     </span>
                   </div>
                 </div>
-                <div className="pointer-strip">
+                <div className="pointer-strip admin-document-versions">
                   <div>
                     <span>최근 제출본</span>
                     <strong>v{selectedDoc.latestReceivedVersion}</strong>
@@ -220,7 +200,7 @@ export function AdminDocumentsView({ embedded }: {
                   <div>
                     <span>검수 가능</span>
                     <strong>
-                      v{selectedDoc.latestReviewableVersion ?? "없음"}
+                      {selectedDoc.latestReviewableVersion ? "v" + selectedDoc.latestReviewableVersion : "없음"}
                     </strong>
                   </div>
                   <div>
@@ -231,7 +211,7 @@ export function AdminDocumentsView({ embedded }: {
                   </div>
                 </div>
 
-                {ownerHire && <div className="admin-workflow-status">
+                {ownerHire && <div className="admin-document-meta">
                   <div>입사 담당자 <strong>{ownerHire.hrContactName}</strong></div>
                   <div>제출 기한 <strong>{documentDue}</strong>{documentDue && documentDue < adminToday() &&
                     selectedDoc.reviewStatus === "not_submitted" && <span className="v4-badge v4-badge-red">기한 지남</span>}</div>
@@ -247,7 +227,7 @@ export function AdminDocumentsView({ embedded }: {
                   </p>
                 ) : (
                   <div className="sub-panel" style={{ marginTop: 14 }}>
-                    <strong>서류 미리보기</strong><p className="muted">최근 제출 시각 {latest?.submittedAt}</p>{selectedDoc.revisionReason && <p>이전 보완 사유 · {selectedDoc.revisionReason}</p>}
+                    <strong>서류 미리보기</strong>{selectedDoc.revisionReason && <p>이전 보완 사유 · {selectedDoc.revisionReason}</p>}
                     <p className="muted">
                       최신 파일:{" "}
                       {

@@ -69,7 +69,7 @@ export function AdminHiresView() {
   const latestPublishedVersion = state.publishedJourneys[0]?.version ?? 1;
 
   const [selectedCohortId, setSelectedCohortId] = useState<string>(
-    state.cohorts.find((group) => requestedHire && group.hireIds.includes(requestedHire))?.id ?? state.cohorts[0]?.id ?? "",
+    state.cohorts.find((group) => requestedHire && group.hireIds.includes(requestedHire))?.id ?? params.get("cohort") ?? state.cohorts[0]?.id ?? "",
   );
   const [activeTab, setActiveTab] = useState<"overview" | "hires" | "assign">(
     "overview",

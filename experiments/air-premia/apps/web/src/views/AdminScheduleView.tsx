@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { AdminSessionChange } from "../components/AdminSessionChange";
 import { AdminMakeupAttendance } from "../components/AdminMakeupAttendance";
 import {
@@ -44,6 +44,7 @@ export function AdminScheduleView() {
   const { state, confirmActivityAttendance } = useDemo();
 
   const [params, setParams] = useSearchParams();
+  const returnSearch = (useLocation().state as { adminReturn?: { search: string; scroll: number } } | null)?.adminReturn;
   const target = params.get("item");
   const targetHire = params.get("hire");
   const [sourceMode, setSourceMode] = useState<"live" | "draft">("live");
@@ -211,7 +212,7 @@ export function AdminScheduleView() {
       if (next) {
         const query = new URLSearchParams(params);
         query.set("hire", next.hire.id);
-        setParams(query, { replace: true, preventScrollReset: true });
+        setParams(query, { replace: true, preventScrollReset: true, state: returnSearch ? { adminReturn: returnSearch } : null });
       }
     } catch {
       setBatchStatus("처리 결과를 확인하지 못했어요. 다시 시도해 주세요.");
@@ -260,7 +261,7 @@ export function AdminScheduleView() {
   }, [filteredItems]);
 
   return (
-    <div className="admin-secondary-flat">
+    <div className="admin-secondary-flat admin-schedule">
       {/* Page Header matching Codex schedule.png */}
       <div className="v4-pagehead">
         <div>
@@ -323,8 +324,11 @@ export function AdminScheduleView() {
             </button>
           </div>
 
+          {returnSearch && <Link className="admin-text-action"
+            to={{ pathname: "/admin", search: returnSearch.search }}
+            state={{ restoreScroll: returnSearch.scroll }}>오늘 할 일로 돌아가기</Link>}
           <Link to="/admin/journey" className="v4-btn">
-            Builder에서 편집
+            프로그램 편집
           </Link>
         </div>
       </div>

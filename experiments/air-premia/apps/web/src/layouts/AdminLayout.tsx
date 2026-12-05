@@ -1,4 +1,5 @@
 import { useAdminDialogFocus } from "../components/useAdminDialogFocus";
+import { AdminGuide } from "../components/AdminGuide";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
@@ -172,6 +173,9 @@ export function AdminLayout() {
   };
 
   const currentNav = FLAT_NAV.find(isItemActive) ?? FLAT_NAV[0]!;
+  const pageLabel = location.pathname === "/admin/settings" ?
+    (({ profile: "내 관리자 설정", report: "운영 리포트", demo: "시연 도구" } as Record<string, string>)[searchTab ?? ""] ?? currentNav.label) :
+    currentNav.label;
   const profile = { ...defaultAdminProfile, ...state.adminOperations?.profile };
   const quickLinkParams = new URLSearchParams(profile.pinnedFilters);
   if (!quickLinkParams.has("cohort") && profile.defaultCohort) quickLinkParams.set("cohort", profile.defaultCohort);
@@ -222,6 +226,7 @@ export function AdminLayout() {
         </div>
 
         <div className="v4-topbar-right">
+          <AdminGuide pageLabel={pageLabel} />
           <span className="v4-topbar-version">
             운영 프로그램 v{state.publishedJourneys[0]?.version ?? 1}
           </span>
@@ -284,9 +289,7 @@ export function AdminLayout() {
             <span aria-hidden="true">/</span>
             <span>{currentNav.group}</span>
             <span aria-hidden="true">/</span>
-            <strong>{location.pathname === "/admin/settings" ?
-              (({ profile: "내 관리자 설정", report: "운영 리포트", demo: "시연 도구" } as Record<string, string>)[searchTab ?? ""] ?? currentNav.label) :
-              currentNav.label}</strong>
+            <strong>{pageLabel}</strong>
           </div>
 
           {corruptedPendingRecovery && (

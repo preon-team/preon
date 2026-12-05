@@ -555,7 +555,7 @@ export function AdminJourneyView() {
             </span>
           </div>
           <p className="v4-pagehead-sub">
-            프로그램 편집기 · {activeProgram.stages.length}개 단계 · 활동{" "}
+            {activeProgram.stages.length}개 단계 · 활동{" "}
             {activeProgram.draftActivities.length}개 · 필수{" "}
             {activeProgram.draftActivities.filter((a) => a.required).length}개 ·
             최신 게시 v{latestVersionNum}
@@ -576,7 +576,7 @@ export function AdminJourneyView() {
               setPreviewOpen(true);
             }}
           >
-            <IconPlay size={14} /> 입사자 미리보기
+            <IconPlay size={14} /> 전체 여정 미리보기
           </button>
           <button
             type="button"
@@ -650,7 +650,7 @@ export function AdminJourneyView() {
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 17 }}>교육 순서</h2>
+              <h2 className="admin-sequence-heading">교육 순서</h2>
             </div>
             <button
               type="button"
@@ -745,6 +745,9 @@ export function AdminJourneyView() {
                     stageActs.map((act) => {
                       const meta = resolveActivityMeta(act);
                       const isSel = compactPane === "details" && act.id === selectedActivityId;
+                      const ownerAction = meta.completionPolicy === "admin_attendance" ? "출석 확인" :
+                        meta.completionPolicy === "admin_review" ? "제출물 검토" : "진행 담당";
+                      const activityDay = meta.dayOffset < 0 ? "입사 " + Math.abs(meta.dayOffset) + "일 전" : "입사 " + (meta.dayOffset + 1) + "일차";
                       return (
                         <button
                           key={act.id}
@@ -772,13 +775,19 @@ export function AdminJourneyView() {
                           <span className="v4-drag-handle" aria-hidden="true">
                             ⠿
                           </span>
-                          <time className="admin-activity-time">{meta.startTime}</time>
+                          <span className="admin-activity-time">
+                            {meta.dayOffset !== stage.dayOffset && <small>{activityDay}</small>}
+                            <time>{meta.startTime}</time>
+                          </span>
                           <span className="v4-act-body">
                             <strong>{act.title}</strong>
                             <small>
-                              {meta.locationLabel} ·{" "}
-                              {meta.durationMinutes}분 · {meta.ownerName}
+                              {meta.locationLabel} · {meta.durationMinutes}분
                             </small>
+                          </span>
+                          <span className="admin-activity-owner">
+                            <span>{ownerAction}</span>
+                            <small>{meta.ownerName || "담당자 미지정"}</small>
                           </span>
                           <span className="v4-act-badges">
                             <span
@@ -952,6 +961,7 @@ export function AdminJourneyView() {
           <header className="v4-panelhead">
             <div>
               <h2 id="admin-activity-details-heading" tabIndex={-1}>활동 설정</h2>
+              <p>편집 초안{published ? " · 최신 게시 v" + published.version : " · 게시 전"}</p>
             </div>
             <button type="button" className="admin-text-action" aria-label="활동 설정 닫기" onClick={closeInspector}>닫기</button>
           </header>
@@ -976,6 +986,15 @@ export function AdminJourneyView() {
                   </div>
                 </div>
 
+                <section className="admin-activity-preview" aria-label="활동 콘텐츠 미리보기">
+                  <h3>활동 콘텐츠</h3>
+                  <p>{selectedActivity.description || "활동 안내가 아직 없어요."}</p>
+                  {state.contents.filter((content) => content.id === selectedActivity.contentId).map((content) =>
+                    <div key={content.id}>
+                      <strong>{content.title}</strong>
+                      {content.summaryCards.slice(0, 2).map((card, index) => <p key={index}>{card}</p>)}
+                    </div>)}
+                </section>
                 <label className="v4-field-label" htmlFor="insp-title">
                   활동 이름
                 </label>
