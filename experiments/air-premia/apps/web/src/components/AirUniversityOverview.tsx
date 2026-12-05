@@ -126,7 +126,7 @@ function AirOrganizationTree({
         <div>
           <img
             className="air-org-logo"
-            src="/ojt-brand/air-premia-logo.png"
+            src="/brand/air-premia-logo.png"
             alt="에어프레미아"
             width={477}
             height={57}

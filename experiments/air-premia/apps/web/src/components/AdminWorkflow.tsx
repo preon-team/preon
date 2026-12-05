@@ -38,7 +38,7 @@ export function hireWorkflow(state: DemoState, hireId: string): MentorRecord {
 
 function readiness(state: DemoState, hire: SyntheticHire) {
   const record = hireWorkflow(state, hire.id);
-  const required = hire.assignedActivities.filter((activity) => activity.required && !activity.ojtCode);
+  const required = hire.assignedActivities.filter((activity) => activity.required);
   const cohort = state.cohorts.find((group) => group.hireIds.includes(hire.id));
   const rules = cohort ? state.adminOperations?.workflow?.dependencies?.[cohort.programId] : undefined;
   return [
@@ -74,7 +74,7 @@ export function AdminHireReadiness({ hire, mentorMode = false }: { hire: Synthet
       setMessage(result.message);
     } finally { setBusy(false); }
   }
-  const mandatory = hire.assignedActivities.filter((activity) => activity.required && !activity.ojtCode);
+  const mandatory = hire.assignedActivities.filter((activity) => activity.required);
   const educationDoneAt = mandatory.length && items[0]?.done
     ? mandatory.map((activity) => hire.completions[activity.id]?.completedAt ?? "").sort().at(-1) : null;
   const mentors = [...new Set([...adminMembers(state).filter((member) => member.role === "현업 팀장" && member.status === "active").map((member) => member.name),
@@ -160,7 +160,7 @@ export function AdminInquiryDesk() {
   const { state, commitAdminOperations } = useDemo();
   const entry = useLocation().state as { question?: string } | null;
   const rows = state.adminOperations?.workflow?.inquiries ?? [];
-  const contents = state.contents.filter((content) => !content.ojtCode);
+  const contents = state.contents;
   const [draft, setDraft] = useState({ question: entry?.question?.slice(0, 260) ?? "", topic: "계정·업무 도구", contentId: "", cohortId: "" });
   const [message, setMessage] = useState("");
   async function save(entries: (current: InquiryList) => InquiryList, detail: string) {

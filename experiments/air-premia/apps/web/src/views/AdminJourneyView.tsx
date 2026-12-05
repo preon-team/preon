@@ -34,18 +34,15 @@ import {
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 import {
-  getOjtStop,
-  OjtFlightMap,
-  OJT_STOPS,
+  OnboardingFlightMap,
   type JourneyMilestone,
   type JourneyStopId,
-} from "../ojt/OjtFlightMap";
+} from "../components/OnboardingFlightMap";
 
 const ALL_POLICIES: CompletionPolicy[] = [
   "auditorium_sessions",
   "office_visit_pass",
   "learning_pass",
-  "ojt_pass",
   "admin_attendance",
   "admin_review",
 ];
@@ -73,7 +70,6 @@ function renderActivitySymbol(type: ActivityType) {
   else if (type === "office_explore") icon = <IconOffice size={15} />;
   else if (type === "offline_training") icon = <IconBook size={15} />;
   else if (type === "team_meeting") icon = <IconUsers size={15} />;
-  else if (type === "ojt_mission") icon = <IconDocument size={15} />;
   else if (type === "project_task") icon = <IconBuilder size={15} />;
 
   return <span className={`v4-symbol ${toneClass}`}>{icon}</span>;
@@ -212,8 +208,7 @@ export function AdminJourneyView() {
     return publishedContents.filter(
       (c) =>
         c.title.toLowerCase().includes(q) ||
-        c.sourceTitle.toLowerCase().includes(q) ||
-        (c.ojtCode?.toLowerCase().includes(q) ?? false),
+        c.sourceTitle.toLowerCase().includes(q),
     );
   }, [libSearch, publishedContents]);
 
@@ -286,11 +281,8 @@ export function AdminJourneyView() {
       } else if (data.kind === "content") {
         const content = publishedContents.find((c) => c.id === data.contentId);
         if (content) {
-          const inferredType: ActivityType = content.ojtCode
-            ? "ojt_mission"
-            : content.id === "cnt-welcome"
-              ? "auditorium"
-              : "online_learning";
+          const inferredType: ActivityType =
+            content.id === "cnt-welcome" ? "auditorium" : "online_learning";
           await addBuilderActivity({
             activityType: inferredType,
             stageKey: stageId,
@@ -400,31 +392,28 @@ export function AdminJourneyView() {
     return ordered;
   }, [activeProgram.draftActivities, activeProgram.stages]);
 
-  const previewActivities = orderedPreviewActivities.map(({ stage, act }) => {
-    const code = act.ojtCode ?? state.contents.find((content) => content.id === act.contentId)?.ojtCode;
-    return { stage, act, code, stop: getOjtStop(code)?.id ?? "activities" };
-  });
-  const previewAssignments = new Map<string, { completion: boolean }>();
-  for (const { code } of previewActivities) {
-    if (code) previewAssignments.set(code, { completion: false });
-  }
+  const previewActivities = orderedPreviewActivities.map(({ stage, act }) => ({
+    stage,
+    act,
+    stop: "activities" as JourneyStopId,
+  }));
   const previewMilestones: JourneyMilestone[] = [
     { id: "prep", title: "입사 준비", summary: "합격 안내, 입사 제안, 회사와 팀 소개를 확인하는 구간입니다.", done: false },
     { id: "documents", title: "서류 제출", summary: "입사자가 필수 서류를 제출하고 승인 상태를 확인하는 구간입니다.", done: false },
     { id: "first-day", title: "첫 출근", summary: "첫 출근 시간, 장소, 일정을 확인하는 구간입니다.", done: false },
   ];
-  if (previewActivities.some(({ stop }) => stop === "activities")) {
+  if (previewActivities.length > 0) {
     previewMilestones.push({
       id: "activities",
       title: "입사 활동",
-      summary: "프로그램에 포함된 오리엔테이션과 팀 활동입니다.",
+      summary: "프로그램에 포함된 공통교육과 팀 활동입니다.",
       done: false,
     });
   }
   const previewFinish: JourneyMilestone = {
     id: "finish",
     title: "여정 완료",
-    summary: "입사 전 안내, 필수 활동, 배정된 OJT를 마치면 완료로 표시됩니다.",
+    summary: "입사 전 안내와 필수 온보딩 활동을 마치면 완료로 표시됩니다.",
     done: false,
   };
   const previewStopActivities = previewActivities.filter(({ stop }) => stop === previewStop);
@@ -748,7 +737,7 @@ export function AdminJourneyView() {
                       const isSel = compactPane === "details" && act.id === selectedActivityId;
                       const ownerAction = meta.completionPolicy === "admin_attendance" ? "출석 확인" :
                         meta.completionPolicy === "admin_review" ? "제출물 검토" : "진행 담당";
-                      const accountDependent = meta.activityType === "ojt_mission" || meta.activityType === "project_task";
+                      const accountDependent = meta.activityType === "project_task";
                       const activityDay = meta.dayOffset < 0 ? "입사 " + Math.abs(meta.dayOffset) + "일 전" : "입사 " + (meta.dayOffset + 1) + "일차";
                       return (
                         <button
@@ -899,9 +888,8 @@ export function AdminJourneyView() {
               ) : (
                 <>
                   {filteredContents.map((content) => {
-                    const inferredType: ActivityType = content.ojtCode
-                      ? "ojt_mission"
-                      : content.id === "cnt-welcome"
+                    const inferredType: ActivityType =
+                      content.id === "cnt-welcome"
                         ? "auditorium"
                         : "online_learning";
                     return (
@@ -933,7 +921,7 @@ export function AdminJourneyView() {
                         <span className="v4-lib-tool-copy">
                           <strong>{content.title}</strong>
                           <small>
-                            {content.ojtCode ?? `${content.kind}유형`} · v
+                            {content.kind}유형 · v
                             {content.version} 게시됨
                           </small>
                         </span>
@@ -1513,7 +1501,7 @@ export function AdminJourneyView() {
               <div>
                 <h2>입사자 화면 미리보기</h2>
                 <p className="v4-pagehead-sub">
-                  ‘{activeProgram.name}’ 초안이 입사자 항로에 어떻게 보이는지 확인하세요. 실제 업무앱 배정 현황은 공통 OJT에서 확인할 수 있어요.
+                  ‘{activeProgram.name}’ 초안이 입사자 온보딩 항로에 어떻게 보이는지 확인하세요.
                 </p>
               </div>
               <button
@@ -1526,13 +1514,10 @@ export function AdminJourneyView() {
               </button>
             </div>
 
-            <OjtFlightMap
-              catalog={state.ojtCatalog}
-              assignments={previewAssignments}
+            <OnboardingFlightMap
               milestones={previewMilestones}
               finish={previewFinish}
               selected={previewStop}
-              flightTarget={null}
               onSelect={setPreviewStop}
               showMap
               preview
@@ -1549,9 +1534,6 @@ export function AdminJourneyView() {
               );
             })}
             {previewStop === "documents" && <Link to="/admin/documents">입사 서류 관리</Link>}
-            {OJT_STOPS.some(({ id }) => id === previewStop) && (
-              <Link to="/admin/ojt">공통 OJT 배정 현황</Link>
-            )}
 
             <div className="v4-modal-foot">
               <button

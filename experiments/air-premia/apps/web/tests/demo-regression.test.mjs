@@ -113,7 +113,7 @@ after(() => {
 });
 
 describe("PR #72 DEMO72-01~07 regression tests", () => {
-  it("preserves OJT dates and prior attendance when an administrator moves general orientation", () => {
+  it("preserves other onboarding activity dates and prior attendance when an administrator moves general orientation", () => {
     const state = seedMod.createInitialDemoState();
     const hire = state.hires.find((person) => person.id === "hire-jimin");
     assert.ok(hire?.assignedJourneyVersion);
@@ -121,8 +121,8 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
       .flatMap((item) => item.attendees.filter((person) => person.hire.id === hire.id));
     const oldEntries = entries(state);
     const general = oldEntries.find((entry) => entry.meta.completionPolicy === "admin_attendance");
-    const ojt = oldEntries.find((entry) => entry.activity.ojtCode);
-    assert.ok(general && ojt);
+    const onlineAct = oldEntries.find((entry) => entry.meta.completionPolicy === "learning_pass");
+    assert.ok(general && onlineAct);
     const newDate = helpersMod.addDaysToIsoDate(general.dateIso, 3);
     const changed = adminOperationsMod.updateAdminOperations({...state, hires: state.hires.map((person) =>
       person.id === hire.id ? {...person, startDate: helpersMod.addDaysToIsoDate(person.startDate, 3)} : person)}, {
@@ -132,7 +132,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     }, "입사 정보 변경", "합성 데이터").next;
     assert.ok(validateMod.isValidDemoState(JSON.parse(JSON.stringify(changed))));
     assert.equal(adminOperationsMod.hireArrival(changed, changed.hires.find((person) => person.id === hire.id)).location, "QA 공항 집결");
-    assert.equal(entries(changed).find((item) => item.activity.id === ojt.activity.id).dateIso, ojt.dateIso);
+    assert.equal(entries(changed).find((item) => item.activity.id === onlineAct.activity.id).dateIso, onlineAct.dateIso);
     const changedGeneral = entries(changed).find((item) => item.activity.id === general.activity.id);
     assert.equal(changedGeneral.dateIso, newDate);
     assert.equal(changedGeneral.meta.ownerName, "QA 담당");
@@ -189,11 +189,22 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     const storage = createMemoryStorage();
     const { state: s0 } = engineMod.loadPersistedDemoState(storage);
 
-    // Publish v2 with extra required OJT-16
-    const addRes = engineMod.commitDemoMutation(storage, s0, (prev) =>
+    // Seed an additional published onboarding content and add it to v2 draft
+    const withAddon = {
+      ...s0,
+      contents: [
+        ...s0.contents,
+        {
+          ...s0.contents[1],
+          id: "cnt-onboarding-extra",
+          title: "추가 온보딩 기준 확인",
+        },
+      ],
+    };
+    const addRes = engineMod.commitDemoMutation(storage, withAddon, (prev) =>
       engineMod.buildAddActivityToDraftJourney(
         prev,
-        "cnt-ojt-16",
+        "cnt-onboarding-extra",
         "week1",
         "team-library",
         true,
@@ -427,7 +438,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     assert.equal(doc3.resubmitNoticeCount, 2);
   });
 
-  it("DEMO72-06: persists intermediate OJT learning checkpoint across reload and clears it on completion", () => {
+  it("DEMO72-06: persists intermediate onboarding learning checkpoint across reload and clears it on completion", () => {
     const storage = createMemoryStorage();
     const { state: s0 } = engineMod.loadPersistedDemoState(storage);
 
@@ -436,11 +447,11 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
         hireId: "hire-seoyeon",
         activityId: "act-3",
         assignedJourneyVersion: 1,
-        contentId: "cnt-ojt-01",
+        contentId: "cnt-security-basics",
         contentVersion: 1,
         stepIndex: 1,
         attempts: 1,
-        replyBox: "요청자 회신(시뮬레이션): 목요일 15시 초안",
+        replyBox: "사내 정보보안 기준 1단계 확인 완료",
       }),
     );
     assert.equal(cpRes.ok, true);
@@ -517,7 +528,7 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
         ),
     );
     assert.equal(appendRes.ok, false);
-    assert.equal(appendRes.state.contents.length, 5);
+    assert.equal(appendRes.state.contents.length, s0.contents.length);
     assert.equal(
       appendRes.state.contents.some((c) => c.id === "cnt-ai-stale"),
       false,
@@ -2841,7 +2852,7 @@ describe("CLAUDE-APB preboarding status (independent redesign)", () => {
 
 
 describe("AIR-LOC Air Premia content localization v1.0", () => {
-  it("AIR-LOC-01: aligns representative hire 강지우 to 인사팀 HR Operations while preserving ID, startDate, and common OJT activities", () => {
+  it("AIR-LOC-01: aligns representative hire 강지우 to 인사팀 HR Operations while preserving ID, startDate, and onboarding activities", () => {
     const state = seedMod.createInitialDemoState();
     const hire = state.hires.find((h) => h.id === "hire-jimin");
     assert.ok(hire);
@@ -2891,5 +2902,83 @@ describe("AIR-LOC Air Premia content localization v1.0", () => {
       core.map((d) => d.id),
       ["doc-jimin-security", "doc-jimin-bank"],
     );
+  });
+});
+
+describe("SEP-OJT Complete OJT separation from PreOn Onboarding", () => {
+  it("SEP-OJT-01: seed state has zero OJT catalog, contents, activities, or room OJT links", () => {
+    const state = seedMod.createInitialDemoState();
+    assert.equal("ojtCatalog" in state, false);
+    assert.equal(state.contents.some((c) => c.id.startsWith("cnt-ojt-") || "ojtCode" in c), false);
+    const allActivities = [
+      ...state.draftJourney.activities,
+      ...state.publishedJourneys.flatMap((j) => j.activities),
+      ...state.programs.flatMap((p) => p.draftActivities),
+      ...state.hires.flatMap((h) => h.assignedActivities),
+    ];
+    assert.equal(
+      allActivities.some(
+        (a) =>
+          "ojtCode" in a ||
+          a.activityType === "ojt_mission" ||
+          a.completionPolicy === "ojt_pass" ||
+          a.contentId.startsWith("cnt-ojt-"),
+      ),
+      false,
+    );
+    const allRooms = [
+      ...Object.values(state.virtualSpaces.draftRooms),
+      ...Object.values(state.virtualSpaces.publishedRooms),
+    ];
+    assert.equal(allRooms.some((r) => "linkedOjtCode" in r), false);
+    assert.equal(validateMod.isValidDemoState(state), true);
+  });
+
+  it("SEP-OJT-02: migrates legacy persisted state with OJT catalog/activities cleanly while preserving onboarding progress", () => {
+    const base = seedMod.createInitialDemoState();
+    const legacy = JSON.parse(JSON.stringify(base));
+    legacy.ojtCatalog = [{ code: "OJT-01", title: "모호한 요청 접수", phase1Target: true, linkedContentId: "cnt-ojt-01" }];
+    legacy.contents.push({
+      ...base.contents[0],
+      id: "cnt-ojt-01",
+      title: "OJT-01 · 모호한 요청 접수",
+      kind: "C",
+      ojtCode: "OJT-01",
+    });
+    legacy.hires[1].assignedActivities.push({
+      id: "act-legacy-ojt",
+      stageId: "week1",
+      contentId: "cnt-ojt-01",
+      title: "OJT-01 · 모호한 요청 접수",
+      kind: "C",
+      ojtCode: "OJT-01",
+      required: true,
+      zoneId: "ops-board",
+      activityType: "ojt_mission",
+      completionPolicy: "ojt_pass",
+    });
+    legacy.hires[1].completions["act-legacy-ojt"] = {
+      activityId: "act-legacy-ojt",
+      completedAt: "2026-12-01 10:00",
+      channel: "journey",
+      attempts: 1,
+    };
+    legacy.virtualSpaces.publishedRooms["ops-board"].linkedOjtCode = "OJT-01";
+    legacy.virtualSpaces.publishedRooms["ops-board"].linkedContentId = "cnt-ojt-01";
+
+    assert.equal(validateMod.isValidDemoState(legacy), false);
+    const migrated = validateMod.migratePersistedDemoState(JSON.stringify(legacy));
+    assert.ok(migrated);
+    assert.equal(migrated.migrated, true);
+    assert.equal(validateMod.isValidDemoState(migrated.state), true);
+    assert.equal("ojtCatalog" in migrated.state, false);
+    assert.equal(
+      migrated.state.hires[1].assignedActivities.some((a) => a.id === "act-legacy-ojt"),
+      false,
+    );
+    assert.equal(migrated.state.hires[1].completions["act-legacy-ojt"], undefined);
+    // Preserves non-OJT onboarding completion ("act-1")
+    assert.ok(migrated.state.hires[1].completions["act-1"]);
+    assert.equal(migrated.state.virtualSpaces.publishedRooms["ops-board"].linkedContentId, null);
   });
 });

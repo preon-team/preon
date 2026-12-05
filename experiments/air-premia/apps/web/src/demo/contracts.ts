@@ -11,15 +11,12 @@ export type SpaceSpotId =
   | "break-lounge"
   | "ops-board"
   | "handoff-lounge";
-export type OjtCode = "OJT-01" | "OJT-16" | "OJT-27";
-
 export type ActivityType =
   | "auditorium"
   | "office_explore"
   | "online_learning"
   | "offline_training"
   | "team_meeting"
-  | "ojt_mission"
   | "project_task";
 
 export type DeliveryMode = "online" | "offline" | "hybrid";
@@ -28,7 +25,6 @@ export type CompletionPolicy =
   | "learning_pass"
   | "auditorium_sessions"
   | "office_visit_pass"
-  | "ojt_pass"
   | "admin_attendance"
   | "admin_review";
 
@@ -59,7 +55,6 @@ export interface LearningContent {
   id: string;
   title: string;
   kind: ContentKind;
-  ojtCode?: OjtCode | undefined;
   sourceId: string;
   sourceTitle: string;
   generatedByMockAi: boolean;
@@ -78,20 +73,12 @@ export interface SyntheticSource {
   excerpt: string;
 }
 
-export interface OjtCatalogEntry {
-  code: string;
-  title: string;
-  phase1Target: boolean;
-  linkedContentId: string | null;
-}
-
 export interface JourneyActivity {
   id: string;
   stageId: StageId;
   contentId: string;
   title: string;
   kind: ContentKind;
-  ojtCode?: OjtCode | undefined;
   required: boolean;
   zoneId: ZoneId;
   // v4 Onboarding Builder structured metadata
@@ -115,7 +102,6 @@ export interface VirtualSpaceOverride {
   detail: string;
   npcName: string;
   linkedContentId: string | null;
-  linkedOjtCode: OjtCode | null;
   guideMessage: string;
   visible: boolean;
 }
@@ -439,7 +425,6 @@ export interface DemoState {
   preboardingConfig: PreboardingConfig;
   sources: SyntheticSource[];
   contents: LearningContent[];
-  ojtCatalog: OjtCatalogEntry[];
   draftJourney: JourneyVersion;
   publishedJourneys: JourneyVersion[];
   hires: SyntheticHire[];

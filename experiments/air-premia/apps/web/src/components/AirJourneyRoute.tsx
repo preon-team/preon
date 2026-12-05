@@ -118,7 +118,7 @@ export function AirJourneyRoute<Id extends string>({
         </div>
         <p>
           완료 정류장 <strong>{completedStopCount}/{stops.length}</strong> ·
-          입사 준비에서 공항 여객서비스 OJT를 거쳐 완주까지 이동해요.
+          입사 준비에서 공통교육과 입사 활동을 거쳐 완주까지 이동해요.
         </p>
       </header>
       <div className="gc-shuttle-viewport" ref={viewport}>

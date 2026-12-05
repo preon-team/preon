@@ -53,7 +53,7 @@ export function contentKindLabel(kind: ContentKind): string {
     case "B":
       return "B유형 · 판단 퀴즈";
     case "C":
-      return "C유형 · 실무 OJT 시뮬레이션";
+      return "C유형 · 상황형 실습 시나리오";
   }
 }
 
@@ -67,7 +67,7 @@ export interface ActivityTypeMetadata {
   defaultLocation: string;
   defaultOwner: string;
   defaultDuration: number;
-  categoryTone: "online" | "offline" | "ojt";
+  categoryTone: "online" | "offline" | "project";
   description: string;
 }
 
@@ -138,19 +138,6 @@ export const ACTIVITY_TYPE_CATALOG: ReadonlyArray<ActivityTypeMetadata> = [
     description: "소속 팀장·사수·버디와 대면 미팅 후 지정 담당자 확인으로 완료",
   },
   {
-    type: "ojt_mission",
-    label: "실무 OJT",
-    shortLabel: "실무 OJT",
-    defaultMode: "online",
-    defaultPolicy: "ojt_pass",
-    defaultZoneId: "ops-board",
-    defaultLocation: "프로젝트룸 · 요청 보드",
-    defaultOwner: "박도현 사수",
-    defaultDuration: 40,
-    categoryTone: "ojt",
-    description: "실제 업무 요청·협업·인계 시나리오를 직접 체험하는 OJT 미션",
-  },
-  {
     type: "project_task",
     label: "과제·프로젝트 안내",
     shortLabel: "과제·프로젝트",
@@ -160,7 +147,7 @@ export const ACTIVITY_TYPE_CATALOG: ReadonlyArray<ActivityTypeMetadata> = [
     defaultLocation: "프로젝트룸 / 공유 보드",
     defaultOwner: "박도현 사수",
     defaultDuration: 60,
-    categoryTone: "ojt",
+    categoryTone: "project",
     description: "입사자 과제 제출 후 담당자의 검토 확인을 거쳐 완료",
   },
 ];
@@ -191,8 +178,6 @@ export function completionPolicyLabel(policy: CompletionPolicy): string {
       return "대강의장 필수 세션·실무 판단 완료";
     case "office_visit_pass":
       return "가상 공간 방문 및 활동 완료";
-    case "ojt_pass":
-      return "실무 OJT 전 단계 완료";
     case "admin_attendance":
       return "담당자 오프라인 출석 확인";
     case "admin_review":
@@ -207,7 +192,6 @@ export function isAdminConfirmedPolicy(policy: CompletionPolicy): boolean {
 export function inferActivityType(act: JourneyActivity): ActivityType {
   if (act.activityType) return act.activityType;
   if (act.zoneId === "auditorium") return "auditorium";
-  if (act.ojtCode || act.kind === "C") return "ojt_mission";
   if (act.zoneId === "team-library") return "office_explore";
   return "online_learning";
 }
@@ -221,7 +205,7 @@ export function resolveActivityMeta(act: JourneyActivity): {
   durationMinutes: number;
   ownerName: string;
   locationLabel: string;
-  categoryTone: "online" | "offline" | "ojt";
+  categoryTone: "online" | "offline" | "project";
 } {
   const activityType = inferActivityType(act);
   const meta = getActivityTypeMeta(activityType);
@@ -744,8 +728,7 @@ export function buildOperationalScheduleItems(
     for (const act of hire.assignedActivities) {
       const baseMeta = resolveActivityMeta(act);
       const operations = state.adminOperations?.hires?.[hire.id];
-      const isOjt = Boolean(act.ojtCode) || baseMeta.activityType === "ojt_mission";
-      const override = isOjt ? undefined : operations?.sessionOverrides?.[act.id];
+      const override = operations?.sessionOverrides?.[act.id];
       const meta = override ? { ...baseMeta, ownerName: override.owner, locationLabel: override.location, startTime: override.time || baseMeta.startTime } : baseMeta;
       const byKeyIdx = act.stageKey
         ? stages.findIndex((s) => s.id === act.stageKey)
@@ -755,11 +738,11 @@ export function buildOperationalScheduleItems(
           ? byKeyIdx
           : stages.findIndex((s) => s.legacyStageId === act.stageId);
       const stage = stages[Math.max(0, stIdx)];
-      if (!isOjt && operations?.status === "cancelled" && !hire.completions[act.id] &&
+      if (operations?.status === "cancelled" && !hire.completions[act.id] &&
         state.attendanceRecords[attendanceKey(hire.id, version, act.id)]?.status !== "absent") continue;
-      const dateIso = isOjt
-        ? addDaysToIsoDate(operations?.scheduleAnchor || anchorDate, meta.dayOffset)
-        : operations?.scheduleDates[act.id] || addDaysToIsoDate(anchorDate, meta.dayOffset);
+      const dateIso =
+        operations?.scheduleDates[act.id] ||
+        addDaysToIsoDate(operations?.scheduleAnchor || anchorDate, meta.dayOffset);
       const opKey = buildOperationalScheduleKey({
         assignedJourneyVersion: version,
         cohortId: hireCohort?.id ?? null,

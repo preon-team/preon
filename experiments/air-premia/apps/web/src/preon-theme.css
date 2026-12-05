@@ -116,7 +116,7 @@
   color: var(--preon-navy);
   background:
     linear-gradient(90deg, #fffaf7 42%, #fffaf7d9 67%, #fffaf766),
-    url("/ojt-brand/wing-at-sunrise.webp") right center / 58% auto no-repeat,
+    url("/brand/wing-at-sunrise.webp") right center / 58% auto no-repeat,
     #fffaf7;
   border: 1px solid #f0e4dd;
 }

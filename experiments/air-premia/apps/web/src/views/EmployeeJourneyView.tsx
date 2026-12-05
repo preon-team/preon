@@ -25,9 +25,11 @@ import {
 } from "../demo/helpers";
 import { SPACE_ROOMS, type SpaceRoom } from "../demo/spaceMap";
 import { useDemo } from "../demo/store";
-import { EmployeeOjtEntry } from "../ojt/OjtEntry";
-import { getOjtStop, OjtFlightMap, type JourneyMilestone, type JourneyStopId } from "../ojt/OjtFlightMap";
-import { opensOjtPractice } from "../ojt/integration";
+import {
+  OnboardingFlightMap,
+  type JourneyMilestone,
+  type JourneyStopId,
+} from "../components/OnboardingFlightMap";
 
 type JourneyNodeKind = "preboarding" | "activity" | "finish";
 
@@ -55,21 +57,6 @@ const STAGE_ORDER: Record<StageId, number> = {
   month1: 2,
 };
 
-interface RuntimeAssignment {
-  id: string;
-  items: { code: string; available: boolean; status: string }[];
-}
-
-const OJT_ENABLED = import.meta.env.VITE_PREON_EMBEDDED_OJT === "true";
-
-function cleanDisplayTitle(title: string): string {
-  return title.replace(/^OJT-\d+\s*·\s*/i, "").trim();
-}
-
-function getNodeCode(node: MapNode) {
-  return node.activity?.ojtCode ?? node.content?.ojtCode;
-}
-
 export function EmployeeJourneyView() {
   const { state, activeHire, setPreboardingStep } = useDemo();
   const { setJourneyBridge } = useGuide();
@@ -81,34 +68,7 @@ export function EmployeeJourneyView() {
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
   const [hasViewedDetail, setHasViewedDetail] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [runtimeProgress, setRuntimeProgress] = useState<{
-    hireId: string;
-    assignments: RuntimeAssignment[];
-  } | null>(null);
-  const navTimerRef = useRef<number | null>(null);
   const otherActivitiesRef = useRef<HTMLDetailsElement>(null);
-
-  useEffect(() => {
-    if (!OJT_ENABLED || !activeHire.offerAccepted || activeHire.onboardingPhase !== "onboarding") return;
-    const controller = new AbortController();
-    void fetch("/ojt-runtime/api/learner/assignments", { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((assignments: RuntimeAssignment[] | null) => {
-        if (!controller.signal.aborted && Array.isArray(assignments)) {
-          setRuntimeProgress({ hireId: activeHire.id, assignments });
-        }
-      })
-      .catch(() => { /* The journey still shows PreOn activities when the OJT session is unavailable. */ });
-    return () => controller.abort();
-  }, [activeHire.id, activeHire.offerAccepted, activeHire.onboardingPhase]);
-
-  useEffect(() => {
-    return () => {
-      if (navTimerRef.current !== null) {
-        window.clearTimeout(navTimerRef.current);
-      }
-    };
-  }, []);
 
   const assigned = isHireAssigned(activeHire);
   const progress = summarizeProgress(activeHire);
@@ -181,9 +141,7 @@ export function EmployeeJourneyView() {
         const content = contentById.get(act.contentId);
         const room = SPACE_ROOMS.find((r) => r.zoneId === act.zoneId);
         const colleague = room?.npcId ? memberById.get(room.npcId) : undefined;
-        const cleanTitle = cleanDisplayTitle(act.title);
         const meta = resolveActivityMeta(act);
-        const stop = getOjtStop(act.ojtCode ?? content?.ojtCode);
         const scheduledIso = addDaysToIsoDate(
           activeHire.startDate,
           meta.dayOffset,
@@ -202,23 +160,21 @@ export function EmployeeJourneyView() {
                 ? `${state.companyName}에서 첫날부터 일하는 핵심 기준과 협업 원칙을 익히는 단계예요.`
                 : act.kind === "B"
                   ? "실제 팀 협업 상황에서 안전한 의사결정과 공유 방식을 연습하는 단계예요."
-                  : "실무 메신저·요청 상황을 직접 체험하며 업무 요청 해석과 인계 감각을 익히는 단계예요.");
+                  : "상황형 온보딩 활동을 통해 팀 협업과 업무 기준을 익히는 단계예요.");
 
         return {
           id: act.id,
           kind: "activity" as const,
-          title: cleanTitle,
-          stageTag: stop ? `${stop.title} OJT` : "입사 활동",
+          title: act.title,
+          stageTag: "입사 활동",
           stageId: act.stageId,
           purpose,
           learnings: [
             `일정 · 장소: ${scheduledLabel} · ${meta.locationLabel} (${deliveryModeLabel(meta.deliveryMode)})`,
             `담당자 · 완료 기준: ${meta.ownerName} · ${completionPolicyLabel(meta.completionPolicy)}`,
-            ...(opensOjtPractice(act, content)
-              ? ["OJT에서 업무 요청, 실습 순서와 보고·인계 방법을 확인하세요."]
-              : (content?.summaryCards.slice(0, 2) ?? [
-                  `${contentKindLabel(act.kind)} 과정을 통해 실무 기준을 확인해요.`,
-                ])),
+            ...(content?.summaryCards.slice(0, 2) ?? [
+              `${contentKindLabel(act.kind)} 과정을 통해 실무 기준을 확인해요.`,
+            ]),
           ],
           estimatedMinutes: estMin,
           required: act.required,
@@ -230,9 +186,8 @@ export function EmployeeJourneyView() {
             (act.zoneId === "auditorium"
               ? memberById.get("mem-hr")
               : undefined),
-          guideTip: opensOjtPractice(act, content)
-            ? "OJT 실습을 열면 배정된 과제와 지금 할 일을 확인할 수 있어요."
-            : meta.activityType === "auditorium" || act.zoneId === "auditorium"
+          guideTip:
+            meta.activityType === "auditorium" || act.zoneId === "auditorium"
               ? "이 공통교육은 ‘가상 대강의장’에서 진행돼요. 대강의장에 입장해 지정 좌석에 착석한 뒤 대형 스크린으로 교육을 경험해 보세요."
               : isOfflineAdmin
                 ? `이 활동은 ${scheduledLabel}에 ‘${meta.locationLabel}’에서 진행되는 오프라인 일정이에요. 참석 후 담당자(${meta.ownerName})의 출석 확인으로 완료가 반영돼요.`
@@ -363,7 +318,6 @@ export function EmployeeJourneyView() {
   function startNodeAction(node: MapNode) {
     const isAud =
       node.activity &&
-      !opensOjtPractice(node.activity, node.content) &&
       (node.activity.zoneId === "auditorium" ||
         node.activity.activityType === "auditorium");
     const dest =
@@ -375,58 +329,13 @@ export function EmployeeJourneyView() {
             : `/employee/learn/${node.activity.id}?channel=journey`
           : "/employee/profile";
 
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReduced || viewMode === "list" || !getNodeCode(node)) {
-      navigate(dest);
-      return;
-    }
-
-    if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
-    navTimerRef.current = window.setTimeout(() => {
-      navigate(dest);
-    }, 340);
+    navigate(dest);
   }
 
-  const routeAssignments = new Map<string, { completion: boolean; start: () => void }>();
-  for (const node of nodes) {
-    const code = getNodeCode(node);
-    if (!code) continue;
-    const existing = routeAssignments.get(code);
-    if (!existing || (existing.completion && node.status !== "done")) {
-      routeAssignments.set(code, {
-        completion: node.status === "done",
-        start: () => startNodeAction(node),
-      });
-    }
-  }
-  if (runtimeProgress?.hireId === activeHire.id) {
-    const runtimeByCode = new Map<string, { completion: boolean; start: () => void }>();
-    for (const assignment of runtimeProgress.assignments) {
-      for (const item of assignment.items) {
-        if (!item.available || !getOjtStop(item.code)) continue;
-        const completion = item.status === "accepted" || item.status === "exception_closed";
-        if (runtimeByCode.get(item.code)?.completion === false) continue;
-        const taskKey = `${encodeURIComponent(assignment.id)}/${item.code}`;
-        runtimeByCode.set(item.code, {
-          completion,
-          start: () => navigate(`/employee/ojt#${taskKey}`),
-        });
-      }
-    }
-    for (const [code, task] of runtimeByCode) routeAssignments.set(code, task);
-  }
-  const otherNodes = nodes.filter((node) => !getNodeCode(node));
   const documents = summarizePreboardingDocs(state, activeHire.id);
-  const otherActivities = otherNodes.filter((node) => node.kind === "activity");
-  const requiredOther = otherActivities.filter((node) => node.required);
-  const otherDone = requiredOther.filter((node) => node.status === "done").length;
-  const pendingOjt = nodes.some((node) => {
-    const code = getNodeCode(node);
-    return node.required && code && !routeAssignments.get(code)?.completion;
-  }) || [...routeAssignments.values()].some((task) => !task.completion);
+  const onboardingActivities = nodes.filter((node) => node.kind === "activity");
+  const requiredActivities = onboardingActivities.filter((node) => node.required);
+  const requiredDone = requiredActivities.filter((node) => node.status === "done").length;
 
   async function openPreboardingStep(step: number) {
     const result = await setPreboardingStep(activeHire.id, step);
@@ -459,12 +368,12 @@ export function EmployeeJourneyView() {
       onOpen: () => openPreboardingStep(4),
     },
   ];
-  if (otherActivities.length > 0) {
+  if (onboardingActivities.length > 0) {
     milestones.push({
       id: "activities",
       title: "입사 활동",
-      done: otherDone === requiredOther.length,
-      summary: `오리엔테이션과 팀 활동을 확인하세요. 필수 활동 ${otherDone}/${requiredOther.length} 완료`,
+      done: requiredDone === requiredActivities.length,
+      summary: `공통교육과 팀 활동을 확인하세요. 필수 활동 ${requiredDone}/${requiredActivities.length} 완료`,
       action: "입사 활동 보기",
       onOpen: () => {
         const details = otherActivitiesRef.current;
@@ -476,14 +385,14 @@ export function EmployeeJourneyView() {
     });
   }
   const journeyDone = assigned && activeHire.preboardingFinished &&
-    milestones.every((stop) => stop.done) && !pendingOjt;
+    milestones.every((stop) => stop.done);
   const finish: JourneyMilestone = {
     id: "finish",
     title: "여정 완료",
     done: journeyDone,
     summary: journeyDone
       ? "필수 온보딩을 마쳤어요. 내 온보딩 기록을 확인해 보세요."
-      : "입사 전 안내, 필수 활동, 배정된 OJT를 마치면 여정이 완료돼요.",
+      : "입사 전 안내와 필수 온보딩 활동을 마치면 여정이 완료돼요.",
     action: "내 온보딩 기록 보기",
     onOpen: () => navigate("/employee/profile"),
   };
@@ -492,43 +401,36 @@ export function EmployeeJourneyView() {
     ? resolveActivityMeta(activeNode.activity)
     : null;
 
-  const isOjtNode = Boolean(
-    activeNode.activity &&
-    opensOjtPractice(activeNode.activity, activeNode.content),
-  );
-  const hasCheckpoint =
-    !isOjtNode && activeNode.activity
-      ? Boolean(
-          state.learningCheckpoints[
-            checkpointKey(activeHire.id, activeNode.activity.id)
-          ],
-        )
-      : false;
+  const hasCheckpoint = activeNode.activity
+    ? Boolean(
+        state.learningCheckpoints[
+          checkpointKey(activeHire.id, activeNode.activity.id)
+        ],
+      )
+    : false;
 
   const primaryActionLabel =
     activeNode.kind === "preboarding"
       ? "입사 전 안내 열기 →"
       : activeNode.kind === "finish"
         ? "내 온보딩 기록 보기 →"
-        : isOjtNode
-          ? "OJT 실습 열기"
-          : isAuditoriumNode && activeHire.spaceEnabled
+        : isAuditoriumNode && activeHire.spaceEnabled
+          ? activeNode.status === "done"
+            ? "가상 대강의장 다시 입장 →"
+            : "가상 대강의장 입장하기 →"
+          : activeActMeta?.completionPolicy === "admin_attendance"
             ? activeNode.status === "done"
-              ? "가상 대강의장 다시 입장 →"
-              : "가상 대강의장 입장하기 →"
-            : activeActMeta?.completionPolicy === "admin_attendance"
+              ? "참석 완료된 일정 안내 보기 →"
+              : "오프라인 일정 안내 보기 →"
+            : activeActMeta?.completionPolicy === "admin_review"
               ? activeNode.status === "done"
-                ? "참석 완료된 일정 안내 보기 →"
-                : "오프라인 일정 안내 보기 →"
-              : activeActMeta?.completionPolicy === "admin_review"
-                ? activeNode.status === "done"
-                  ? "검토 완료된 과제 보기 →"
-                  : "과제 안내 및 제출 열기 →"
-                : activeNode.status === "done"
-                  ? "다시 복습하기 →"
-                  : hasCheckpoint
-                    ? "이어서 진행하기 →"
-                    : "이 활동 시작하기 →";
+                ? "검토 완료된 과제 보기 →"
+                : "과제 안내 및 제출 열기 →"
+              : activeNode.status === "done"
+                ? "다시 복습하기 →"
+                : hasCheckpoint
+                  ? "이어서 진행하기 →"
+                  : "이 활동 시작하기 →";
 
   const detailPanelContent = (
     <div className="jm-detail-inner">
@@ -624,9 +526,7 @@ export function EmployeeJourneyView() {
                   >
                     {isDone ? "✓" : "•"}
                   </span>
-                  <span className="jm-stage-act-title">
-                    {cleanDisplayTitle(act.title)}
-                  </span>
+                  <span className="jm-stage-act-title">{act.title}</span>
                   <span
                     className={`pill ${act.required ? "pill-brand" : "pill-neutral"}`}
                   >
@@ -720,7 +620,7 @@ export function EmployeeJourneyView() {
             </strong>
           </div>
           <div
-            className="jm-mode-toggle ojt-journey-mode"
+            className="jm-mode-toggle onb-journey-mode"
             role="tablist"
             aria-label="여정 보기 방식"
           >
@@ -743,11 +643,6 @@ export function EmployeeJourneyView() {
               목록 보기
             </button>
           </div>
-          <EmployeeOjtEntry
-            hire={activeHire}
-            contents={state.contents}
-            toInbox
-          />
           {activeHire.spaceEnabled && (
             <button
               type="button"
@@ -775,9 +670,7 @@ export function EmployeeJourneyView() {
         </div>
       )}
 
-      <OjtFlightMap
-        catalog={state.ojtCatalog}
-        assignments={routeAssignments}
+      <OnboardingFlightMap
         milestones={milestones}
         finish={finish}
         selected={selectedStop}
@@ -823,10 +716,10 @@ export function EmployeeJourneyView() {
         </div>
       )}
 
-      <details className="ojt-journey-other" ref={otherActivitiesRef}>
+      <details className="onb-journey-other" ref={otherActivitiesRef} open>
         <summary>입사 활동 상세 목록</summary>
         <div className="pb-hairline-list">
-          {otherActivities.map((node, idx) => (
+          {onboardingActivities.map((node, idx) => (
             <div key={node.id} className="pb-hairline-row jm-list-row">
               <span
                 className={`jm-list-badge jm-list-badge-${node.status}`}
@@ -865,12 +758,7 @@ export function EmployeeJourneyView() {
                   className={`btn btn-sm ${node.status === "done" ? "btn-secondary" : "btn-primary"}`}
                   onClick={() => startNodeAction(node)}
                 >
-                  {node.activity &&
-                  opensOjtPractice(node.activity, node.content)
-                    ? "OJT 실습 열기"
-                    : node.status === "done"
-                      ? "복습"
-                      : "시작"}
+                  {node.status === "done" ? "복습" : "시작"}
                 </button>
               </div>
             </div>

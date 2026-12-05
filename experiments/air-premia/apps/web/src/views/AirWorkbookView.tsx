@@ -23,9 +23,8 @@ function WorkbookPage({ workbook, storageKey, station }: { workbook: Workbook; s
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<string[] | null>(saved);
   const changed = saved ? draft.some((value, index) => value.trim() !== saved[index]) : draft.some((value) => value.trim());
-  const publicReference = station === "activities" ? commonTrainingSources.checkin
-    : station === "requests" || station === "meetings" || station === "handoff" ? commonTrainingSources.changes
-      : null;
+  const publicReference =
+    station === "activities" ? commonTrainingSources.checkin : null;
 
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

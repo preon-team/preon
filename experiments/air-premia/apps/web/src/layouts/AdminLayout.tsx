@@ -3,7 +3,6 @@ import { AdminGuide } from "../components/AdminGuide";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
-  IconBook,
   IconBuilder,
   IconBuilding,
   IconCalendar,
@@ -21,7 +20,7 @@ import { useDemo } from "../demo/store";
 import "../styles-admin-operations.css";
 import "../styles-admin-dividers.css";
 import { defaultAdminProfile } from "../demo/adminOperations";
-import { AirOjtLogo } from "../ojt/AirOjtBrand";
+import { AirPremiaLogo } from "../components/AirPremiaBrand";
 
 interface NavItemDef {
   id: string;
@@ -61,8 +60,6 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
     group: "교육 운영",
     items: [
       { id: "schedule", to: "/admin/schedule", matchPath: "/admin/schedule", label: "교육 일정·출석", group: "교육 운영", Icon: IconCalendar },
-      { id: "ojt", to: "/admin/ojt", matchPath: "/admin/ojt", label: "공통 OJT 운영", group: "교육 운영", Icon: IconBook },
-      { id: "role-ojt", to: "/admin/role-ojt", matchPath: "/admin/role-ojt", label: "직무별 OJT · 준비 중", group: "교육 운영", Icon: IconChecklist },
       { id: "report", to: "/admin/settings?tab=report", matchPath: "/admin/settings", matchTab: "report", label: "운영 리포트", group: "교육 운영", Icon: IconDocument },
     ],
   },
@@ -224,7 +221,7 @@ export function AdminLayout() {
             className="v4-brand-link"
             aria-label="에어프레미아 · 이용자 및 관리자 선택"
           >
-            <AirOjtLogo />
+            <AirPremiaLogo />
           </Link>
           <span className="v4-topbar-company">{mentorView ? "PreOn 선임" : "PreOn 관리자"}</span>
         </div>
@@ -291,7 +288,7 @@ export function AdminLayout() {
           </div>}
         </aside>
 
-        <main className={"v4-page admin-operations" + (/^\/admin\/(ojt|role-ojt)(\/|$)/.test(location.pathname) ? "" : " admin-workspace-ui")}>
+        <main className="v4-page admin-operations admin-workspace-ui">
           <div className="v4-breadcrumb" aria-label="현재 경로">
             <span>에어프레미아</span>
             <span aria-hidden="true">/</span>

@@ -267,7 +267,7 @@ export function AdminSpacesView() {
   const capacityCohorts = state.cohorts.filter((group) => group.status === "active" &&
     group.hireIds.length > AUDITORIUM_SEAT_CAPACITY);
   const emptyRooms = Object.values(state.virtualSpaces.draftRooms).filter((room) =>
-    room.visible && !room.linkedContentId && !room.linkedOjtCode && !state.programs.some((program) =>
+    room.visible && !room.linkedContentId && !state.programs.some((program) =>
       program.draftActivities.some((activity) => activity.zoneId === room.roomId)));
   const checkCount = requiredRooms.length + capacityCohorts.length + emptyRooms.length;
 

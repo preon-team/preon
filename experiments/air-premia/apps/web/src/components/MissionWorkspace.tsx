@@ -51,14 +51,11 @@ interface ChatMessage {
 }
 
 function getMissionColleague(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
   members: TeamMemberProfile[],
 ): TeamMemberProfile | null {
-  if (activity.ojtCode === "OJT-27") {
-    return members.find((m) => m.id === "mem-buddy") ?? null;
-  }
-  if (activity.ojtCode === "OJT-01" || activity.ojtCode === "OJT-16") {
+  if (content.kind === "C") {
     return members.find((m) => m.id === "mem-mentor") ?? null;
   }
   if (content.kind === "B") {
@@ -68,19 +65,10 @@ function getMissionColleague(
 }
 
 function getOpeningColleagueMessage(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
   firstName: string,
 ): string {
-  if (activity.ojtCode === "OJT-01") {
-    return `${firstName}님, 이번 주 금요일까지 신규 캠페인 관련 자료를 정리해 주세요.`;
-  }
-  if (activity.ojtCode === "OJT-27") {
-    return `${firstName}님, 신규 입사 준비 문서 v3가 거의 마무리되었다고 들었어요. 내일 오전까지 ‘장소 확인’이 남아 있는데 인계 정리해 주실 수 있을까요?`;
-  }
-  if (activity.ojtCode === "OJT-16") {
-    return `${firstName}님, 사내 행사 공지 초안 v1(09:00 표기) 확인 부탁드려요. 시간은 09:30으로 확정됐고 장소는 아직 재확인이 필요해요.`;
-  }
   const firstStep = content.steps[0];
   return (
     firstStep?.contextCard ??
@@ -90,46 +78,18 @@ function getOpeningColleagueMessage(
 }
 
 function getColleagueIncorrectReply(
-  activity: JourneyActivity,
-  choiceId: string,
+  _activity: JourneyActivity,
+  _choiceId: string,
   fallbackFeedback: string,
 ): string {
-  if (activity.ojtCode === "OJT-01") {
-    if (choiceId === "start-guess") {
-      return "바로 착수해 주시려는 건 감사한데, 이번 자료가 어떤 회의에서 쓰이고 어떤 형태로 정리되어야 하는지 아직 말씀드리지 못했어요. 작업 전에 어떤 점을 먼저 확인해 보면 좋을까요?";
-    }
-    if (choiceId === "ask-vague") {
-      return "공유 폴더에 신규 캠페인 초안이 있긴 해요. 다만 파일 위치만 확인하면 어떤 목적으로 어떤 형식의 결과물을 만들어야 할지 엇갈릴 수 있어요. 어떤 기준을 함께 물어보면 좋을까요?";
-    }
-    if (choiceId === "reply-friday") {
-      return "어, 목요일 오후 3시에 초안을 먼저 보기로 했잖아요! 중간 공유 시점이 늦어지면 금요일 주간 리뷰 준비가 빠듯해져요. 방금 합의한 조건을 다시 확인해 주실까요?";
-    }
-  }
-  if (activity.ojtCode === "OJT-27") {
-    if (choiceId === "handoff-link-only") {
-      return "공유 드라이브에 파일이 올라온 건 보이는데, 어떤 버전이 최종본인지와 제가 내일 오전까지 챙겨야 할 남은 과제가 정리되어 있지 않아요. 다시 인계 내용을 정리해 주실까요?";
-    }
-    if (choiceId === "sent-only") {
-      return "메시지를 보낸 것만으로는 제가 남은 일정과 책임을 정확히 확인했는지 알기 어려워요. 인계를 마무리할 때 꼭 확인해야 할 마지막 절차가 있을까요?";
-    }
-  }
   return fallbackFeedback;
 }
 
 function getColleagueClosingReply(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
   fallbackFeedback: string,
 ): string {
-  if (activity.ojtCode === "OJT-01") {
-    return "네, 목요일 오후 3시 초안 공유 기다리고 있을게요! 작업 전에 목적·형식·중간 일정을 먼저 맞춰 주셔서 정말 든든합니다.";
-  }
-  if (activity.ojtCode === "OJT-27") {
-    return "v3 최종본과 내일 오전 장소 확인 일정 모두 명확히 인수했습니다! 깔끔하게 인계해 주셔서 감사해요.";
-  }
-  if (activity.ojtCode === "OJT-16") {
-    return "확정된 시간과 확인 대기 중인 장소를 명확히 나눠 주셔서 바로 후속 확인이 가능하겠어요. 수고 많으셨어요!";
-  }
   if (content.kind === "B") {
     return "공유 보드에 변경 사유와 일정을 남겨 주셔서 관련 팀 모두가 바로 확인했어요. 협업 기준을 정확히 지켜 주셨네요!";
   }
@@ -137,20 +97,10 @@ function getColleagueClosingReply(
 }
 
 function getGuideSituationBrief(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
-  stepIndex: number,
+  _stepIndex: number,
 ): string {
-  if (activity.ojtCode === "OJT-01") {
-    return stepIndex === 0
-      ? "동료에게서 구체적인 범위가 비어 있는 요청이 도착했어요. 왼쪽 참고 자료를 살핀 뒤, 실제 업무라면 어떻게 첫 답장을 보낼지 골라 보세요."
-      : "사수로부터 구체적인 목적·형식·중간 기한을 회신받았어요. 상대와 기준이 어긋나지 않도록 합의 답장을 보내 보세요.";
-  }
-  if (activity.ojtCode === "OJT-27") {
-    return stepIndex === 0
-      ? "업무를 다음 담당자에게 넘겨야 하는 상황이에요. 받는 사람이 곧바로 이어받을 수 있도록 어떤 정보를 담아야 할지 생각해 보세요."
-      : "인계 메시지를 전송한 직후예요. 실무에서 인계가 정말 끝났다고 볼 수 있는 기준을 점검해 보세요.";
-  }
   if (content.kind === "A") {
     return "에어프레미아의 핵심 업무 원칙을 차분히 살펴보고 확인을 완료해 주세요.";
   }
@@ -161,48 +111,20 @@ function getGuideSituationBrief(
 }
 
 function getGuideHintText(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
-  stepIndex: number,
+  _stepIndex: number,
 ): string {
-  if (activity.ojtCode === "OJT-01") {
-    return stepIndex === 0
-      ? "추측으로 바로 작업하거나 단순히 파일 위치만 묻기보다, ‘사용 목적 · 결과물 형태 · 확인 일정’을 구체적으로 되묻는 질문이 재작업을 막아줘요."
-      : "상대가 제시한 산출물 형태와 중간 공유 시각을 임의로 바꾸지 말고, 그대로 요약해 합의 회신을 남기는 것이 안전해요.";
-  }
-  if (activity.ojtCode === "OJT-27") {
-    return stepIndex === 0
-      ? "파일 링크만 공유하면 다음 담당자가 무엇이 남았는지 알 수 없어요. 최종본 버전과 남은 과제·기한을 함께 명시해 보세요."
-      : "단순 전송 표시와 상대방의 ‘인수 확인 회신’은 다릅니다. 책임이 명확히 넘어갔는지 확인하는 기준을 떠올려 보세요.";
-  }
   if (content.kind === "A") {
-    return "3가지 핵심 원칙은 앞으로의 가상 오피스 실무 미션에서도 그대로 기준이 돼요.";
+    return "3가지 핵심 원칙은 앞으로의 온보딩 활동에서도 그대로 기준이 돼요.";
   }
   return "개인 메모나 구두 전달 대신, 관련 팀 전체가 최신 기준과 근거를 확인할 수 있는 방법을 떠올려 보세요.";
 }
 
 function getCompletionTakeaways(
-  activity: JourneyActivity,
+  _activity: JourneyActivity,
   content: LearningContent,
 ): string[] {
-  if (activity.ojtCode === "OJT-01") {
-    return [
-      "모호한 요청을 받았을 때 추측 착수 대신 목적·결과물 형태·기한을 먼저 확인했습니다.",
-      "요청자의 회신 조건(주간 리뷰용 1페이지 요약본, 목요일 15시 초안)을 그대로 요약해 합의 회신을 남겼습니다.",
-    ];
-  }
-  if (activity.ojtCode === "OJT-27") {
-    return [
-      "최종본 버전(v3)과 함께 남은 후속 과제(장소 확인·익일 오전)를 누락 없이 인계했습니다.",
-      "단순 전송과 수신자의 명시적 인수 확인을 구분해 안전한 업무 마무리를 연습했습니다.",
-    ];
-  }
-  if (activity.ojtCode === "OJT-16") {
-    return [
-      "검토 요청 시 확인 범위와 희망 시점을 좁혀 왕복 커뮤니케이션을 줄였습니다.",
-      "확정 사항(09:30)과 미결 사항(장소 확인 대기)을 명확히 분리해 최신본으로 보고했습니다.",
-    ];
-  }
   if (content.kind === "A") {
     return [
       "팀 공유 보드 기록, HR 보안 경로 준수, 선확인 후착수 3가지 핵심 원칙을 익혔습니다.",
@@ -415,7 +337,6 @@ export function MissionWorkspace({
       stepIndex,
       totalSteps: content.steps.length,
       completed: Boolean(existingCompletion) || justCompleted,
-      ojtCode: activity.ojtCode,
       inModal: mode === "modal",
     });
     return () => setLearningBridge(null);
@@ -662,8 +583,7 @@ export function MissionWorkspace({
 
   const currentStep = content.steps[stepIndex];
   const totalSteps = content.steps.length;
-  const isMessengerSimulation =
-    content.kind === "C" || Boolean(activity.ojtCode);
+  const isMessengerSimulation = content.kind === "C";
   const isHandbook = content.kind === "A";
   const nextUp = nextRecommendedActivity(activeHire);
   const progress = summarizeProgress(activeHire);
@@ -1176,7 +1096,7 @@ export function MissionWorkspace({
               </div>
             </div>
           ) : isMessengerSimulation ? (
-            /* Workplace Messenger Conversation UI (OJT-01, OJT-27, OJT-16) */
+            /* Workplace Messenger Conversation UI */
             <div className="mw-messenger-shell">
               <div className="mw-messenger-head">
                 <div className="mw-channel-title">

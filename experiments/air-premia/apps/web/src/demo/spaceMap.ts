@@ -270,7 +270,7 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     shortTag: "프로젝트룸",
     subtitle: "3층 · 실무 요청 접수 & 칸반 협업",
     detail:
-      "모호한 요청 접수(OJT-01) 등 실제 업무 요청을 해석하고 합의하는 유리 벽면 프로젝트룸입니다.",
+      "사내 정보보안·문서 공유 기준 등 공통 온보딩 학습과 협업을 진행하는 유리 벽면 프로젝트룸입니다.",
     discoveryNote:
       "사수 박도현 매니저와 함께 일하는 공간입니다. 모호한 요청은 추측으로 시작하지 않고 목적·대상·산출물·기한 4가지를 먼저 합의해요.",
     category: "mission",
@@ -285,7 +285,7 @@ export const SPACE_ROOMS: ReadonlyArray<SpaceRoom> = [
     shortTag: "교육 라운지",
     subtitle: "4층 · 업무 인계 · 리뷰 & 세미나",
     detail:
-      "업무 인계와 수신 확인(OJT-27) 및 심화 온보딩 세션을 진행하는 대형 회의 공간입니다.",
+      "첫 달 온보딩 정리·회고 및 심화 공통교육 세션을 진행하는 대형 회의 공간입니다.",
     discoveryNote:
       "업무 인계는 링크 전달로 끝내지 않고, 최종본·남은 과제·담당자의 명시적 수신 확인까지 남겨 안전하게 마무리합니다.",
     category: "mission",

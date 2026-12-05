@@ -174,7 +174,7 @@ export function EmployeePreboardingView() {
         <AirWelcomeConfetti key={`${activeHire.id}:${state.resetEpoch}`} />
         <img
           className="apb-welcome-bg"
-          src="/ojt-brand/wing-at-sunrise.webp"
+          src="/brand/wing-at-sunrise.webp"
           alt=""
           fetchPriority="high"
         />
@@ -239,7 +239,7 @@ export function EmployeePreboardingView() {
                   aria-label={`${AIR_PREMIA_CULTURE_VIDEO.title} 재생`}
                   onClick={() => setVideoPlaying(true)}
                 >
-                  <img src="/ojt-brand/wing-at-sunrise.webp" alt="" />
+                  <img src="/brand/wing-at-sunrise.webp" alt="" />
                   <span aria-hidden="true" className="apb-video-play">
                     ▶
                   </span>
@@ -373,7 +373,7 @@ export function EmployeePreboardingView() {
             <section className="apb-company" aria-labelledby="apb-company-title">
               <div className="apb-company-hero">
                 <img
-                  src="/ojt-brand/wing-at-sunrise.webp"
+                  src="/brand/wing-at-sunrise.webp"
                   alt=""
                   loading="lazy"
                 />

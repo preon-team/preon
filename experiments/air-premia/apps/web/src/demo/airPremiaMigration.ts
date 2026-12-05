@@ -143,7 +143,6 @@ export function migrateLegacyCompany(state: DemoState): DemoState {
     },
     sources: updateExamples(state.sources),
     contents: updateExamples(state.contents),
-    ojtCatalog: updateExamples(state.ojtCatalog),
     draftJourney: updateExamples(state.draftJourney),
     publishedJourneys: updateExamples(state.publishedJourneys),
     programs: updateExamples(state.programs),

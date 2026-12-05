@@ -97,9 +97,6 @@ export function AdminStudioView() {
           <p className="muted">검토하고 게시한 콘텐츠를 온보딩 프로그램에 추가할 수 있어요.</p>
         </div>
         <div className="hero-actions">
-          <Link className="btn btn-secondary" to="/admin/ojt">
-            OJT 카탈로그 보기
-          </Link>
           <Link className="btn btn-primary" to="/admin/journey">
             온보딩 프로그램 열기
           </Link>
@@ -243,9 +240,6 @@ export function AdminStudioView() {
                     </summary>
                   <div className="mission-item-badges">
                     <span className="pill pill-muted">{{ A: "핵심 내용 확인", B: "상황 선택과 피드백", C: "업무 요청과 회신" }[c.kind]}</span>
-                    {c.ojtCode && (
-                      <span className="pill pill-accent">{c.ojtCode}</span>
-                    )}
                     {c.generatedByMockAi && (
                       <span className="pill pill-info">AI 초안</span>
                     )}
