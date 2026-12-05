@@ -159,8 +159,12 @@
 /* ==========================================================================
    Welcome (step 0)
    ========================================================================== */
-.em-main:has(.apb-welcome) {
+.em-main:has(.apb-welcome),
+.em-main:has(.apb-shell) {
   padding: 0 !important;
+}
+.em-shell:has(.apb-shell) {
+  background: var(--apb-ivory);
 }
 .apb-welcome {
   position: relative;
