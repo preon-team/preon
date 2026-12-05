@@ -6,9 +6,22 @@ import "./air-welcome-kit.css";
 type DeliveryAddress = { postcode: string; street: string; details: string };
 
 const noAddress: DeliveryAddress = { postcode: "", street: "", details: "" };
+const sampleDeliveryAddress: DeliveryAddress = {
+  postcode: "07631",
+  street: "서울특별시 강서구 공항대로 248 (본사 수령 참고 주소)",
+  details: "4층 인사팀",
+};
+
 export const welcomeGiftPhoto = "/ojt-brand/air-premia-welcome-kit.jpg";
 export const welcomeGiftAlt =
   "네이비 상자에 담긴 노트, 러기지 태그, 오렌지 사원증 스트랩과 탑승권형 환영 카드";
+
+const kitItems = [
+  "노트",
+  "러기지 태그",
+  "사원증 스트랩",
+  "환영 카드",
+] as const;
 
 function loadAddress(key: string): DeliveryAddress | null {
   try {
@@ -102,23 +115,33 @@ export function AirWelcomeGift() {
   }
 
   return (
-    <section className="gc-gift-panel air-welcome-kit" aria-labelledby="gc-gift-title">
+    <section
+      className="gc-gift-panel air-welcome-kit"
+      aria-labelledby="gc-gift-title"
+    >
       <figure>
         <img src={welcomeGiftPhoto} alt={welcomeGiftAlt} />
-        <figcaption>노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 <span>구성 예시</span></figcaption>
+        <figcaption>
+          노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 <span>구성 안내</span>
+        </figcaption>
       </figure>
       <div className="gc-gift-content">
-                <h2 id="gc-gift-title">
+        <h2 id="gc-gift-title">
           {state.preboardingConfig.welcomeKitTitle ||
-            "웰컴 키트를 준비했어요"}
+            "새로운 여정을 위한 웰컴 키트"}
         </h2>
         <p>
           {state.preboardingConfig.welcomeKitDescription ||
-            "첫 출근 때 직접 받거나, 원하는 주소로 배송을 신청할 수 있어요."}
+            "에어프레미아에서의 새로운 시작을 환영합니다. 앞으로 함께할 여정의 첫 순간을 기념하고, 소속팀과 함께 새로운 경험을 만들어가세요."}
         </p>
+        <ul className="apb-kit-items" aria-label="웰컴 키트 구성품">
+          {kitItems.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
         <form onSubmit={(event) => void save(event)}>
           <fieldset className="gc-gift-choice">
-            <legend>받는 방법</legend>
+            <legend>수령 방법</legend>
             <label>
               <input
                 type="radio"
@@ -150,13 +173,29 @@ export function AirWelcomeGift() {
               />
               <span>
                 <strong>배송 받기</strong>
-                <small>입력한 주소로 받기</small>
+                <small>지정한 주소로 수령 요청</small>
               </span>
             </label>
           </fieldset>
           {delivery && (
             <fieldset className="gc-gift-address" disabled={saving}>
-              <legend>배송지</legend>
+              <legend>배송지 입력</legend>
+              <div className="apb-address-privacy-row">
+                <p>
+                  개인정보 보호를 위해 실제 자택 주소 대신 아래 예시 주소를 적용해
+                  확인할 수 있습니다.
+                </p>
+                <button
+                  type="button"
+                  className="apb-btn apb-btn-ghost apb-btn-sm"
+                  onClick={() => {
+                    setAddress(sampleDeliveryAddress);
+                    setError("");
+                  }}
+                >
+                  예시 주소 채우기
+                </button>
+              </div>
               <label>
                 <span>우편번호</span>
                 <input
@@ -203,8 +242,8 @@ export function AirWelcomeGift() {
                 />
               </label>
               <p>
-                입력한 주소는 이 브라우저 탭에만 임시로 보관돼요. 발송 여부와
-                일정은 피플팀이 따로 안내해요.
+                입력한 주소는 이 브라우저 탭에만 임시로 보관되며 외부로 전송되지
+                않습니다. 실제 수령 방식과 일정은 인사팀 안내를 확인해 주세요.
               </p>
             </fieldset>
           )}
@@ -216,7 +255,7 @@ export function AirWelcomeGift() {
           {isSaved ? (
             <p className="gc-gift-saved" role="status">
               {delivery
-                ? "배송 정보를 저장했어요."
+                ? "배송 수령 요청을 저장했어요."
                 : "직접 수령으로 저장했어요."}
             </p>
           ) : (

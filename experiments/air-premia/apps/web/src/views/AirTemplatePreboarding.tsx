@@ -22,6 +22,17 @@ import { AirWelcomeConfetti } from "../components/AirWelcomeConfetti";
 import { AirWelcomeGift } from "../components/AirWelcomeGift";
 import { AirBrand } from "../components/AirBrand";
 import {
+  AIR_PREMIA_BRAND,
+  AIR_PREMIA_COMPANY_FACTS,
+  AIR_PREMIA_CORE_VALUES_AND_WORK_CODE,
+  AIR_PREMIA_CULTURE_VIDEO,
+  AIR_PREMIA_GUIDE_COPY,
+  AIR_PREMIA_HSC_MODEL,
+  AIR_PREMIA_PERFORMANCE_2025,
+  AIR_PREMIA_WORK_TOOLS,
+  type CoreValueGroup,
+} from "../demo/air-premia-content";
+import {
   derivePreboardingStatus,
   PREBOARDING_STEP_LABELS,
 } from "../demo/preboarding-status";
@@ -41,10 +52,10 @@ export function EmployeePreboardingView() {
   const { setMinimized, setExpanded } = useGuide();
 
   const config = state.preboardingConfig;
-  // Reading steps are free to revisit once the offer is signed; before that,
-  // only the welcome and the offer itself are open.
   const availableStep =
-    activeHire.offerAccepted || activeHire.onboardingPhase === "onboarding" ? 5 : 1;
+    activeHire.offerAccepted || activeHire.onboardingPhase === "onboarding"
+      ? 5
+      : 1;
   const currentStep = Math.min(availableStep, activeHire.preboardingStep);
   const status = useMemo(
     () => derivePreboardingStatus(state, activeHire),
@@ -56,14 +67,14 @@ export function EmployeePreboardingView() {
   const [signatureError, setSignatureError] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
   const [enterError, setEnterError] = useState<string | null>(null);
+  const [activeValueId, setActiveValueId] =
+    useState<CoreValueGroup["id"] | "all">("authenticity");
   const firstRender = useRef(true);
 
   useEffect(() => setSignatureError(null), [activeHire.id, currentStep]);
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [currentStep]);
-  // Success/notice toasts belong to the action that produced them; drop them
-  // when the employee moves to another step (keeps the first render intact).
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -72,7 +83,6 @@ export function EmployeePreboardingView() {
     const timer = window.setTimeout(() => clearNotice(), 2600);
     return () => window.clearTimeout(timer);
   }, [currentStep, clearNotice]);
-  // Information steps count as "확인함" once opened.
   useEffect(() => {
     if (
       (currentStep === 2 || currentStep === 4) &&
@@ -81,16 +91,17 @@ export function EmployeePreboardingView() {
     ) {
       void completePreboardingStep(activeHire.id, currentStep, false);
     }
-    // completePreboardingStep is recreated each render; the includes() guard keeps this idempotent.
-  }, [currentStep, activeHire.id, activeHire.offerAccepted, activeHire.preboardingCompletedSteps]);
+  }, [
+    currentStep,
+    activeHire.id,
+    activeHire.offerAccepted,
+    activeHire.preboardingCompletedSteps,
+  ]);
 
   const hireDocs = useMemo(
     () => state.documents.filter((doc) => doc.hireId === activeHire.id),
     [state.documents, activeHire.id],
   );
-
-  const firstName =
-    activeHire.name.length >= 3 ? activeHire.name.slice(1) : activeHire.name;
 
   function goToStep(step: number) {
     if (step !== 0) setVideoPlaying(false);
@@ -133,9 +144,20 @@ export function EmployeePreboardingView() {
     }
   }
 
-  const giftLabel = config.welcomeKitEnabled ? PREBOARDING_STEP_LABELS[5] : "준비 완료";
-  const stepLabel = (i: number) => (i === 5 ? giftLabel : PREBOARDING_STEP_LABELS[i]);
-  const returning = activeHire.offerAccepted || activeHire.preboardingCompletedSteps.length > 0;
+  const giftLabel = config.welcomeKitEnabled
+    ? PREBOARDING_STEP_LABELS[5]
+    : "준비 완료";
+  const stepLabel = (i: number) =>
+    i === 5 ? giftLabel : PREBOARDING_STEP_LABELS[i];
+  const returning =
+    activeHire.offerAccepted || activeHire.preboardingCompletedSteps.length > 0;
+  const allEmployeeTasksDone = status.tasksDone === status.tasksTotal;
+  const visibleValueGroups =
+    activeValueId === "all"
+      ? AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.groups
+      : AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.groups.filter(
+          (g) => g.id === activeValueId,
+        );
 
   /* ───────────── STEP 0 · Welcome (immersive, no shell) ───────────── */
   if (currentStep === 0) {
@@ -150,16 +172,28 @@ export function EmployeePreboardingView() {
         />
         <header className="apb-welcome-top">
           <AirBrand />
-          <span>입사 준비</span>
+          <span>{AIR_PREMIA_BRAND.sloganEn}</span>
         </header>
         <div className="apb-welcome-grid">
-          <section className="apb-welcome-copy" aria-labelledby="apb-welcome-title">
-            <span className="apb-eyebrow apb-eyebrow-light">최종 합격을 축하합니다</span>
+          <section
+            className="apb-welcome-copy"
+            aria-labelledby="apb-welcome-title"
+          >
+            <span className="apb-eyebrow apb-eyebrow-light">
+              {AIR_PREMIA_BRAND.sloganKo}
+            </span>
             <h1 id="apb-welcome-title">
-              <span>{firstName}님,</span> {config.welcomeHeadline || "에어프레미아에 오신 것을 환영해요."}
+              <span>{activeHire.name}님,</span>{" "}
+              {config.welcomeHeadline ||
+                "새로운 프레미안이 되신 것을 축하합니다."}
             </h1>
             <p>{config.welcomeSubcopy}</p>
-            <AirBoardingPass hire={activeHire} config={config} status={status} variant="hero" />
+            <AirBoardingPass
+              hire={activeHire}
+              config={config}
+              status={status}
+              variant="hero"
+            />
             <div className="apb-welcome-cta">
               <button
                 type="button"
@@ -174,34 +208,55 @@ export function EmployeePreboardingView() {
               <small>
                 {returning
                   ? `다음 할 일 · ${status.next.title}`
-                  : `입사 제안 서명부터 첫 출근 안내까지, 내 할 일 ${status.tasksTotal}가지를 함께 준비해요.`}
+                  : AIR_PREMIA_GUIDE_COPY.welcome(activeHire.name)}
               </small>
             </div>
           </section>
-          <section className="apb-welcome-video" aria-label="신규 입사자 환영 영상">
+          <section
+            className="apb-welcome-video"
+            aria-label="공식 기업문화 영상"
+          >
             <div className="apb-video-frame">
               {videoPlaying ? (
-                <video
-                  title="에어프레미아 환영 인사"
-                  src="/media/welcome-air-premia.webm"
-                  controls
-                  autoPlay
-                  playsInline
+                <iframe
+                  title={AIR_PREMIA_CULTURE_VIDEO.title}
+                  src={AIR_PREMIA_CULTURE_VIDEO.embedUrl}
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
                 />
               ) : (
                 <button
                   type="button"
-                  aria-label={`${firstName}님을 위한 환영 영상 재생`}
+                  aria-label={`${AIR_PREMIA_CULTURE_VIDEO.title} 재생`}
                   onClick={() => setVideoPlaying(true)}
                 >
                   <img src="/ojt-brand/wing-at-sunrise.webp" alt="" />
-                  <span aria-hidden="true" className="apb-video-play">▶</span>
+                  <span aria-hidden="true" className="apb-video-play">
+                    ▶
+                  </span>
                 </button>
               )}
             </div>
             <div className="apb-video-caption">
-              <strong>에어프레미아 환영 메시지</strong>
-              <small>새로 합류하는 동료에게 전하는 인사</small>
+              <div className="apb-video-caption-head">
+                <div>
+                  <strong>{AIR_PREMIA_CULTURE_VIDEO.title}</strong>
+                  <small>
+                    {AIR_PREMIA_CULTURE_VIDEO.channel} ·{" "}
+                    {AIR_PREMIA_CULTURE_VIDEO.publishedAt}
+                  </small>
+                </div>
+                <a
+                  className="apb-video-ext-link"
+                  href={AIR_PREMIA_CULTURE_VIDEO.watchUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  YouTube에서 보기 ↗
+                </a>
+              </div>
+              <small>{AIR_PREMIA_CULTURE_VIDEO.description}</small>
             </div>
           </section>
         </div>
@@ -236,7 +291,9 @@ export function EmployeePreboardingView() {
               nextLabel={stepLabel(2)}
               onNext={() => advanceFromStep(1)}
               nextDisabledReason={
-                activeHire.offerAccepted ? undefined : "서명하면 다음 단계가 열려요"
+                activeHire.offerAccepted
+                  ? undefined
+                  : "입사 제안 확인을 완료하면 다음 단계가 열립니다"
               }
             />
           </>
@@ -244,37 +301,252 @@ export function EmployeePreboardingView() {
 
         {currentStep === 2 && (
           <>
+            {/* 5.1 & 5.2 & 5.4 Company Intro, Mission, Vision */}
             <section className="apb-company" aria-labelledby="apb-company-title">
               <div className="apb-company-hero">
-                <img src="/ojt-brand/wing-at-sunrise.webp" alt="" loading="lazy" />
+                <img
+                  src="/ojt-brand/wing-at-sunrise.webp"
+                  alt=""
+                  loading="lazy"
+                />
                 <div>
-                  <span className="apb-eyebrow apb-eyebrow-light">STEP 03 · 회사 이해</span>
-                  <h1 id="apb-company-title">{state.companyName}를 소개해요</h1>
+                  <span className="apb-eyebrow apb-eyebrow-light">
+                    STEP 03 · {AIR_PREMIA_BRAND.sloganEn}
+                  </span>
+                  <h1 id="apb-company-title">
+                    {AIR_PREMIA_COMPANY_FACTS.headingTitle}
+                  </h1>
                   <p>{config.companyIntro}</p>
                 </div>
               </div>
+
               <div className="apb-company-mv">
                 <article>
-                  <span>미션</span>
+                  <span>MISSION</span>
                   <p>{config.mission}</p>
                 </article>
                 <article>
-                  <span>비전 · 지향점</span>
+                  <span>VISION</span>
                   <p>{config.vision}</p>
                 </article>
                 <article className="apb-company-me">
-                  <span>{firstName}님의 자리</span>
+                  <span>{activeHire.name}님의 역할</span>
                   <p>
-                    <strong>{activeHire.department}</strong> · {activeHire.roleTitle}
+                    <strong>{activeHire.department}</strong> ·{" "}
+                    {activeHire.roleTitle}
                   </p>
-                  {config.teamIntroSummary && <small>{config.teamIntroSummary}</small>}
+                  {config.teamIntroSummary && (
+                    <small>{config.teamIntroSummary}</small>
+                  )}
                 </article>
               </div>
             </section>
+
+            {/* 5.1 Company Basic Info + 5.7 2025 Aviation Performance */}
+            <section
+              className="apb-card apb-facts-section"
+              aria-labelledby="apb-facts-title"
+            >
+              <header className="apb-card-head">
+                <div>
+                  <span className="apb-eyebrow">COMPANY PROFILE</span>
+                  <h2 id="apb-facts-title">에어프레미아 기본 정보</h2>
+                </div>
+                <a
+                  className="apb-link"
+                  href={AIR_PREMIA_BRAND.companyHomeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  공식 홈페이지 ↗
+                </a>
+              </header>
+              <dl className="apb-facts-grid">
+                {AIR_PREMIA_COMPANY_FACTS.facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt>{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="apb-perf-block">
+                <div className="apb-perf-head">
+                  <div>
+                    <h3>2025년 항공운송 실적</h3>
+                    <p>{AIR_PREMIA_PERFORMANCE_2025.summary}</p>
+                  </div>
+                  <span className="apb-pill apb-tone-waiting">
+                    {AIR_PREMIA_PERFORMANCE_2025.basisLabel}
+                  </span>
+                </div>
+                <dl className="apb-kpi-strip" aria-label="2025년 기준 항공운송 실적">
+                  {AIR_PREMIA_PERFORMANCE_2025.metrics.map((metric) => (
+                    <div key={metric.label}>
+                      <dt>{metric.label}</dt>
+                      <dd>{metric.value}</dd>
+                      <small>{metric.detail}</small>
+                    </div>
+                  ))}
+                </dl>
+                <p className="apb-meta-caption">
+                  {AIR_PREMIA_PERFORMANCE_2025.basisLabel} ·{" "}
+                  {AIR_PREMIA_PERFORMANCE_2025.announcedAt}
+                </p>
+              </div>
+            </section>
+
+            {/* 5.3 HSC Business Model */}
+            <section
+              className="apb-card apb-hsc-section"
+              aria-labelledby="apb-hsc-title"
+            >
+              <header className="apb-card-head">
+                <div>
+                  <span className="apb-eyebrow">BUSINESS MODEL</span>
+                  <h2 id="apb-hsc-title">{AIR_PREMIA_HSC_MODEL.title}</h2>
+                </div>
+              </header>
+              <p className="apb-hsc-summary">{AIR_PREMIA_HSC_MODEL.summary}</p>
+              <div className="apb-hsc-grid">
+                {AIR_PREMIA_HSC_MODEL.pillars.map((pillar, idx) => (
+                  <article key={pillar.title} className="apb-hsc-pillar">
+                    <span>{String(idx + 1).padStart(2, "0")}</span>
+                    <h3>{pillar.title}</h3>
+                    <p>{pillar.description}</p>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            {/* 5.5 Core Values & 5.6 Work Code 15 */}
+            <section
+              className="apb-card apb-workcode-section"
+              aria-labelledby="apb-workcode-title"
+            >
+              <header className="apb-card-head">
+                <div>
+                  <span className="apb-eyebrow">CORE VALUES &amp; WORK CODE</span>
+                  <h2 id="apb-workcode-title">핵심가치와 일하는 방식 (Work Code 15)</h2>
+                </div>
+                <a
+                  className="apb-link"
+                  href={AIR_PREMIA_BRAND.careerHomeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  공식 채용 페이지 ↗
+                </a>
+              </header>
+
+              <div className="apb-values-overview">
+                {AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.groups.map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    className={`apb-value-tab${activeValueId === group.id ? " is-active" : ""}`}
+                    aria-pressed={activeValueId === group.id}
+                    onClick={() => setActiveValueId(group.id)}
+                  >
+                    <div className="apb-value-tab-top">
+                      <span>{group.order}</span>
+                      <small>{group.workCodes.length}가지</small>
+                    </div>
+                    <strong>{group.title}</strong>
+                    <p>{group.description}</p>
+                  </button>
+                ))}
+              </div>
+
+              <div className="apb-workcode-toolbar">
+                <strong>
+                  {activeValueId === "all"
+                    ? "Work Code 전체 15가지 (4 · 5 · 6 체계)"
+                    : `${visibleValueGroups[0]?.order}. ${visibleValueGroups[0]?.title} (${visibleValueGroups[0]?.workCodes.length}가지)`}
+                </strong>
+                <button
+                  type="button"
+                  className="apb-btn apb-btn-ghost apb-btn-sm"
+                  onClick={() =>
+                    setActiveValueId((prev) =>
+                      prev === "all" ? "authenticity" : "all",
+                    )
+                  }
+                >
+                  {activeValueId === "all" ? "그룹별로 보기" : "전체 15가지 펼치기"}
+                </button>
+              </div>
+
+              <div className="apb-workcode-groups">
+                {visibleValueGroups.map((group) => (
+                  <div key={group.id} className="apb-workcode-group">
+                    {activeValueId === "all" && (
+                      <h3>
+                        {group.order}. {group.title}{" "}
+                        <span>{group.workCodes.length}가지</span>
+                      </h3>
+                    )}
+                    <ol className="apb-workcode-grid">
+                      {group.workCodes.map((code) => (
+                        <li key={code.number}>
+                          <span>{code.number}</span>
+                          <div>
+                            <strong>{code.title}</strong>
+                            <p>{code.description}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+              <p className="apb-meta-caption">
+                {AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.note}
+              </p>
+            </section>
+
+            {/* 5.8 Organization & Key Functions */}
             <div className="apb-org-wrap">
-              <AirOrganizationChart department={activeHire.department} config={config} />
+              <AirOrganizationChart
+                department={activeHire.department}
+                config={config}
+              />
             </div>
-            <AirCollegePeople config={config} department={activeHire.department} />
+
+            {/* 5.9 HR Team & Colleagues */}
+            <AirCollegePeople
+              config={config}
+              department={activeHire.department}
+            />
+
+            {/* 5.10 Real Work Tools */}
+            <section
+              className="apb-card apb-tools-section"
+              aria-labelledby="apb-tools-title"
+            >
+              <header className="apb-card-head">
+                <div>
+                  <span className="apb-eyebrow">WORK ENVIRONMENT</span>
+                  <h2 id="apb-tools-title">{AIR_PREMIA_WORK_TOOLS.title}</h2>
+                </div>
+              </header>
+              <p className="apb-hsc-summary">{AIR_PREMIA_WORK_TOOLS.intro}</p>
+              <ul className="apb-tools-grid" aria-label="주요 업무 도구">
+                {AIR_PREMIA_WORK_TOOLS.tools.map((tool) => (
+                  <li key={tool.name}>
+                    <div className="apb-tool-top">
+                      <strong>{tool.name}</strong>
+                      <span className="apb-pill apb-tone-info">
+                        {tool.scope}
+                      </span>
+                    </div>
+                    <p>{tool.description}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="apb-meta-caption">{AIR_PREMIA_WORK_TOOLS.footnote}</p>
+            </section>
+
             <AirStepNav
               prevLabel={stepLabel(1)}
               onPrev={() => goToStep(1)}
@@ -298,7 +570,10 @@ export function EmployeePreboardingView() {
 
         {currentStep === 4 && (
           <>
-            <AirCampusGuide startDate={activeHire.startDate} config={config} />
+            <AirCampusGuide
+              startDate={activeHire.startDate}
+              config={config}
+            />
             <AirFirstDayBringList prepItems={config.firstDayPrepItems} />
             <AirOnboardingSchedule
               startDate={activeHire.startDate}
@@ -317,23 +592,34 @@ export function EmployeePreboardingView() {
         {currentStep === 5 && (
           <>
             {config.welcomeKitEnabled && (
-              <section className="apb-section" aria-labelledby="apb-gift-heading">
+              <section
+                className="apb-section"
+                aria-labelledby="apb-gift-heading"
+              >
                 <header className="apb-section-head">
                   <span className="apb-eyebrow">STEP 06 · 환영 선물</span>
-                  <h1 id="apb-gift-heading">{firstName}님을 위한 웰컴 키트</h1>
+                  <h1 id="apb-gift-heading">
+                    {config.welcomeKitTitle || "새로운 여정을 위한 웰컴 키트"}
+                  </h1>
                 </header>
                 <AirWelcomeGift key={`${state.resetEpoch}:${activeHire.id}`} />
               </section>
             )}
 
-            <section className="apb-section apb-ready" aria-labelledby="apb-ready-title">
+            <section
+              className="apb-section apb-ready"
+              aria-labelledby="apb-ready-title"
+            >
               <header className="apb-section-head">
-                {!config.welcomeKitEnabled && <span className="apb-eyebrow">STEP 06 · 준비 현황</span>}
+                {!config.welcomeKitEnabled && (
+                  <span className="apb-eyebrow">STEP 06 · 준비 현황</span>
+                )}
                 <h2 id="apb-ready-title">입사 준비 현황</h2>
                 <p>
-                  내 할 일 {status.tasksTotal}건 중 {status.tasksDone}건을 마쳤어요.
+                  내 할 일 {status.tasksTotal}건 중 {status.tasksDone}건을
+                  완료했습니다.
                   {status.docs.pendingReviewCount > 0 &&
-                    " 서류 검수는 피플팀이 진행하며, 결과는 ‘입사 전 안내’에서 계속 확인할 수 있어요."}
+                    " 제출 서류는 인사팀이 확인하며, 진행 상태는 이 화면에서 계속 확인할 수 있습니다."}
                 </p>
               </header>
               <ul className="apb-ready-list">
@@ -342,15 +628,27 @@ export function EmployeePreboardingView() {
                   .map((s) => (
                     <li key={s.key} className={`apb-tone-${s.tone}`}>
                       <span className="apb-ready-icon" aria-hidden="true">
-                        {s.tone === "done" ? "✓" : s.tone === "action" ? "!" : s.tone === "waiting" ? "…" : "·"}
+                        {s.tone === "done"
+                          ? "✓"
+                          : s.tone === "action"
+                            ? "!"
+                            : s.tone === "waiting"
+                              ? "…"
+                              : "·"}
                       </span>
                       <div>
                         <strong>{s.label}</strong>
                         <small>{s.state}</small>
                       </div>
                       {s.index !== 5 && (
-                        <button type="button" className="apb-link" onClick={() => goToStep(s.index)}>
-                          {s.tone === "action" || s.tone === "todo" ? "처리하기" : "다시 보기"}
+                        <button
+                          type="button"
+                          className="apb-link"
+                          onClick={() => goToStep(s.index)}
+                        >
+                          {s.tone === "action" || s.tone === "todo"
+                            ? "처리하기"
+                            : "다시 보기"}
                         </button>
                       )}
                     </li>
@@ -358,14 +656,23 @@ export function EmployeePreboardingView() {
               </ul>
             </section>
 
-            <section className="apb-handoff" aria-labelledby="apb-handoff-title">
+            <section
+              className="apb-handoff"
+              aria-labelledby="apb-handoff-title"
+            >
               <div>
-                <span className="apb-eyebrow apb-eyebrow-light">NEXT · 온보딩</span>
-                <h2 id="apb-handoff-title">첫 출근부터 함께할 온보딩 여정</h2>
+                <span className="apb-eyebrow apb-eyebrow-light">
+                  NEXT · 온보딩 여정
+                </span>
+                <h2 id="apb-handoff-title">
+                  {allEmployeeTasksDone
+                    ? "이제 프레미안으로서의 첫 여정을 시작합니다."
+                    : "입사 안내 확인 후 온보딩 여정으로 이어집니다."}
+                </h2>
                 <p>
-                  {activeHire.assignedActivities[0]
-                    ? `첫 활동은 ‘${activeHire.assignedActivities[0].title}’이에요. 공통교육에서 ${activeHire.department} 실무까지 항로를 따라 진행해요.`
-                    : `피플팀이 여정을 배정하면 첫 활동이 표시돼요. 공통교육부터 ${activeHire.department} 실무까지 이어져요.`}
+                  {allEmployeeTasksDone
+                    ? "입사 안내를 확인하셨다면, 이제 에어프레미아의 조직과 업무 환경을 경험하며 함께할 여정을 시작해 보세요. 남은 입사 준비사항은 언제든 다시 확인하실 수 있습니다."
+                    : `아직 완료하지 않은 항목(${status.next.title})이 있습니다. 남은 입사 준비사항을 확인한 뒤 온보딩 여정을 시작해 보세요.`}
                 </p>
               </div>
               <div className="apb-handoff-action">
@@ -375,7 +682,9 @@ export function EmployeePreboardingView() {
                   onClick={() => void handleEnterOnboarding()}
                   disabled={!activeHire.offerAccepted || entering}
                 >
-                  {activeHire.onboardingPhase === "onboarding" ? "온보딩 여정으로 돌아가기" : "온보딩 여정 시작"}{" "}
+                  {activeHire.onboardingPhase === "onboarding"
+                    ? "온보딩 여정으로 돌아가기"
+                    : "온보딩 여정 시작하기"}{" "}
                   <span aria-hidden="true">→</span>
                 </button>
                 {enterError && <p role="alert">{enterError}</p>}

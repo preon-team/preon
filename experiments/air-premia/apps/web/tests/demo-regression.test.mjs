@@ -129,7 +129,10 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     );
     assert.equal(result.migrated, true);
     assert.equal(result.state.companyName, "에어프레미아");
-    assert.equal(result.state.preboardingConfig.departments.length, 4);
+    assert.equal(
+      result.state.preboardingConfig.departments.length,
+      seedMod.INITIAL_PREBOARDING_CONFIG.departments.length,
+    );
     assert.equal(
       result.state.preboardingConfig.welcomeHeadline,
       "관리자가 작성한 환영 문구",
@@ -2803,5 +2806,60 @@ describe("CLAUDE-APB preboarding status (independent redesign)", () => {
     const withoutKit = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
     assert.equal(withoutKit.tasksTotal, withKit.tasksTotal - 1);
     assert.equal(withoutKit.steps.find((s) => s.key === "gift").label, "준비 완료");
+  });
+});
+
+
+describe("AIR-LOC Air Premia content localization v1.0", () => {
+  it("AIR-LOC-01: aligns representative hire 강지우 to 인사팀 HR Operations while preserving ID, startDate, and common OJT activities", () => {
+    const state = seedMod.createInitialDemoState();
+    const hire = state.hires.find((h) => h.id === "hire-jimin");
+    assert.ok(hire);
+    assert.equal(hire.name, "강지우");
+    assert.equal(hire.department, "인사팀");
+    assert.equal(hire.roleTitle, "HR Operations 담당자");
+    assert.equal(hire.startDate, "2026-12-07");
+    assert.equal(hire.assignedActivities.length, 5);
+    assert.equal(
+      state.preboardingConfig.mission,
+      "사람 중심의 HSC모델을 개척해 고객의 모든 여정을 혁신합니다.",
+    );
+    assert.equal(
+      state.preboardingConfig.vision,
+      "필요한 것만 담은 프리미엄 서비스로 사랑받는 항공사",
+    );
+    assert.equal(state.preboardingConfig.departments.length, 6);
+    assert.equal(state.preboardingConfig.firstDaySchedule.length, 9);
+    assert.ok(!state.preboardingConfig.welcomeKitDescription.includes("텀블러"));
+  });
+
+  it("AIR-LOC-02: structures 3 Core Values and 15 Work Codes (4-5-6), 2025 stats, and 10 work tools", async () => {
+    const contentMod = await import("../src/demo/air-premia-content.ts");
+    const groups = contentMod.AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.groups;
+    assert.deepEqual(
+      groups.map((g) => g.workCodes.length),
+      [4, 5, 6],
+    );
+    assert.equal(contentMod.AIR_PREMIA_PERFORMANCE_2025.basisLabel, "2025년 기준");
+    assert.equal(contentMod.AIR_PREMIA_PERFORMANCE_2025.metrics.length, 5);
+    assert.equal(contentMod.AIR_PREMIA_WORK_TOOLS.tools.length, 10);
+    assert.equal(contentMod.AIR_PREMIA_CULTURE_VIDEO.videoId, "FKQSLafwY8E");
+    assert.equal(
+      contentMod.AIR_PREMIA_PRIVACY_NOTICE,
+      "개인정보가 포함된 실제 서류는 제출하지 말아 주세요.",
+    );
+  });
+
+  it("AIR-LOC-03: preserves core/conditional document workflow and synthetic presets without requiring real file uploads", () => {
+    const state = seedMod.createInitialDemoState();
+    const docs = state.documents.filter((d) => d.hireId === "hire-jimin");
+    const core = docs.filter((d) => d.category === "core");
+    const conditional = docs.filter((d) => d.category === "conditional");
+    assert.equal(core.length, 2);
+    assert.equal(conditional.length, 3);
+    assert.deepEqual(
+      core.map((d) => d.id),
+      ["doc-jimin-security", "doc-jimin-bank"],
+    );
   });
 });

@@ -205,53 +205,57 @@ export function derivePreboardingStatus(
   if (!hire.offerAccepted) {
     next = {
       step: 1,
-      title: "입사 제안서에 서명해 주세요",
-      detail: "근로조건 안내를 읽고 입사 제안 수락 서명을 남기면 다음 준비가 열려요.",
+      title: "입사 제안과 담당 업무를 확인해 주세요",
+      detail:
+        "소속팀과 담당 업무, 입사 조건을 확인한 뒤 입사 제안 수락을 완료하면 다음 준비가 열립니다.",
     };
   } else if (correctionDocs.length > 0) {
     const first = correctionDocs[0]!;
     next = {
       step: 3,
-      title: `‘${first.title}’ 보완이 필요해요`,
+      title: `‘${first.title}’ 보완이 필요합니다`,
       detail:
         first.reviewStatus === "scan_failed"
-          ? "제출한 파일을 확인할 수 없었어요. 다른 파일로 다시 제출해 주세요."
+          ? "제출한 파일을 확인할 수 없었어요. 다른 서식으로 다시 제출해 주세요."
           : first.revisionReason
-            ? `피플팀 요청 · ${first.revisionReason}`
-            : "피플팀 요청 내용을 확인하고 다시 제출해 주세요.",
+            ? `인사팀 요청 · ${first.revisionReason}`
+            : "보완 요청을 받은 항목은 안내 내용을 확인한 후 다시 제출할 수 있습니다.",
     };
   } else if (missingCoreDocs.length > 0) {
     next = {
       step: 3,
-      title: `필수 서류 ${missingCoreDocs.length}건을 제출해 주세요`,
-      detail: missingCoreDocs.map((d) => d.title).join(", "),
+      title: `기본 서류 ${missingCoreDocs.length}건을 제출해 주세요`,
+      detail: `${missingCoreDocs.map((d) => d.title).join(", ")} · 아직 처리해야 하는 서류가 있는지 확인해 주세요.`,
     };
   } else if (giftEnabled && !giftChosen) {
     next = {
       step: 5,
-      title: "웰컴 키트 받는 방법을 골라 주세요",
-      detail: "첫 출근 때 직접 받거나 원하는 주소로 받을 수 있어요.",
+      title: "새로운 시작을 기념하는 웰컴 키트를 확인해 보세요",
+      detail: "직접 수령 또는 배송 수령 중 원하는 방법을 선택할 수 있습니다.",
     };
   } else if (!visited(2)) {
     next = {
       step: 2,
-      title: "함께 일할 팀을 미리 만나 보세요",
-      detail: `${hire.department}의 업무와 첫날 만나는 동료를 소개해요.`,
+      title: "에어프레미아의 가치와 함께 일할 조직을 만나보세요",
+      detail: `${hire.department}의 역할과 에어프레미아의 일하는 방식을 소개합니다.`,
     };
   } else if (!visited(4)) {
     next = {
       step: 4,
-      title: "첫 출근 일정과 장소를 확인해 주세요",
+      title: "첫 출근 장소와 일정을 미리 확인해 주세요",
       detail: `${cfg.firstDayTime} · ${cfg.firstDayLocation}`,
     };
   } else {
     next = {
       step: 5,
-      title: docTone === "waiting" ? "준비는 끝났어요. 서류 검수만 남았어요" : "입사 준비를 모두 마쳤어요",
+      title:
+        docTone === "waiting"
+          ? "제출을 마쳤습니다. 인사팀 검수를 기다리고 있습니다"
+          : "이제 에어프레미아에서의 온보딩 여정을 시작합니다",
       detail:
         docTone === "waiting"
-          ? "피플팀이 제출 서류를 검수하고 있어요. 그동안 온보딩 여정을 미리 둘러볼 수 있어요."
-          : "온보딩 여정에서 첫날부터 첫 달까지의 활동을 확인해요.",
+          ? "인사팀이 제출 서류를 확인 중입니다. 남은 입사 준비사항은 언제든 다시 확인할 수 있어요."
+          : "남은 입사 준비사항은 언제든 다시 확인할 수 있어요.",
     };
   }
 

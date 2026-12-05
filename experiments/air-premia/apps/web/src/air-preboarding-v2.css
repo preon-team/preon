@@ -1578,3 +1578,720 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* ==========================================================================
+   Content Localization v1.0 — Minimal Additions Using Existing --apb-* Tokens
+   ========================================================================== */
+.apb-video-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.apb-video-caption-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.apb-video-caption-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.apb-stage .gc-orgx-root {
+  width: 140px;
+  height: 140px;
+  padding: 14px;
+  gap: 3px;
+}
+.apb-stage .gc-orgx-root-meta {
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+.apb-stage .air-map-loading {
+  inset: auto 0 18px;
+  font-size: 0.8rem;
+}
+.apb-video-ext-link {
+  flex-shrink: 0;
+  color: #ffd3c8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+/* Step 2: Offer duties, benefits & synthetic signature */
+.apb-duty-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.apb-duty-card {
+  padding: 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: var(--apb-ivory);
+}
+.apb-duty-card h3 {
+  margin: 0 0 8px;
+  color: var(--apb-navy);
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+.apb-duty-card ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  color: var(--apb-muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.apb-benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.apb-benefit-item {
+  padding: 14px 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.apb-benefit-item strong {
+  display: block;
+  color: var(--apb-navy);
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+.apb-benefit-item p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.apb-benefits-note {
+  margin: 10px 0 0;
+  color: var(--apb-muted);
+  font-size: 0.8rem;
+}
+.apb-synth-sign-hint {
+  margin: 0 0 8px;
+  color: var(--apb-muted);
+  font-size: 0.82rem;
+}
+.apb-synth-sign-box {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  min-height: 88px;
+  cursor: pointer;
+  color: var(--apb-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.apb-synth-sign-box:hover {
+  border-color: var(--apb-navy);
+}
+.apb-synth-sign-box.is-signed {
+  border-color: var(--apb-navy);
+  background: #f5f8ff;
+}
+.apb-synth-sign-mark {
+  color: var(--apb-navy);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+/* Step 3: Company facts, 2025 performance, HSC, Core Values & Work Code 15, Tools */
+.apb-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.apb-card-head h2 {
+  margin: 0;
+  color: var(--apb-navy);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.apb-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.apb-facts-grid > div {
+  padding: 12px 14px;
+  border: 1px solid var(--apb-line);
+  border-radius: 12px;
+  background: var(--apb-ivory);
+}
+.apb-facts-grid dt {
+  color: var(--apb-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.apb-facts-grid dd {
+  margin: 4px 0 0;
+  color: var(--apb-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.apb-perf-block {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--apb-line);
+}
+.apb-perf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.apb-perf-head h3 {
+  margin: 0 0 4px;
+  color: var(--apb-navy);
+  font-size: 1.04rem;
+  font-weight: 800;
+}
+.apb-perf-head p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  max-width: 56em;
+}
+.apb-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.apb-kpi-strip > div {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--apb-navy);
+  color: #fff;
+}
+.apb-kpi-strip dt {
+  font-size: 0.74rem;
+  color: rgb(255 255 255 / 76%);
+  font-weight: 700;
+}
+.apb-kpi-strip dd {
+  margin: 4px 0 2px;
+  font-size: 1.24rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.apb-kpi-strip small {
+  font-size: 0.72rem;
+  color: #ffd3c8;
+}
+.apb-meta-caption {
+  margin: 12px 0 0;
+  color: var(--apb-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.apb-hsc-summary {
+  margin: 0 0 16px;
+  color: var(--apb-muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.apb-hsc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.apb-hsc-pillar {
+  padding: 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: var(--apb-ivory);
+}
+.apb-hsc-pillar span {
+  display: inline-block;
+  color: var(--apb-orange-ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.apb-hsc-pillar h3 {
+  margin: 0 0 6px;
+  color: var(--apb-navy);
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+.apb-hsc-pillar p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* Core Values + Work Code 15 */
+.apb-values-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.apb-value-tab {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: var(--apb-ivory);
+  text-align: left;
+  font: inherit;
+  color: var(--apb-ink);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.apb-value-tab:hover {
+  border-color: var(--apb-navy);
+}
+.apb-value-tab.is-active {
+  border-color: var(--apb-navy);
+  background: var(--apb-navy);
+  color: #fff;
+  box-shadow: 0 8px 20px rgb(24 39 73 / 18%);
+}
+.apb-value-tab-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.apb-value-tab-top span {
+  color: var(--apb-orange-ink);
+}
+.apb-value-tab.is-active .apb-value-tab-top span {
+  color: #ffd3c8;
+}
+.apb-value-tab strong {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.apb-value-tab p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--apb-muted);
+}
+.apb-value-tab.is-active p {
+  color: rgb(255 255 255 / 84%);
+}
+.apb-workcode-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.apb-workcode-toolbar strong {
+  color: var(--apb-navy);
+  font-size: 0.94rem;
+}
+.apb-workcode-groups {
+  display: grid;
+  gap: 16px;
+}
+.apb-workcode-group h3 {
+  margin: 0 0 10px;
+  color: var(--apb-navy);
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+.apb-workcode-group h3 span {
+  color: var(--apb-muted);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.apb-workcode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.apb-workcode-grid li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--apb-line);
+  border-radius: 12px;
+  background: #fff;
+}
+.apb-workcode-grid li > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--apb-sand);
+  color: var(--apb-navy);
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.apb-workcode-grid strong {
+  display: block;
+  color: var(--apb-navy);
+  font-size: 0.88rem;
+  margin-bottom: 2px;
+}
+.apb-workcode-grid p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.81rem;
+  line-height: 1.48;
+}
+
+/* Affiliate Air Premia Labs */
+.apb-affiliate-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 14px;
+  padding: 16px 20px;
+  border: 1px solid var(--apb-line);
+  border-radius: 16px;
+  background: var(--apb-ivory);
+}
+.apb-affiliate-card h3 {
+  margin: 6px 0 4px;
+  color: var(--apb-navy);
+  font-size: 1rem;
+  font-weight: 800;
+}
+.apb-affiliate-card p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  max-width: 56em;
+}
+
+/* HR Team Work Areas + Collaboration Matrix */
+.apb-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.apb-tag-list li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--apb-line);
+  background: #fff;
+  color: var(--apb-navy);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.apb-collab-matrix {
+  margin-top: 18px;
+}
+.apb-collab-matrix header {
+  margin-bottom: 12px;
+}
+.apb-collab-matrix h3 {
+  margin: 0 0 4px;
+  color: var(--apb-navy);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.apb-collab-matrix header p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.86rem;
+}
+.apb-collab-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.apb-collab-list > div {
+  padding: 12px 14px;
+  border: 1px solid var(--apb-line);
+  border-radius: 12px;
+  background: var(--apb-ivory);
+}
+.apb-collab-list dt {
+  color: var(--apb-navy);
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+.apb-collab-list dd {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 2px;
+}
+.apb-collab-list dd strong {
+  color: var(--apb-ink);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.apb-collab-list dd span {
+  color: var(--apb-muted);
+  font-size: 0.76rem;
+}
+
+/* Work Tools Grid */
+.apb-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.apb-tools-grid li {
+  padding: 14px 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: var(--apb-ivory);
+}
+.apb-tool-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.apb-tool-top strong {
+  color: var(--apb-navy);
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+.apb-tools-grid p {
+  margin: 0;
+  color: var(--apb-muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+/* Step 4: Privacy Banner & Synthetic Document Selector */
+.apb-privacy-banner {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #f0d7cf;
+  border-left: 4px solid var(--apb-orange);
+  border-radius: 12px;
+  background: #fff6f3;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.apb-privacy-banner strong {
+  color: var(--apb-orange-ink);
+}
+.apb-doc-linked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--apb-line);
+  border-radius: 14px;
+  background: var(--apb-ivory);
+  margin-bottom: 10px;
+}
+.apb-doc-linked strong {
+  display: block;
+  color: var(--apb-navy);
+  font-size: 0.94rem;
+}
+.apb-doc-linked span {
+  color: var(--apb-muted);
+  font-size: 0.82rem;
+}
+.apb-privacy-note {
+  margin: 0 0 10px;
+  color: var(--apb-orange-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.apb-synth-picker {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.apb-synth-picker legend {
+  color: var(--apb-navy);
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.apb-synth-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--apb-line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.apb-synth-option.is-selected {
+  border-color: var(--apb-navy);
+  background: #f5f8ff;
+}
+.apb-synth-option input {
+  margin-top: 3px;
+  accent-color: var(--apb-navy);
+}
+.apb-synth-option strong {
+  display: block;
+  color: var(--apb-navy);
+  font-size: 0.86rem;
+}
+.apb-synth-option small {
+  color: var(--apb-muted);
+  font-size: 0.76rem;
+}
+
+/* Step 5: Arrival Links & Initial Expectations */
+.apb-arrival-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.apb-expectations-card {
+  margin-top: 4px;
+}
+.apb-expectations-card h2 {
+  margin: 0 0 6px;
+  color: var(--apb-navy);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.apb-expectations-card header p {
+  margin: 0 0 14px;
+  color: var(--apb-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+.apb-expectations-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.apb-expectations-list li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--apb-line);
+  border-radius: 12px;
+  background: var(--apb-ivory);
+}
+.apb-expectations-list span {
+  color: var(--apb-orange-ink);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.apb-expectations-list strong {
+  color: var(--apb-navy);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+/* Step 6: Kit items & Address privacy row */
+.apb-kit-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.apb-kit-items li {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--apb-sand);
+  color: var(--apb-navy);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.apb-address-privacy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--apb-ivory);
+  border: 1px solid var(--apb-line);
+}
+
+@media (max-width: 1024px) {
+  .apb-facts-grid,
+  .apb-hsc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .apb-kpi-strip,
+  .apb-expectations-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .apb-duty-groups,
+  .apb-benefits-grid,
+  .apb-values-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .apb-facts-grid,
+  .apb-hsc-grid,
+  .apb-kpi-strip,
+  .apb-workcode-grid,
+  .apb-collab-list,
+  .apb-tools-grid,
+  .apb-expectations-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .apb-video-caption-head {
+    flex-direction: column;
+  }
+}
