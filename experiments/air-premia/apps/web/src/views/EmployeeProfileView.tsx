@@ -61,7 +61,7 @@ export function EmployeeProfileView() {
           </strong>
         </div>
         <div>
-          <span>완료한 학습 · OJT</span>
+          <span>완료한 온보딩 활동</span>
           <strong>
             {prog.completedTotal} / {prog.totalCount}건
           </strong>
@@ -83,7 +83,7 @@ export function EmployeeProfileView() {
       {/* Completions Table */}
       <section className="pb-block">
         <div className="pb-block-head">
-          <h2>나의 학습 및 OJT 이수 기록</h2>
+          <h2>나의 온보딩 이수 기록</h2>
           <p>
             온보딩 여정 지도와 2.5D 가상 오피스에서 완료한 모든 활동이 통합
             기록됩니다.

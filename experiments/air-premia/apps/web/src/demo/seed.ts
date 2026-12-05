@@ -3,7 +3,6 @@ import type {
   DemoState,
   JourneyActivity,
   LearningContent,
-  OjtCatalogEntry,
   OnboardingCohort,
   OnboardingProgram,
   PreboardingConfig,
@@ -30,11 +29,11 @@ export const SYNTHETIC_SOURCES: SyntheticSource[] = [
       "입사 서류·처우·개인정보는 HR 전용 경로로만 제출하며 교육 콘텐츠나 외부 도구에 고객·직원 개인정보를 포함하지 않습니다.",
   },
   {
-    id: "src-ojt-ops",
-    title: "온보딩 요청 접수 및 업무 인계 표준",
+    id: "src-onboarding-guide",
+    title: "2026 에어프레미아 신규 입사자 온보딩 안내",
     classification: "approved_education",
     excerpt:
-      "모호한 요청은 목적·산출물·기한·담당을 확인한 뒤 착수하고, 인계 시에는 최종본·남은 과제·수신 확인을 함께 남깁니다.",
+      "신규 입사자가 첫 달 동안 숙지해야 할 사내 정보 취급 원칙, 문서 공유 기준 및 초기 적응 정리 가이드입니다.",
   },
 ];
 
@@ -214,7 +213,7 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
     {
       floor: "4층",
       title: "인사 · 교육 공간",
-      places: "인사팀 · 공통 교육 및 OJT 공간 · 총무·IT 지원",
+      places: "인사팀 · 공통 교육 공간 · 총무·IT 지원",
     },
     {
       floor: "3층",
@@ -379,177 +378,6 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
     "에어프레미아에서의 첫 시작을 기념하는 웰컴 키트를 준비했어요. 원하는 수령 방식을 선택해 주세요.",
 };
 
-export const INITIAL_OJT_CATALOG: OjtCatalogEntry[] = [
-  {
-    code: "OJT-01",
-    title: "모호한 요청 접수",
-    phase1Target: true,
-    linkedContentId: "cnt-ojt-01",
-  },
-  {
-    code: "OJT-02",
-    title: "담당 부서와 담당자 찾기",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-03",
-    title: "최신 규정과 양식 찾기",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-04",
-    title: "메신저에 맞는 질문 작성",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-05",
-    title: "업무 메일과 회신",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-06",
-    title: "우선순위와 일정 조정",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-07",
-    title: "회의 일정 잡기",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-08",
-    title: "회의 안건 사전 공유",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-09",
-    title: "회의록과 후속 작업",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-10",
-    title: "사내 공지 작성",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-11",
-    title: "한 페이지 보고서",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-12",
-    title: "표와 응답 취합",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-13",
-    title: "설문과 참석 조사",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-14",
-    title: "중간 진행 보고",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-15",
-    title: "지연과 문제 조기 공유",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-16",
-    title: "검토 요청과 피드백 반영",
-    phase1Target: true,
-    linkedContentId: "cnt-ojt-16",
-  },
-  {
-    code: "OJT-17",
-    title: "내부 문서 공유와 권한",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-18",
-    title: "외부 자료 공유 요청",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-19",
-    title: "오발송과 보안 이슈 공유",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-20",
-    title: "전자결재 올리기",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-21",
-    title: "비용 정산 반려 보완",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-22",
-    title: "휴가·외근·출장 신청",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-23",
-    title: "다른 팀에 협조 요청",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-24",
-    title: "대체 담당자와 결정권자 확인",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-25",
-    title: "서로 다른 규칙과 의견 조율",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-26",
-    title: "존중과 고충 지원 경로",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-  {
-    code: "OJT-27",
-    title: "업무 인계와 수신 확인",
-    phase1Target: true,
-    linkedContentId: "cnt-ojt-27",
-  },
-  {
-    code: "OJT-28",
-    title: "업무 종료와 기록 보관",
-    phase1Target: false,
-    linkedContentId: null,
-  },
-];
-
 export const INITIAL_CONTENTS: LearningContent[] = [
   {
     id: "cnt-welcome",
@@ -643,74 +471,64 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     updatedAt: "2026-11-29 09:10",
   },
   {
-    id: "cnt-ojt-01",
-    title: "OJT-01 · 모호한 요청 접수",
-    kind: "C",
-    ojtCode: "OJT-01",
-    sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
+    id: "cnt-security-basics",
+    title: "사내 정보보안 및 문서 공유 기준",
+    kind: "A",
+    sourceId: "src-security",
+    sourceTitle: "사내 문서 공유 및 보안 수칙 가이드",
     generatedByMockAi: false,
     status: "published",
     version: 1,
     editRevision: 1,
     summaryCards: [
-      "박도현 사수의 메신저 요청: “이번 주 금요일까지 신규 캠페인 관련 자료를 정리해 주세요.” (목적·결과물 형태·상세 범위 누락)",
+      "개인정보·인사 서류·내부 정책 문서는 승인된 사내 경로에서만 공유하고 외부 메신저에 입력하지 않습니다.",
+      "공용 문서 공유 시 최소 권한 원칙에 따라 열람·편집 대상을 먼저 확인합니다.",
     ],
     steps: [
       {
-        id: "ojt01-s1",
+        id: "sec-s1",
         prompt:
-          "1단계 · 요청 해석: 목적과 산출물 형태가 비어 있는 요청을 받았을 때 첫 행동은 무엇일까요?",
+          "1단계 · 정보 취급 원칙: 사내 인사 안내 문서와 구성원 연락처가 함께 있는 파일을 공유해야 할 때 올바른 행동은 무엇일까요?",
         contextCard:
-          "참고 자료 · 팀 공유 폴더(신규 캠페인 초안 v1)와 금요일 주간 리뷰 일정만 확인되는 상태",
-        requesterReply:
-          "박도현 사수 회신: “좋은 질문이에요! 팀 주간 리뷰용 1페이지 요약본이 필요하고, 목요일 오후 3시까지 초안을 먼저 공유해 주세요.”",
+          "사내 정보보안 기본 수칙 · 개인정보 분리 및 승인된 경로 이용 기준",
         choices: [
           {
-            id: "start-guess",
-            label: "네! 공유 폴더를 확인하고 바로 정리하겠습니다.",
+            id: "sec-external",
+            label: "빠른 확인을 위해 외부 개인 메신저에 파일 전체를 업로드한다.",
             correct: false,
             feedback:
-              "확인 없이 추측해 시작하면 산출물 형식과 중간 검토 시점이 어긋날 수 있어요. 먼저 사용 목적과 결과물 형태를 확인해 보세요.",
+              "외부 메신저로 사내 문서나 개인정보를 전송하면 유출 위험이 커집니다. 승인된 사내 협업 경로를 사용해 주세요.",
           },
           {
-            id: "ask-clarify",
+            id: "sec-separate",
             label:
-              "자료의 사용 목적과 필요한 결과물의 형태를 먼저 확인해도 될까요?",
+              "공용 안내 내용만 분리해 사내 협업 공간에 공유하고, 개인정보는 권한이 있는 전용 경로에서만 다룬다.",
             correct: true,
             feedback:
-              "확인 질문이 정확했습니다! 사수로부터 구체적 목적·산출물·중간 기한을 회신받았습니다.",
-          },
-          {
-            id: "ask-vague",
-            label: "어떤 자료를 정리하면 될까요?",
-            correct: false,
-            feedback:
-              "자료 위치만 묻기보다는 사용 목적, 필요한 결과물 형태, 중간 공유 시점을 함께 확인해야 재작업을 줄일 수 있어요.",
+              "정확합니다! 공용 정보와 개인정보를 분리해 승인된 경로로 공유하는 것이 기본 원칙입니다.",
           },
         ],
       },
       {
-        id: "ojt01-s2",
+        id: "sec-s2",
         prompt:
-          "2단계 · 합의 회신: 사수가 알려준 조건을 어떻게 회신하고 착수할까요?",
-        contextCard:
-          "확인된 조건 · 팀 주간 리뷰용 1페이지 요약본 · 목요일 15:00 초안 공유",
+          "2단계 · 공유 권한 확인: 팀 공유 폴더의 문서를 다른 부서 담당자에게 전달할 때 가장 안전한 방식은 무엇일까요?",
+        contextCard: "사내 문서 공유 권한 설정 · 최소 권한 원칙",
         choices: [
           {
-            id: "reply-confirmed",
+            id: "sec-min-scope",
             label:
-              "‘주간 리뷰용 1페이지 요약본, 목요일 15시 초안 공유’로 요약 확인 후 착수를 회신한다",
+              "확인이 필요한 담당자에게만 읽기 권한을 부여하고 공유 범위와 목적을 함께 남긴다.",
             correct: true,
             feedback:
-              "완벽합니다! 확인된 목적·산출물·기한으로 합의를 완료해 OJT-01을 이수했습니다.",
+              "완벽합니다! 최소 권한 원칙과 공유 목적 기록으로 정보보안 기준을 준수했습니다.",
           },
           {
-            id: "reply-friday",
-            label: "금요일 오전 최종본 전달로 임의 변경해 회신한다",
+            id: "sec-open-all",
+            label: "링크가 있는 모든 사용자가 편집할 수 있도록 전체 공개로 전환한다.",
             correct: false,
             feedback:
-              "요청자가 지정한 중간 공유 기한·형태를 임의로 바꾸면 안 됩니다. 확인된 내용을 다시 확인하세요.",
+              "불필요한 전체 공개·편집 권한은 의도치 않은 수정이나 유출로 이어질 수 있습니다. 다시 선택해 보세요.",
           },
         ],
       },
@@ -718,129 +536,39 @@ export const INITIAL_CONTENTS: LearningContent[] = [
     updatedAt: "2026-11-29 09:20",
   },
   {
-    id: "cnt-ojt-16",
-    title: "OJT-16 · 검토 요청과 피드백 반영",
+    id: "cnt-onboarding-wrapup",
+    title: "첫 달 온보딩 정리 및 적응 회고",
     kind: "B",
-    ojtCode: "OJT-16",
-    sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
+    sourceId: "src-onboarding-guide",
+    sourceTitle: "2026 에어프레미아 신규 입사자 온보딩 안내",
     generatedByMockAi: false,
     status: "published",
     version: 1,
     editRevision: 1,
     summaryCards: [
-      "사내 행사 공지 v1(09:00 표기) → 확정 일정 09:30, 박도현 사수 의견: ‘시간은 확정 일정으로, 장소는 재확인 필요’",
+      "첫 달 온보딩을 마치며 이해한 팀 목표, 협업 채널, 추가 확인이 필요한 질문을 한 페이지로 정리합니다.",
     ],
     steps: [
       {
-        id: "ojt16-s1",
+        id: "wrap-s1",
         prompt:
-          "1단계 · 검토 요청: 검토자에게 초안을 보낼 때 어떤 정보를 함께 제시할까요?",
-        contextCard: "v1·v2 비교본과 처리 대상 의견 2건",
+          "1단계 · 초기 적응 점검: 입사 첫 달 회고에서 팀 리더·사수와 함께 정리하면 가장 도움이 되는 내용은 무엇일까요?",
+        contextCard: "첫 달 온보딩 마무리 · 역할 이해 및 지원 요청 정리",
         choices: [
           {
-            id: "scoped-review",
+            id: "wrap-structured",
             label:
-              "v1 문서와 함께 검토 범위(시간·장소) 및 응답 희망 시점을 명시해 요청한다",
+              "익힌 핵심 업무 기준, 스스로 수행할 수 있는 항목, 추가로 확인이 필요한 질문을 나눠 공유한다.",
             correct: true,
             feedback:
-              "좋습니다! 검토 범위와 시점을 명시하면 피드백 왕복을 줄일 수 있습니다.",
+              "정확합니다! 파악된 기준과 추가 지원이 필요한 영역을 분리해 공유하면 다음 적응 계획을 세우기 좋습니다.",
           },
           {
-            id: "vague-review",
-            label: "“확인 부탁드립니다” 한 줄만 남기고 파일을 보낸다",
+            id: "wrap-vague",
+            label: "별도 기록 없이 구두로만 “적응 완료했습니다”라고 전달한다.",
             correct: false,
             feedback:
-              "검토 초점이 모호합니다. 확인할 항목과 응답 시점을 좁혀 요청해 보세요.",
-          },
-        ],
-      },
-      {
-        id: "ojt16-s2",
-        prompt:
-          "2단계 · 수정·재보고: 장소는 아직 미확정이고 시작 시각만 09:30으로 확정되었습니다. 어떻게 보고할까요?",
-        contextCard: "수정본 v2 작성 중 · 확정 시각 09:30 / 장소 확인 대기",
-        choices: [
-          {
-            id: "report-v2-pending",
-            label:
-              "v2에 09:30 확정 일정만 반영하고, 장소는 ‘확인 대기’ 미결로 표시해 최신본을 전달한다",
-            correct: true,
-            feedback:
-              "정확합니다! 최신본(v2)과 미확정 사항을 분리 보고해 OJT-16을 이수했습니다.",
-          },
-          {
-            id: "report-v1-guess",
-            label:
-              "구버전 v1을 다시 보내거나 미확정 장소를 임의로 채워 보고한다",
-            correct: false,
-            feedback:
-              "구버전 전달 및 근거 없는 확정은 오류를 유발합니다. 다시 선택해 주세요.",
-          },
-        ],
-      },
-    ],
-    updatedAt: "2026-11-29 09:25",
-  },
-  {
-    id: "cnt-ojt-27",
-    title: "OJT-27 · 업무 인계와 수신 확인",
-    kind: "C",
-    ojtCode: "OJT-27",
-    sourceId: "src-ojt-ops",
-    sourceTitle: "온보딩 요청 접수 및 업무 인계 표준",
-    generatedByMockAi: false,
-    status: "published",
-    version: 1,
-    editRevision: 1,
-    summaryCards: [
-      "신규 입사 준비 문서 v3 완성, 단 ‘장소 확인’은 윤하늘 매니저가 익일 오전까지 후속 진행 필요",
-    ],
-    steps: [
-      {
-        id: "ojt27-s1",
-        prompt:
-          "1단계 · 최종 인계: 윤하늘 매니저에게 업무를 넘길 때 무엇을 포함해야 할까요?",
-        contextCard: "문서 v3 + 남은 업무(장소 확인 · 익일 오전 기한)",
-        requesterReply:
-          "윤하늘 매니저 회신: “v3 최종본과 익일 오전 장소 확인 일정 확인했습니다. 인수 완료할게요!”",
-        choices: [
-          {
-            id: "handoff-full",
-            label:
-              "v3 최종본, 목적, 기한과 남은 ‘장소 확인(익일 오전)’ 항목을 함께 인계한다",
-            correct: true,
-            feedback: "최종본과 남은 책임이 명확히 전달되었습니다.",
-          },
-          {
-            id: "handoff-link-only",
-            label: "구버전 링크나 파일만 공유 드라이브에 저장해 두고 종료한다",
-            correct: false,
-            feedback:
-              "단순 저장·공유만으로는 인계가 완료되지 않습니다. 다시 선택해 주세요.",
-          },
-        ],
-      },
-      {
-        id: "ojt27-s2",
-        prompt:
-          "2단계 · 수신 확인: 전송 완료 표시만 떴을 때 인계를 마무리하는 올바른 기준은?",
-        contextCard: "수신 담당자가 남은 책임과 기한을 이해했는지 최종 점검",
-        choices: [
-          {
-            id: "confirm-ack",
-            label:
-              "수신 담당자가 담당·기한을 이해했다는 명시적 수신 확인 회신을 확인하고 마친다",
-            correct: true,
-            feedback:
-              "정확합니다! 단순 전송과 수신 확인을 구분해 OJT-27을 완료했습니다.",
-          },
-          {
-            id: "sent-only",
-            label: "발송됨 표시만 확인하고 바로 완료 처리한다",
-            correct: false,
-            feedback:
-              "발송 상태만으로는 상대방의 인수 확인을 보장할 수 없습니다. 다시 선택하세요.",
+              "구체적인 기록과 질문이 있어야 팀 리더와 사수가 필요한 지원을 제때 제공할 수 있어요.",
           },
         ],
       },
@@ -953,43 +681,41 @@ export const INITIAL_JOURNEY_V1_ACTIVITIES: JourneyActivity[] = [
     id: "act-3",
     stageId: "week1",
     stageKey: "stg-day3",
-    contentId: "cnt-ojt-01",
-    title: "OJT-01 · 모호한 요청 접수",
-    kind: "C",
-    ojtCode: "OJT-01",
+    contentId: "cnt-security-basics",
+    title: "사내 정보보안 및 문서 공유 기준",
+    kind: "A",
     required: true,
     zoneId: "ops-board",
-    activityType: "ojt_mission",
+    activityType: "online_learning",
     deliveryMode: "online",
     dayOffset: 2,
     startTime: "14:00",
-    durationMinutes: 40,
+    durationMinutes: 30,
     ownerName: "박도현 사수",
-    locationLabel: "프로젝트룸 · 요청 보드",
-    completionPolicy: "ojt_pass",
+    locationLabel: "온라인 학습실 · 프로젝트룸",
+    completionPolicy: "learning_pass",
     description:
-      "박도현 사수의 실무 요청을 해석하고 목적·산출물·중간 일정을 합의하는 실무 OJT입니다.",
+      "신규 입사자가 반드시 숙지해야 할 사내 정보 취급 원칙과 문서 공유 기준을 학습합니다.",
   },
   {
     id: "act-4",
     stageId: "month1",
     stageKey: "stg-month1",
-    contentId: "cnt-ojt-27",
-    title: "OJT-27 · 업무 인계와 수신 확인",
-    kind: "C",
-    ojtCode: "OJT-27",
+    contentId: "cnt-onboarding-wrapup",
+    title: "첫 달 온보딩 정리 및 적응 회고",
+    kind: "B",
     required: false,
     zoneId: "handoff-lounge",
-    activityType: "ojt_mission",
-    deliveryMode: "online",
+    activityType: "project_task",
+    deliveryMode: "hybrid",
     dayOffset: 14,
     startTime: "15:00",
     durationMinutes: 40,
     ownerName: "윤하늘 버디",
     locationLabel: "교육 라운지 · 회의실",
-    completionPolicy: "ojt_pass",
+    completionPolicy: "admin_review",
     description:
-      "최종본과 남은 과제를 정리해 다음 담당자의 명시적 수신 확인까지 마무리하는 OJT입니다.",
+      "첫 달 온보딩 내용과 추가 확인이 필요한 질문을 정리해 담당자와 회고를 마무리합니다.",
   },
 ];
 
@@ -1079,50 +805,47 @@ export const INITIAL_HYBRID_TEMPLATE_ACTIVITIES: JourneyActivity[] = [
     id: "hyb-5",
     stageId: "week1",
     stageKey: "stg-day3",
-    contentId: "cnt-ojt-01",
-    title: "OJT-01 · 모호한 요청 접수",
-    kind: "C",
-    ojtCode: "OJT-01",
+    contentId: "cnt-security-basics",
+    title: "사내 정보보안 및 문서 공유 기준",
+    kind: "A",
     required: true,
     zoneId: "ops-board",
-    activityType: "ojt_mission",
+    activityType: "online_learning",
     deliveryMode: "online",
     dayOffset: 2,
     startTime: "14:00",
-    durationMinutes: 40,
+    durationMinutes: 30,
     ownerName: "박도현 사수",
-    locationLabel: "프로젝트룸 · 요청 보드",
-    completionPolicy: "ojt_pass",
-    description: "실무 메신저 시뮬레이션으로 요청 해석과 합의 회신을 익힙니다.",
+    locationLabel: "온라인 학습실 · 프로젝트룸",
+    completionPolicy: "learning_pass",
+    description: "사내 정보 취급 원칙과 안전한 문서 공유 기준을 온라인으로 학습합니다.",
   },
   {
     id: "hyb-6",
     stageId: "month1",
     stageKey: "stg-week2",
-    contentId: "cnt-ojt-16",
-    title: "OJT-16 · 검토 요청과 피드백 반영",
+    contentId: "cnt-collab",
+    title: "유관 부서 협업 기준 점검",
     kind: "B",
-    ojtCode: "OJT-16",
     required: true,
     zoneId: "team-library",
-    activityType: "ojt_mission",
+    activityType: "online_learning",
     deliveryMode: "online",
     dayOffset: 7,
     startTime: "11:00",
-    durationMinutes: 35,
+    durationMinutes: 30,
     ownerName: "박도현 사수",
     locationLabel: "소속팀 업무 공간",
-    completionPolicy: "ojt_pass",
-    description: "초안 검토 요청과 확정/미결 항목 분리 보고를 연습합니다.",
+    completionPolicy: "learning_pass",
+    description: "팀 공유 보드 기반 일정 공유와 유관 부서 협업 원칙을 점검합니다.",
   },
   {
     id: "hyb-7",
     stageId: "month1",
     stageKey: "stg-month1",
-    contentId: "cnt-ojt-27",
+    contentId: "cnt-onboarding-wrapup",
     title: "첫 달 적응 미니 프로젝트 정리",
-    kind: "C",
-    ojtCode: "OJT-27",
+    kind: "B",
     required: false,
     zoneId: "handoff-lounge",
     activityType: "project_task",
@@ -1151,7 +874,6 @@ export function createInitialVirtualSpaceRooms(): Record<
         "에어프레미아의 일하는 방식과 온보딩 시작 안내를 확인할 수 있는 메인 리셉션 공간입니다.",
       npcName: "안내 리셉션 데스크",
       linkedContentId: "cnt-welcome",
-      linkedOjtCode: null,
       guideMessage:
         "첫 출근 날 로비 데스크에서 출입증과 웰컴 키트를 수령하고 온보딩을 시작해요.",
       visible: true,
@@ -1164,7 +886,6 @@ export function createInitialVirtualSpaceRooms(): Record<
         "입사 서류, 장비 지급, 전자근로계약 등 온보딩 행정 문의를 지원하는 전용 오피스입니다.",
       npcName: "정민호 매니저 (인사 담당자)",
       linkedContentId: null,
-      linkedOjtCode: null,
       guideMessage:
         "피플팀 정민호 매니저가 입사 첫 달 적응과 행정 절차를 전담 지원해요.",
       visible: true,
@@ -1174,12 +895,11 @@ export function createInitialVirtualSpaceRooms(): Record<
       label: "소속팀 업무 공간",
       shortTag: "팀 공간",
       detail:
-        "팀의 협업 방식과 문서 검토·피드백 반영 등 실무 협업 미션을 진행하는 업무 공간입니다.",
+        "팀의 협업 방식과 문서 공유·피드백 기준을 익히는 소속팀 업무 공간입니다.",
       npcName: "서유진 팀장",
       linkedContentId: "cnt-collab",
-      linkedOjtCode: "OJT-16",
       guideMessage:
-        "서유진 팀장과 함께 공유 보드 기반 협업 기준과 검토 요청 방식을 확인해 보세요.",
+        "서유진 팀장과 함께 공유 보드 기반 협업 기준과 소통 방식을 확인해 보세요.",
       visible: true,
     },
     "break-lounge": {
@@ -1190,7 +910,6 @@ export function createInitialVirtualSpaceRooms(): Record<
         "동료들과 가볍게 커피를 나누며 팀 문화를 익히는 편안한 라운지 공간입니다.",
       npcName: "윤하늘 매니저 (버디)",
       linkedContentId: null,
-      linkedOjtCode: null,
       guideMessage:
         "버디 윤하늘 매니저와 웰컴 커피챗을 나누며 사내 생활 팁을 편하게 물어보세요.",
       visible: true,
@@ -1200,12 +919,11 @@ export function createInitialVirtualSpaceRooms(): Record<
       label: "프로젝트룸 · 요청 보드",
       shortTag: "프로젝트룸",
       detail:
-        "모호한 요청 접수(OJT-01) 등 실제 업무 요청을 해석하고 합의하는 유리 벽면 프로젝트룸입니다.",
+        "사내 정보보안·문서 공유 기준 등 공통 온보딩 학습과 협업을 진행하는 유리 벽면 프로젝트룸입니다.",
       npcName: "박도현 사수",
-      linkedContentId: "cnt-ojt-01",
-      linkedOjtCode: "OJT-01",
+      linkedContentId: "cnt-security-basics",
       guideMessage:
-        "프로젝트룸에서 박도현 사수와 함께 첫 실무 업무 요청 대응(OJT-01)을 경험해 보세요.",
+        "프로젝트룸에서 박도현 사수와 함께 사내 정보보안 및 문서 공유 기준을 확인해 보세요.",
       visible: true,
     },
     "handoff-lounge": {
@@ -1213,12 +931,11 @@ export function createInitialVirtualSpaceRooms(): Record<
       label: "교육 라운지 · 회의실",
       shortTag: "교육 라운지",
       detail:
-        "업무 인계와 수신 확인(OJT-27) 및 심화 온보딩 세션을 진행하는 대형 회의 공간입니다.",
+        "첫 달 온보딩 정리·회고 및 심화 공통교육 세션을 진행하는 대형 회의 공간입니다.",
       npcName: "윤하늘 매니저 (버디)",
-      linkedContentId: "cnt-ojt-27",
-      linkedOjtCode: "OJT-27",
+      linkedContentId: "cnt-onboarding-wrapup",
       guideMessage:
-        "업무 인계 시 최종본·남은 과제·수신 확인을 함께 남기는 표준 절차를 익혀 보세요.",
+        "첫 달 온보딩 회고에서 익힌 기준과 추가 확인 사항을 정리해 공유해 보세요.",
       visible: true,
     },
   };
@@ -1317,15 +1034,15 @@ export function createInitialAuditoriumCourses(): Record<
           id: "aud-s5",
           code: "SESSION 05",
           title: "앞으로의 온보딩 여정",
-          subtitle: "소속팀 동료 · 가상 오피스 · 실무 OJT 연결",
+          subtitle: "소속팀 동료 · 가상 오피스 · 온보딩 활동 연결",
           format: "slides",
           headline: "함께할 팀 동료와 앞으로의 온보딩 여정",
           leadCopy:
-            "공통교육이 끝나면 2.5D 가상 오피스의 소속팀 공간과 프로젝트룸에서 동료들과 실무 OJT를 이어가게 됩니다.",
+            "공통교육이 끝나면 2.5D 가상 오피스의 소속팀 공간과 프로젝트룸에서 동료들과 온보딩 활동을 이어가게 됩니다.",
           bullets: [
             "공통교육 실습 · 탑승 수속, 탑승구 변경, 이동 지원, 수하물 문의에서 올바른 안내 고르기",
             "가상 운항정보판 · 확정된 탑승구와 확인 중인 출발 시각을 구분해 교대 인계 메모 작성",
-            "공통 OJT · 요청 내용 확인과 후속 담당자의 수신 확인을 배정된 과제에서 연습",
+            "온보딩 정리 · 사내 정보보안·문서 공유 기준과 첫 달 적응 회고 완료",
           ],
           linkedContentId: "cnt-welcome",
           required: false,
@@ -1462,7 +1179,7 @@ export function createInitialPrograms(
       id: "prog-standard",
       name: "신규 입사자 표준 온보딩",
       description:
-        "에어프레미아 전사 신규 입사자를 위한 기본 온보딩 프로그램입니다. 대강의장 환영식, 팀장·버디 미팅, 가상 오피스 탐험, 실무 OJT로 구성됩니다.",
+        "에어프레미아 전사 신규 입사자를 위한 기본 온보딩 프로그램입니다. 대강의장 환영식, 팀장·버디 미팅, 가상 오피스 탐험, 공통 온라인 교육으로 구성됩니다.",
       stages: cloneStages(),
       draftActivities: stdActs,
       dirty: false,
@@ -1475,7 +1192,7 @@ export function createInitialPrograms(
       id: "prog-hybrid",
       name: "에어프레미아 하이브리드 5일 온보딩",
       description:
-        "온라인(가상 대강의장·오피스·OJT)과 오프라인(팀장·버디 미팅·집합 워크숍)을 통합 운영하는 5일 예시 커리큘럼입니다.",
+        "온라인(가상 대강의장·오피스·공통교육)과 오프라인(팀장·버디 미팅·집합 워크숍)을 통합 운영하는 5일 예시 커리큘럼입니다.",
       stages: cloneStages(),
       draftActivities: INITIAL_HYBRID_TEMPLATE_ACTIVITIES.map((a) => ({
         ...a,
@@ -1509,26 +1226,26 @@ export function createInitialCohorts(
       roleAddons: [
         {
           department: "공항 여객서비스",
-          extraContentId: "cnt-ojt-16",
-          extraActivityTitle: "OJT-16 · 운영 보고서 검토와 피드백 반영",
+          extraContentId: "cnt-security-basics",
+          extraActivityTitle: "공항 현장 고객정보 보호 및 문서 공유 기준",
           extraZoneId: "team-library",
         },
         {
           department: "운영센터(OCC)",
-          extraContentId: "cnt-ojt-16",
-          extraActivityTitle: "OJT-16 · 코드·문서 검토 요청과 피드백 반영",
+          extraContentId: "cnt-security-basics",
+          extraActivityTitle: "운항 문서 공유 및 보안 수칙 확인",
           extraZoneId: "ops-board",
         },
         {
           department: "화물사업",
-          extraContentId: "cnt-ojt-27",
-          extraActivityTitle: "OJT-27 · 분석 리포트 인계와 수신 확인",
+          extraContentId: "cnt-onboarding-wrapup",
+          extraActivityTitle: "화물사업 초기 적응 및 회고 정리",
           extraZoneId: "handoff-lounge",
         },
         {
-          department: "피플팀",
-          extraContentId: "cnt-ojt-27",
-          extraActivityTitle: "OJT-27 · 운영 업무 인계와 수신 확인",
+          department: "인사팀",
+          extraContentId: "cnt-onboarding-wrapup",
+          extraActivityTitle: "인사팀 첫 달 온보딩 정리 및 회고",
           extraZoneId: "handoff-lounge",
         },
       ],
@@ -1608,7 +1325,6 @@ export function createInitialDemoState(): DemoState {
         choices: st.choices.map((ch) => ({ ...ch })),
       })),
     })),
-    ojtCatalog: INITIAL_OJT_CATALOG.map((o) => ({ ...o })),
     draftJourney: {
       version: 2,
       title: "신규 입사자 표준 온보딩 (편집 중)",

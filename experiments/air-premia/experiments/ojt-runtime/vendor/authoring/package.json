@@ -1,8 +1,0 @@
-{
-  "name": "gcs9-ojt-authoring-backend",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=24" },
-  "scripts": { "start": "node server.mjs", "test": "node --test" }
-}

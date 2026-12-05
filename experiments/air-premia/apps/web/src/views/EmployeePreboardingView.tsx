@@ -198,7 +198,7 @@ export function EmployeePreboardingView() {
             aria-label="합격 환영 안내"
           >
             <img
-              src="/ojt-brand/wing-at-sunrise.webp"
+              src="/brand/wing-at-sunrise.webp"
               alt=""
               width={1440}
               height={960}
@@ -1186,7 +1186,7 @@ export function EmployeePreboardingView() {
               <h2>첫 출근 온보딩으로 자연스럽게 이어가요</h2>
               <p>
                 {activeHire.offerAccepted
-                  ? "입사 전 준비를 마치면 온보딩 여정 지도와 2.5D 가상 오피스에서 우리 팀의 일하는 방식과 실무 OJT를 바로 체험할 수 있습니다."
+                  ? "입사 전 준비를 마치면 온보딩 여정 지도와 2.5D 가상 오피스에서 우리 팀의 일하는 방식과 온보딩 활동을 바로 체험할 수 있습니다."
                   : "온보딩 여정을 시작하려면 먼저 2단계 ‘입사 제안’에서 합류 수락을 완료해 주세요."}
               </p>
             </div>

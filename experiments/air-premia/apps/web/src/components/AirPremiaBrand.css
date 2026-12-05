@@ -1,0 +1,6 @@
+.air-brand-logo {
+  display: block;
+  width: clamp(108px, 16vw, 154px);
+  height: auto;
+  flex-shrink: 0;
+}

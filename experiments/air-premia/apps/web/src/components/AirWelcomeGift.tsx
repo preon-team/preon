@@ -12,7 +12,7 @@ const sampleDeliveryAddress: DeliveryAddress = {
   details: "4층 인사팀",
 };
 
-export const welcomeGiftPhoto = "/ojt-brand/air-premia-welcome-kit.jpg";
+export const welcomeGiftPhoto = "/brand/air-premia-welcome-kit.jpg";
 export const welcomeGiftAlt =
   "네이비 상자에 담긴 노트, 러기지 태그, 오렌지 사원증 스트랩과 탑승권형 환영 카드";
 

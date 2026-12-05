@@ -31,7 +31,7 @@ type Exchange = {
 };
 
 const starterTopics: GuideId[] = ["home", "documents", "assignment", "attendance"];
-const walkthroughTopics: GuideId[] = [...starterTopics, "journey", "report", "preboarding", "content", "ojt", "access", "service"];
+const walkthroughTopics: GuideId[] = [...starterTopics, "journey", "report", "preboarding", "content", "access", "service"];
 type Position = { x: number; y: number };
 type GuideDrag = { pointerId: number; start: Position; anchor: Position; moved: boolean };
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
@@ -254,7 +254,7 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
         const targets = schedule?.attendees.filter(({ hire, activity }) => {
           const version = schedule.assignedJourneyVersion;
           const attendance = version === null ? undefined : state.attendanceRecords[attendanceKey(hire.id, version, activity.id)];
-          return schedule.meta.completionPolicy === "admin_attendance" && !activity.ojtCode && !hire.completions[activity.id] &&
+          return schedule.meta.completionPolicy === "admin_attendance" && !hire.completions[activity.id] &&
             (!attendance || attendance.status === "pending") && state.adminOperations?.hires?.[hire.id]?.status !== "cancelled";
         }) ?? [];
         fact = { message: schedule ? targets.length ? "변경 안내 대상 " + targets.length + "명 · " + targets.map(({ hire }) => hire.name).join(", ")

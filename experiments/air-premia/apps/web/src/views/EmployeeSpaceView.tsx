@@ -4,7 +4,6 @@ import { GuideCharacter } from "../components/GuideCharacter";
 import { useGuide } from "../components/GuideContext";
 import { SpaceMap, type SpaceMapHandle } from "../components/SpaceMap";
 import { SpaceMissionModal } from "../components/SpaceMissionModal";
-import { opensOjtPractice } from "../ojt/integration";
 import {
   checkpointKey,
   contentKindLabel,
@@ -724,14 +723,7 @@ export function EmployeeSpaceView() {
                     state.learningCheckpoints[
                       checkpointKey(activeHire.id, act.id)
                     ];
-                  const isOjt = opensOjtPractice(
-                    act,
-                    state.contents.find(
-                      (content) => content.id === act.contentId,
-                    ),
-                  );
                   const hasCheckpoint =
-                    !isOjt &&
                     !done &&
                     Boolean(cp) &&
                     cp!.assignedJourneyVersion ===
@@ -757,31 +749,23 @@ export function EmployeeSpaceView() {
                       <h3>{act.title}</h3>
                       <p>
                         {stageLabel(act.stageId)} ·{" "}
-                        {isOjt ? "업무 실습" : contentKindLabel(act.kind)}
+                        {contentKindLabel(act.kind)}
                       </p>
                       <button
                         type="button"
                         data-mission-trigger={act.id}
                         onClick={() => {
                           setQuickMenuOpen(false);
-                          if (isOjt) {
-                            navigate(
-                              `/employee/learn/${encodeURIComponent(act.id)}?channel=space`,
-                            );
-                            return;
-                          }
                           restoreMissionFocusIdRef.current = act.id;
                           setActiveMissionId(act.id);
                         }}
                         className={`btn btn-sm ${done ? "btn-secondary" : "btn-primary"}`}
                       >
-                        {isOjt
-                          ? "OJT 실습 열기"
-                          : done
-                            ? "미션 복습하기"
-                            : hasCheckpoint
-                              ? "이 공간에서 이어서 진행 →"
-                              : "이 공간에서 미션 시작 →"}
+                        {done
+                          ? "미션 복습하기"
+                          : hasCheckpoint
+                            ? "이 공간에서 이어서 진행 →"
+                            : "이 공간에서 미션 시작 →"}
                       </button>
                     </div>
                   );
@@ -797,12 +781,6 @@ export function EmployeeSpaceView() {
         <SpaceMissionModal
           activityId={activeMission.id}
           contentKind={activeMission.kind}
-          isOjt={opensOjtPractice(
-            activeMission,
-            state.contents.find(
-              (content) => content.id === activeMission.contentId,
-            ),
-          )}
           roomLabel={activeMissionRoomLabel}
           onClose={() => setActiveMissionId(null)}
           onNavigateNextActivity={handleNavigateNextFromMission}

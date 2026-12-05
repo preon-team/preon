@@ -15,7 +15,7 @@ export function AdminSessionChange({ item, onSaved }: { item: OperationalSchedul
   const [noticeDraft, setNoticeDraft] = useState("");
   const targets = item.attendees.filter(({ hire, activity }) => {
     const record = item.assignedJourneyVersion === null ? undefined : state.attendanceRecords[attendanceKey(hire.id, item.assignedJourneyVersion, activity.id)];
-    return !activity.ojtCode && !hire.completions[activity.id] && (!record || record.status === "pending") &&
+    return !hire.completions[activity.id] && (!record || record.status === "pending") &&
       state.adminOperations?.hires?.[hire.id]?.status !== "cancelled";
   });
   const conflicts = editing ? findAdminScheduleConflicts(buildOperationalScheduleItems(state, null), item, proposal, targets.map(({ hire }) => hire.id)) : [];
@@ -43,7 +43,7 @@ export function AdminSessionChange({ item, onSaved }: { item: OperationalSchedul
           const version = latest.assignedJourneyVersion;
           const targets = latest.attendees.filter(({ hire, activity }) => {
             const record = state.attendanceRecords[attendanceKey(hire.id, version, activity.id)];
-            return !activity.ojtCode && !hire.completions[activity.id] && (!record || record.status === "pending") &&
+            return !hire.completions[activity.id] && (!record || record.status === "pending") &&
               state.adminOperations?.hires?.[hire.id]?.status !== "cancelled";
           });
           if (!targets.length) return { ok: false, message: "변경할 미확인 입사자가 없어요." };

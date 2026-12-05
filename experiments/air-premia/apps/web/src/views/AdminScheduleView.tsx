@@ -55,7 +55,6 @@ function renderToneIcon(type: ActivityType) {
   if (type === "office_explore") return <IconOffice size={13} />;
   if (type === "offline_training") return <IconBook size={13} />;
   if (type === "team_meeting") return <IconUsers size={13} />;
-  if (type === "ojt_mission") return <IconDocument size={13} />;
   if (type === "project_task") return <IconBuilder size={13} />;
   return <IconPlay size={13} />;
 }
@@ -75,7 +74,7 @@ export function AdminScheduleView() {
     target ? "all" : params.get("cohort") || (targetHire ? state.cohorts.find((group) => group.hireIds.includes(targetHire))?.id : undefined) || state.cohorts[0]?.id || "all",
   );
   const [typeFilter, setTypeFilter] = useState<
-    "all" | "online" | "offline" | "ojt"
+    "all" | "online" | "offline" | "project"
   >("all");
   const [selectedItemId, setSelectedItemId] = useState<string>("");
   const [checked, setChecked] = useState<{ item: string; ids: string[] }>({ item: "", ids: [] });
@@ -383,7 +382,7 @@ export function AdminScheduleView() {
                   ["all", "전체", ""],
                   ["online", "온라인 교육", "v4-badge-blue"],
                   ["offline", "오프라인 교육", "v4-badge-green"],
-                  ["ojt", "OJT · 프로젝트", "v4-badge-purple"],
+                  ["project", "과제 · 프로젝트", "v4-badge-purple"],
                 ] as const
               ).map(([key, label, tone]) => (
                 <button
@@ -630,13 +629,13 @@ export function AdminScheduleView() {
                   </strong>
                 </div>
 
-                {!selectedItem.isDraftOnly && !selectedItem.activity.ojtCode && selectedItem.meta.completionPolicy === "admin_attendance" &&
+                {!selectedItem.isDraftOnly && selectedItem.meta.completionPolicy === "admin_attendance" &&
                   <AdminSessionChange key={selectedItem.id} item={selectedItem} onSaved={() => {
                     if (target) setParams({}, { replace: true, preventScrollReset: true });
                     setSelectedItemId("");
                     setBatchStatus("교육 일정을 저장했어요. 운영 홈에서 변경 안내를 확인해 주세요.");
                   }} />}
-                {!selectedItem.isDraftOnly && !selectedItem.activity.ojtCode && <ul className="admin-schedule-notice-list">
+                {!selectedItem.isDraftOnly && <ul className="admin-schedule-notice-list">
                   {selectedItem.attendees.flatMap(({ hire }) => {
                     const notice = state.adminOperations?.hires?.[hire.id]?.notice;
                     if (!notice?.text.includes(selectedItem.activity.title)) return [];
@@ -916,7 +915,7 @@ export function AdminScheduleView() {
                       selectedItem.meta.completionPolicy,
                     ) && (
                       <div className="v4-hint-box">
-                        온라인 학습·가상 대강의장·실무 OJT는 출석 체크가 아닌
+                        온라인 학습·가상 대강의장·과제 활동은 출석 체크가 아닌
                         입사자의 학습 완료 조건 충족 시 자동으로 이수 기록이
                         반영됩니다.
                       </div>

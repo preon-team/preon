@@ -4,14 +4,11 @@ import { DemoErrorBoundary } from "./components/DemoErrorBoundary";
 import { DemoProvider, useDemo } from "./demo/store";
 import { AdminLayout } from "./layouts/AdminLayout";
 import { EmployeeLayout } from "./layouts/EmployeeLayout";
-import { EmployeeOjtInbox } from "./ojt/OjtEntry";
 import { AdminDashboardView } from "./views/AdminDashboardView";
 import { AdminDocumentsView } from "./views/AdminDocumentsView";
 import { AdminHiresView } from "./views/AdminHiresView";
 import { AdminJourneyView } from "./views/AdminJourneyView";
-import { AdminOjtView } from "./views/AdminOjtView";
 import { AdminPreboardingView } from "./views/AdminPreboardingView";
-import { AdminRoleOjtView } from "./views/AdminRoleOjtView";
 import { AdminScheduleView } from "./views/AdminScheduleView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminSpacesView } from "./views/AdminSpacesView";
@@ -26,7 +23,6 @@ import { EmployeePreboardingView } from "./views/AirTemplatePreboarding";
 import { EmployeeProfileView } from "./views/EmployeeProfileView";
 import { EmployeeAirportView } from "./views/EmployeeAirportView";
 import { EmployeeSpaceView } from "./views/EmployeeSpaceView";
-import { EmployeeWorkPracticeView } from "./views/EmployeeWorkPracticeView";
 import { PreviewRoleView } from "./views/PreviewRoleView";
 
 // Validate shared workspace contract binding at boot.
@@ -60,7 +56,7 @@ export function App() {
             <Route path="workbook/:station" element={<AirWorkbookView />} />
             <Route path="space" element={<EmployeeSpaceView />} />
             <Route path="space/airport" element={<EmployeeAirportView />} />
-            <Route path="practice/:system" element={<EmployeeWorkPracticeView />} />
+            <Route path="practice/:system" element={<Navigate to="/employee/journey" replace />} />
             <Route
               path="space/auditorium"
               element={<EmployeeAuditoriumView />}
@@ -70,7 +66,7 @@ export function App() {
               element={<EmployeeLearningView />}
             />
             <Route path="profile" element={<EmployeeProfileView />} />
-            <Route path="ojt" element={<EmployeeOjtInbox />} />
+            <Route path="ojt" element={<Navigate to="/employee/journey" replace />} />
             </Route>
           </Route>
 
@@ -84,8 +80,8 @@ export function App() {
             <Route path="studio" element={<AdminStudioView />} />
             <Route path="spaces" element={<AdminSpacesView />} />
             <Route path="schedule" element={<AdminScheduleView />} />
-            <Route path="ojt" element={<AdminOjtView />} />
-            <Route path="role-ojt" element={<AdminRoleOjtView />} />
+            <Route path="ojt" element={<Navigate to="/admin" replace />} />
+            <Route path="role-ojt" element={<Navigate to="/admin" replace />} />
             <Route path="settings" element={<AdminSettingsView />} />
           </Route>
 

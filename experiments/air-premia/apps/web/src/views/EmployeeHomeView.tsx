@@ -8,7 +8,6 @@ import {
   zoneLabel,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
-import { EmployeeOjtEntry } from "../ojt/OjtEntry";
 import { EmployeePreboardingView } from "./EmployeePreboardingView";
 
 export function EmployeeHomeView() {
@@ -73,7 +72,6 @@ export function EmployeeHomeView() {
                 2.5D 가상 오피스 탐험
               </Link>
             )}
-            <EmployeeOjtEntry hire={activeHire} contents={state.contents} />
             <Link to="/employee/preboarding" className="btn btn-ghost">
               입사 전 안내 다시 보기
             </Link>
@@ -110,7 +108,7 @@ export function EmployeeHomeView() {
         <Link to="/employee/journey" className="em-portal-feature">
           <div className="em-portal-visual">
             <img
-              src="/ojt-brand/wing-at-sunrise.webp"
+              src="/brand/wing-at-sunrise.webp"
               alt="온보딩 여정 지도 미리보기"
             />
           </div>
@@ -137,7 +135,7 @@ export function EmployeeHomeView() {
               <h2>에어프레미아 2.5D 가상 오피스 탐험</h2>
               <p>
                 로비·HR 오피스·팀 공간·프로젝트룸을 직접 걸어 다니며 동료들을
-                만나고 공간 속 실무 OJT 미션을 수행해 보세요.
+                만나고 공간 속 온보딩 활동을 수행해 보세요.
               </p>
               <span className="em-portal-link">가상 오피스 입장하기 →</span>
             </div>
@@ -149,7 +147,7 @@ export function EmployeeHomeView() {
               <h2>표준 여정 중심 온보딩</h2>
               <p>
                 현재 배정된 온보딩은 표준 여정 중심으로 구성되어 있어요. 모든
-                필수 교육과 OJT를 온보딩 여정 지도에서 바로 완료할 수 있습니다.
+                필수 교육을 온보딩 여정 지도에서 바로 완료할 수 있습니다.
               </p>
               <Link to="/employee/journey" className="em-portal-link">
                 여정 지도로 이동 →
@@ -190,9 +188,6 @@ export function EmployeeHomeView() {
                       >
                         {act.required ? "필수" : "선택"}
                       </span>
-                      {act.ojtCode && (
-                        <span className="pill pill-info">{act.ojtCode}</span>
-                      )}
                     </div>
                     <p>
                       {stageLabel(act.stageId)} · {zoneLabel(act.zoneId)}

@@ -8,7 +8,6 @@ import {
 import { AuditoriumSeatedView } from "../components/AuditoriumSeatedView";
 import { useGuide } from "../components/GuideContext";
 import { SpaceMissionModal } from "../components/SpaceMissionModal";
-import { isOjtActivity } from "../ojt/integration";
 import {
   buildAuditoriumSessions,
   encodeAuditoriumCheckpoint,
@@ -984,7 +983,6 @@ function AuditoriumRoom({ lessonPath }: { lessonPath: string }) {
         <SpaceMissionModal
           activityId={auditoriumActivity.id}
           contentKind={auditoriumActivity.kind}
-          isOjt={isOjtActivity(auditoriumActivity, auditoriumContent)}
           roomLabel={`가상 대강의장 (${assignedSeat.id})`}
           deferCompletion={!existingCompletion}
           onDeferredPass={handleDeferredPracticePass}

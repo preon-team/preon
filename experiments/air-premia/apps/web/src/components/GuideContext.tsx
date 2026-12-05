@@ -26,7 +26,6 @@ export interface LearningGuideBridge {
   stepIndex: number;
   totalSteps: number;
   completed: boolean;
-  ojtCode?: string | undefined;
   /** When true, mission runs inside the Virtual Office modal which hosts the unified Guide directly (prevents duplicate external Guide). */
   inModal?: boolean | undefined;
 }

@@ -34,7 +34,6 @@ export function AdminHireRouting({ hire }: { hire: SyntheticHire }) {
       scheduleAnchor: operations?.scheduleAnchor || hire.startDate, scheduleDates: operations?.scheduleDates ?? {}, arrivalOverride: override } } } }, { ...hire, hrContactName: owner });
   const activities = hire.assignedActivities.flatMap((activity) => {
     const meta = resolveActivityMeta(activity);
-    if (activity.ojtCode || meta.activityType === "ojt_mission") return [];
     const attendance = hire.assignedJourneyVersion === null ? undefined :
       state.attendanceRecords[attendanceKey(hire.id, hire.assignedJourneyVersion, activity.id)];
     const oldDate = operations?.scheduleDates[activity.id] || addDaysToIsoDate(hire.startDate, meta.dayOffset);

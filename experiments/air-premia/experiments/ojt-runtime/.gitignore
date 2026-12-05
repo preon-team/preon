@@ -1,7 +1,0 @@
-.env
-.local/
-vendor/authoring/.data/
-test-results/
-__pycache__/
-node_modules/
-dist/

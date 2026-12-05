@@ -586,7 +586,7 @@ export function buildAuditoriumSessions(
       transcript: [
         `“안녕하세요, ${companyName} 신규 입사자 여러분! 오늘 가상 교육장 신규 입사자 환영식에 함께해 주셔서 진심으로 반갑습니다.”`,
         `“${config.companyIntro}”`,
-        `“오늘 공통교육에서는 우리 회사의 미션과 비전, 핵심가치, 그리고 함께 일하는 방식을 살펴본 뒤 소속팀 업무 공간과 실무 OJT로 여정을 이어가게 됩니다.”`,
+        `“오늘 공통교육에서는 우리 회사의 미션과 비전, 핵심가치, 그리고 함께 일하는 방식을 살펴본 뒤 소속팀 업무 공간과 온보딩 활동으로 여정을 이어가게 됩니다.”`,
       ],
       guideMessage:
         "자리에 도착했어요. 이제 앞쪽 대형 스크린에서 환영 영상과 메시지를 확인할 수 있어요.",
@@ -646,7 +646,7 @@ export function buildAuditoriumSessions(
         },
       ],
       guideMessage:
-        "세 가지 핵심가치는 앞으로 진행할 팀 협업과 실무 OJT의 판단 기준이 돼요.",
+        "세 가지 핵심가치는 앞으로 진행할 팀 협업과 온보딩 활동의 판단 기준이 돼요.",
     },
     {
       index: 3,
@@ -666,15 +666,15 @@ export function buildAuditoriumSessions(
       index: 4,
       code: "SESSION 05",
       title: "앞으로의 온보딩 여정",
-      subtitle: "소속팀 동료 · 가상 오피스 · 실무 OJT 연결",
+      subtitle: "소속팀 동료 · 가상 오피스 · 온보딩 활동 연결",
       durationLabel: "여정 로드맵",
       format: "slides",
       headline: `${firstName}님을 기다리는 팀 동료와 다음 여정`,
       leadCopy:
-        "공통교육이 끝나면 2.5D 가상 오피스의 소속팀 공간과 프로젝트룸에서 동료들과 실무 OJT를 이어가게 됩니다.",
+        "공통교육이 끝나면 2.5D 가상 오피스의 소속팀 공간과 프로젝트룸에서 동료들과 온보딩 활동을 이어가게 됩니다.",
       bullets: [
         `${lead ? `${lead.name} ${lead.relation} (${lead.firstDayPlace})` : "소속팀장"}: 팀 목표와 첫 달 역할 정렬`,
-        `${mentor ? `${mentor.name} ${mentor.relation} (${mentor.firstDayPlace})` : "실무 사수"}: OJT-01 모호한 요청 접수 협업`,
+        `${mentor ? `${mentor.name} ${mentor.relation} (${mentor.firstDayPlace})` : "실무 사수"}: 사내 정보보안·문서 공유 기준 안내`,
         `${buddy ? `${buddy.name} ${buddy.relation} (${buddy.firstDayPlace})` : "버디"}: 사내 채널·라운지·문서 적응 지원`,
       ],
       cards: [
@@ -687,8 +687,8 @@ export function buildAuditoriumSessions(
           detail: "가상 오피스 소속팀 업무 공간에서 팀 협업 방식 확인",
         },
         {
-          title: "3단계 · 실무 OJT",
-          detail: "프로젝트룸에서 박도현 사수와 실무 메신저 OJT-01 수행",
+          title: "3단계 · 온보딩 정리",
+          detail: "프로젝트룸과 교육 라운지에서 보안 기준과 첫 달 적응 회고 마무리",
         },
       ],
       guideMessage:

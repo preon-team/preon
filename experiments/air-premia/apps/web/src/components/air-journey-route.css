@@ -43,7 +43,7 @@
   isolation: isolate;
   background:
     linear-gradient(150deg, #f0f7f4e0, #eef3f3a8 43%, #d7e6eca8 75%, #ecf1f3e8),
-    url("/ojt-brand/wing-at-sunrise.webp") center 38% / cover no-repeat;
+    url("/brand/wing-at-sunrise.webp") center 38% / cover no-repeat;
 }
 
 .gc-shuttle-track,

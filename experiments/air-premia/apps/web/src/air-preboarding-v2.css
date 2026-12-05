@@ -1288,7 +1288,7 @@
   color: #fff;
   background:
     linear-gradient(100deg, rgb(16 27 54 / 96%), rgb(24 39 73 / 82%) 60%, rgb(24 39 73 / 55%)),
-    url("/ojt-brand/wing-at-sunrise.webp") right 40% / cover no-repeat,
+    url("/brand/wing-at-sunrise.webp") right 40% / cover no-repeat,
     var(--apb-navy);
 }
 .apb-handoff h2 {

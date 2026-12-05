@@ -23,8 +23,6 @@ import type {
   LearningChoice,
   LearningContent,
   LearningStep,
-  OjtCatalogEntry,
-  OjtCode,
   OnboardingCohort,
   OnboardingPhase,
   OnboardingProgram,
@@ -80,7 +78,6 @@ const ACTIVITY_TYPES = new Set<ActivityType>([
   "online_learning",
   "offline_training",
   "team_meeting",
-  "ojt_mission",
   "project_task",
 ]);
 const DELIVERY_MODES = new Set<DeliveryMode>(["online", "offline", "hybrid"]);
@@ -88,7 +85,6 @@ const COMPLETION_POLICIES = new Set<CompletionPolicy>([
   "learning_pass",
   "auditorium_sessions",
   "office_visit_pass",
-  "ojt_pass",
   "admin_attendance",
   "admin_review",
 ]);
@@ -116,7 +112,6 @@ const MEMBER_RELATIONS = new Set<TeamMemberProfile["relation"]>([
   "버디",
   "인사 담당자",
 ]);
-const OJT_CODES = new Set<OjtCode>(["OJT-01", "OJT-16", "OJT-27"]);
 const SCAN_STATES = new Set<ScanState>(["none", "passed", "failed"]);
 const REVIEW_STATUSES = new Set<ReviewStatus>([
   "not_submitted",
@@ -288,7 +283,7 @@ function isValidContent(value: unknown): value is LearningContent {
     isNonEmptyString(value.id) &&
     isNonEmptyString(value.title) &&
     CONTENT_KINDS.has(value.kind as ContentKind) &&
-    (value.ojtCode === undefined || OJT_CODES.has(value.ojtCode as OjtCode)) &&
+    value.ojtCode === undefined &&
     isNonEmptyString(value.sourceId) &&
     isNonEmptyString(value.sourceTitle) &&
     typeof value.generatedByMockAi === "boolean" &&
@@ -302,16 +297,6 @@ function isValidContent(value: unknown): value is LearningContent {
     value.steps.length > 0 &&
     value.steps.every(isValidStep) &&
     isString(value.updatedAt)
-  );
-}
-
-function isValidOjtEntry(value: unknown): value is OjtCatalogEntry {
-  if (!isRecord(value)) return false;
-  return (
-    isNonEmptyString(value.code) &&
-    isNonEmptyString(value.title) &&
-    typeof value.phase1Target === "boolean" &&
-    (value.linkedContentId === null || isNonEmptyString(value.linkedContentId))
   );
 }
 
@@ -338,7 +323,7 @@ function isValidActivity(
     contentIds.has(value.contentId) &&
     isNonEmptyString(value.title) &&
     CONTENT_KINDS.has(value.kind as ContentKind) &&
-    (value.ojtCode === undefined || OJT_CODES.has(value.ojtCode as OjtCode)) &&
+    value.ojtCode === undefined &&
     typeof value.required === "boolean" &&
     ZONE_IDS.has(value.zoneId as ZoneId) &&
     (value.stageKey === undefined || isNonEmptyString(value.stageKey)) &&
@@ -369,8 +354,7 @@ function isValidSpaceOverride(value: unknown): value is VirtualSpaceOverride {
     isString(value.npcName) &&
     (value.linkedContentId === null ||
       isNonEmptyString(value.linkedContentId)) &&
-    (value.linkedOjtCode === null ||
-      OJT_CODES.has(value.linkedOjtCode as OjtCode)) &&
+    value.linkedOjtCode === undefined &&
     isString(value.guideMessage) &&
     typeof value.visible === "boolean"
   );
@@ -817,11 +801,7 @@ export function isValidDemoState(value: unknown): value is DemoState {
   }
   const contentIds = new Set(value.contents.map((c) => c.id));
 
-  if (
-    !Array.isArray(value.ojtCatalog) ||
-    value.ojtCatalog.length === 0 ||
-    !value.ojtCatalog.every(isValidOjtEntry)
-  ) {
+  if ("ojtCatalog" in value && value.ojtCatalog !== undefined) {
     return false;
   }
 
@@ -958,6 +938,278 @@ export function migratePersistedDemoState(
 
   let changed = false;
   const candidate: Record<string, unknown> = { ...parsed };
+
+  // Strip separated OJT data cleanly from legacy persisted v3 states
+  const isLegacyOjtContent = (item: unknown): boolean =>
+    isRecord(item) &&
+    (item.ojtCode !== undefined ||
+      (typeof item.id === "string" && item.id.startsWith("cnt-ojt-")));
+  const isLegacyOjtActivity = (item: unknown): boolean =>
+    isRecord(item) &&
+    (item.ojtCode !== undefined ||
+      item.activityType === "ojt_mission" ||
+      item.completionPolicy === "ojt_pass" ||
+      (typeof item.contentId === "string" &&
+        item.contentId.startsWith("cnt-ojt-")));
+
+  if ("ojtCatalog" in candidate) {
+    delete candidate.ojtCatalog;
+    changed = true;
+  }
+
+  if (Array.isArray(candidate.contents)) {
+    const filteredContents = candidate.contents
+      .filter((item) => !isLegacyOjtContent(item))
+      .map((item) => {
+        if (isRecord(item) && "ojtCode" in item) {
+          const copy = { ...item };
+          delete copy.ojtCode;
+          return copy;
+        }
+        return item;
+      });
+    if (filteredContents.length !== candidate.contents.length) {
+      candidate.contents = filteredContents;
+      changed = true;
+    }
+  }
+
+  const sanitizeActivityList = (list: unknown): { next: unknown; mutated: boolean } => {
+    if (!Array.isArray(list)) return { next: list, mutated: false };
+    let mutated = false;
+    const filtered: unknown[] = [];
+    for (const item of list) {
+      if (isLegacyOjtActivity(item)) {
+        mutated = true;
+        continue;
+      }
+      if (isRecord(item) && "ojtCode" in item) {
+        const copy = { ...item };
+        delete copy.ojtCode;
+        mutated = true;
+        filtered.push(copy);
+      } else {
+        filtered.push(item);
+      }
+    }
+    return { next: mutated ? filtered : list, mutated };
+  };
+
+  const sanitizeRoomMap = (rooms: unknown): { next: unknown; mutated: boolean } => {
+    if (!isRecord(rooms)) return { next: rooms, mutated: false };
+    let mutated = false;
+    const nextRooms: Record<string, unknown> = {};
+    for (const [k, room] of Object.entries(rooms)) {
+      if (isRecord(room)) {
+        const copy = { ...room };
+        if ("linkedOjtCode" in copy) {
+          delete copy.linkedOjtCode;
+          mutated = true;
+        }
+        if (
+          typeof copy.linkedContentId === "string" &&
+          copy.linkedContentId.startsWith("cnt-ojt-")
+        ) {
+          copy.linkedContentId = null;
+          mutated = true;
+        }
+        nextRooms[k] = copy;
+      } else {
+        nextRooms[k] = room;
+      }
+    }
+    return { next: mutated ? nextRooms : rooms, mutated };
+  };
+
+  if (isRecord(candidate.draftJourney)) {
+    const res = sanitizeActivityList(candidate.draftJourney.activities);
+    if (res.mutated) {
+      candidate.draftJourney = { ...candidate.draftJourney, activities: res.next };
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(candidate.publishedJourneys)) {
+    let pubMutated = false;
+    const nextPub = candidate.publishedJourneys.map((j) => {
+      if (!isRecord(j)) return j;
+      const actRes = sanitizeActivityList(j.activities);
+      const roomRes = sanitizeRoomMap(j.spaceOverridesSnapshot);
+      if (actRes.mutated || roomRes.mutated) {
+        pubMutated = true;
+        return {
+          ...j,
+          activities: actRes.next,
+          ...(j.spaceOverridesSnapshot !== undefined
+            ? { spaceOverridesSnapshot: roomRes.next }
+            : {}),
+        };
+      }
+      return j;
+    });
+    if (pubMutated) {
+      candidate.publishedJourneys = nextPub;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(candidate.programs)) {
+    let progMutated = false;
+    const nextProgs = candidate.programs.map((p) => {
+      if (!isRecord(p)) return p;
+      const actRes = sanitizeActivityList(p.draftActivities);
+      if (actRes.mutated) {
+        progMutated = true;
+        return { ...p, draftActivities: actRes.next };
+      }
+      return p;
+    });
+    if (progMutated) {
+      candidate.programs = nextProgs;
+      changed = true;
+    }
+  }
+
+  if (isRecord(candidate.virtualSpaces)) {
+    const draftRes = sanitizeRoomMap(candidate.virtualSpaces.draftRooms);
+    const pubRes = sanitizeRoomMap(candidate.virtualSpaces.publishedRooms);
+    if (draftRes.mutated || pubRes.mutated) {
+      candidate.virtualSpaces = {
+        ...candidate.virtualSpaces,
+        draftRooms: draftRes.next,
+        publishedRooms: pubRes.next,
+      };
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(candidate.cohorts)) {
+    let cohortMutated = false;
+    const nextCohorts = candidate.cohorts.map((c) => {
+      if (!isRecord(c) || !Array.isArray(c.roleAddons)) return c;
+      const filteredAddons = c.roleAddons.filter(
+        (a) =>
+          !(
+            isRecord(a) &&
+            typeof a.extraContentId === "string" &&
+            a.extraContentId.startsWith("cnt-ojt-")
+          ),
+      );
+      if (filteredAddons.length !== c.roleAddons.length) {
+        cohortMutated = true;
+        return { ...c, roleAddons: filteredAddons };
+      }
+      return c;
+    });
+    if (cohortMutated) {
+      candidate.cohorts = nextCohorts;
+      changed = true;
+    }
+  }
+
+  const removedActivityIds = new Set<string>();
+  if (Array.isArray(candidate.hires)) {
+    let hiresMutated = false;
+    const nextHires = candidate.hires.map((h) => {
+      if (!isRecord(h)) return h;
+      if (Array.isArray(h.assignedActivities)) {
+        for (const a of h.assignedActivities) {
+          if (isLegacyOjtActivity(a) && isRecord(a) && typeof a.id === "string") {
+            removedActivityIds.add(a.id);
+          }
+        }
+      }
+      const actRes = sanitizeActivityList(h.assignedActivities);
+      let compMutated = false;
+      let nextCompletions = h.completions;
+      if (isRecord(h.completions) && removedActivityIds.size > 0) {
+        const compCopy: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(h.completions)) {
+          if (removedActivityIds.has(k)) {
+            compMutated = true;
+          } else {
+            compCopy[k] = v;
+          }
+        }
+        if (compMutated) nextCompletions = compCopy;
+      }
+      if (actRes.mutated || compMutated) {
+        hiresMutated = true;
+        return {
+          ...h,
+          assignedActivities: actRes.next,
+          completions: nextCompletions,
+        };
+      }
+      return h;
+    });
+    if (hiresMutated) {
+      candidate.hires = nextHires;
+      changed = true;
+    }
+  }
+
+  if (isRecord(candidate.learningCheckpoints)) {
+    let cpMutated = false;
+    const nextCps: Record<string, unknown> = {};
+    for (const [k, cp] of Object.entries(candidate.learningCheckpoints)) {
+      if (
+        isRecord(cp) &&
+        ((typeof cp.contentId === "string" &&
+          cp.contentId.startsWith("cnt-ojt-")) ||
+          (typeof cp.activityId === "string" &&
+            removedActivityIds.has(cp.activityId)))
+      ) {
+        cpMutated = true;
+      } else {
+        nextCps[k] = cp;
+      }
+    }
+    if (cpMutated) {
+      candidate.learningCheckpoints = nextCps;
+      changed = true;
+    }
+  }
+
+  if (isRecord(candidate.attendanceRecords) && removedActivityIds.size > 0) {
+    let attMutated = false;
+    const nextAtt: Record<string, unknown> = {};
+    for (const [k, rec] of Object.entries(candidate.attendanceRecords)) {
+      if (
+        isRecord(rec) &&
+        typeof rec.activityId === "string" &&
+        removedActivityIds.has(rec.activityId)
+      ) {
+        attMutated = true;
+      } else {
+        nextAtt[k] = rec;
+      }
+    }
+    if (attMutated) {
+      candidate.attendanceRecords = nextAtt;
+      changed = true;
+    }
+  }
+
+  if (isRecord(candidate.projectSubmissions) && removedActivityIds.size > 0) {
+    let subMutated = false;
+    const nextSubs: Record<string, unknown> = {};
+    for (const [k, sub] of Object.entries(candidate.projectSubmissions)) {
+      if (
+        isRecord(sub) &&
+        typeof sub.activityId === "string" &&
+        removedActivityIds.has(sub.activityId)
+      ) {
+        subMutated = true;
+      } else {
+        nextSubs[k] = sub;
+      }
+    }
+    if (subMutated) {
+      candidate.projectSubmissions = nextSubs;
+      changed = true;
+    }
+  }
 
   // Backfill `writeId` for valid v3 payloads created prior to writeId introduction
   if (candidate.writeId === undefined && isPosInt(candidate.revision)) {

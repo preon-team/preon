@@ -57,12 +57,6 @@ export const guideTopics = {
     walkthrough: [{ target: "[aria-label='리포트 범위']" }, { target: "[aria-label='온보딩 지표']" }, { target: "[aria-label='입사자 기록 범위']" }],
     troubleshooting: "교육시간이나 첫 실무 참여까지 걸린 시간이 ‘미기록’이면 입력된 값이 없어요. 기록이 있는 입사자만 시간 평균에 포함돼요.",
   },
-  ojt: {
-    label: "공통 OJT 운영", path: "/admin/ojt",
-    question: "공통 OJT 제출물은 어디서 보나요?",
-    keywords: ["공통 ojt", "ojt", "실습", "제출물", "인계", "실습 과제"],
-    steps: ["공통 OJT 운영을 여세요.", "[교육 현황]에서 진행 상황을 보고, 검토할 인계가 있으면 해당 항목의 상세를 여세요.", "공유 미리보기에서는 합성 데이터로 화면을 확인할 수 있어요."],
-  },
   access: {
     label: "관리자·권한", path: "/admin/settings?tab=access",
     question: "검수 권한은 어디서 확인하나요?",

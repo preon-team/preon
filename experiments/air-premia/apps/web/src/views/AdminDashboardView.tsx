@@ -1,7 +1,6 @@
 import { adminAssignmentJourney, adminSite, defaultAdminProfile, hireArrival, hireStatusLabel, updateAdminOperations } from "../demo/adminOperations";
 import { documentHistory, documentWork } from "../demo/adminReadiness";
 import { AdminPopover } from "../components/AdminPopover";
-import { OjtReviewQueue } from "../components/AdminOperations";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -14,7 +13,6 @@ import {
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
 
-const ignoreOjtCount = () => {};
 type WorkRow = {
   id: string; category: string; hireName: string; title: string; date?: string | undefined; owner?: string;
   hireId?: string; attendanceId?: string; waiting?: boolean; upcoming?: boolean; status: string; dueDate?: string | undefined; href: string; action: string;
@@ -143,7 +141,7 @@ export function AdminDashboardView() {
       status: item.review ? "제출물 검토 대기" : "출석 미확인", href: scheduleLink(item),
       action: item.future ? "예정 일정 보기" : item.review ? "검토" : "출석 확인",
       upcoming: item.future,
-      ...(!item.review && !item.future && !item.act.ojtCode && item.entry.meta.completionPolicy === "admin_attendance" ? { attendanceId: item.act.id } : {}),
+      ...(!item.review && !item.future && item.entry.meta.completionPolicy === "admin_attendance" ? { attendanceId: item.act.id } : {}),
     })),
     ...noticeHires.map((hire) => ({ id: "notice-" + hire.id, category: "notice", hireId: hire.id, hireName: hire.name, title: "입사 변경 안내",
       date: hire.startDate, owner: hire.hrContactName, status: hireStatusLabel[statusOf(hire.id)], href: hirePath(hire.id), action: "안내 검토" })),
@@ -383,10 +381,6 @@ export function AdminDashboardView() {
             </aside>}
           </div>}
       </section>
-
-      {!waitingView && activeWork[0] === "" && <OjtReviewQueue onCount={ignoreOjtCount} headingAction={
-        <Link className="admin-text-action" to="/admin/ojt">전체 제출물 보기 <span aria-hidden="true">›</span></Link>
-      } />}
 
       {!waitingView && !activeWork[0] && Object.keys(state.adminOperations?.workflow?.cohortReviews ?? {}).length > 0 && <section className="admin-home-section">
         <header className="admin-home-section-head"><h2>기수 인계와 후속 업무</h2></header>

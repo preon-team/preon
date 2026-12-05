@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { GuideProvider } from "../components/GuideContext";
 import {
-  IconBook,
   IconChecklist,
   IconJourney,
   IconOffice,
@@ -11,8 +10,7 @@ import {
 import { PreOnGuide } from "../components/PreOnGuide";
 import { useDemo } from "../demo/store";
 import { SpaceLocationBar } from "../components/SpaceLocationBar";
-import { AirOjtLogo } from "../ojt/AirOjtBrand";
-import { opensOjtPractice } from "../ojt/integration";
+import { AirPremiaLogo } from "../components/AirPremiaBrand";
 
 const EMPLOYEE_NAV = [
   {
@@ -61,28 +59,7 @@ function EmployeeShellInner() {
   }, [location.pathname, clearNotice]);
 
   const pagePath = location.pathname.replace(/\/$/, "");
-  const isAirOjt =
-    pagePath === "/employee/ojt" ||
-    activeHire.assignedActivities.some(
-      (activity) =>
-        pagePath === `/employee/learn/${activity.id}` &&
-        opensOjtPractice(
-          activity,
-          state.contents.find((item) => item.id === activity.contentId),
-        ),
-    );
-  const employeeNav =
-    activeHire.onboardingPhase === "onboarding"
-      ? [
-          ...EMPLOYEE_NAV,
-          {
-            path: "/employee/ojt",
-            label: "내 OJT",
-            exact: true,
-            Icon: IconBook,
-          },
-        ]
-      : EMPLOYEE_NAV;
+  const employeeNav = EMPLOYEE_NAV;
   const initials = activeHire.name.slice(0, 1);
   const isPreboardingFocus = activeHire.onboardingPhase === "preboarding" &&
     (pagePath === "/employee/preboarding" || pagePath === "/employee");
@@ -110,7 +87,7 @@ function EmployeeShellInner() {
               className="em-brand"
               aria-label="에어프레미아 · 이용자 및 관리자 선택"
             >
-              <AirOjtLogo />
+              <AirPremiaLogo />
             </Link>
           </div>
 
@@ -214,7 +191,7 @@ function EmployeeShellInner() {
       </nav>}
 
       {/* Preboarding hosts its own inline Guide (next action), so the floating dock is not duplicated there. */}
-      {!isAirOjt && location.pathname !== "/employee/space/airport" && pagePath !== "/employee/preboarding" && !isPreboardingFocus && (
+      {location.pathname !== "/employee/space/airport" && pagePath !== "/employee/preboarding" && !isPreboardingFocus && (
         <PreOnGuide />
       )}
     </div>

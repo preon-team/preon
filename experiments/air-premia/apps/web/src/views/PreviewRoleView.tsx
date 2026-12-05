@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import { IconArrowRight, IconUser, IconUsers } from "../components/Icons";
-import { AirOjtLogo } from "../ojt/AirOjtBrand";
+import { AirPremiaLogo } from "../components/AirPremiaBrand";
 import "./PreviewRoleView.css";
 
 export function PreviewRoleView() {
   return (
     <main className="preview-role">
       <header className="preview-role-header">
-        <AirOjtLogo />
+        <AirPremiaLogo />
         <span className="preview-role-product">PreOn</span>
       </header>
 
@@ -18,7 +18,7 @@ export function PreviewRoleView() {
             <br />
             온보딩
           </h1>
-          <p>입사 준비부터 첫 업무 실습까지, 내 역할을 선택하세요.</p>
+          <p>입사 준비부터 온보딩 완주까지, 내 역할을 선택하세요.</p>
           <div className="preview-role-links">
             <Link
               to="/employee/preboarding"
@@ -50,7 +50,7 @@ export function PreviewRoleView() {
           className="preview-role-photo"
           width={1440}
           height={960}
-          src="/ojt-brand/wing-at-sunrise.webp"
+          src="/brand/wing-at-sunrise.webp"
           alt=""
           fetchPriority="high"
         />

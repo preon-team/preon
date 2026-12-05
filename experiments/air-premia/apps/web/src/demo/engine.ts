@@ -1778,11 +1778,9 @@ export function buildAddActivityToDraftJourney(
   const inferredType: ActivityType =
     zoneId === "auditorium"
       ? "auditorium"
-      : content.ojtCode || content.kind === "C"
-        ? "ojt_mission"
-        : zoneId === "team-library"
-          ? "office_explore"
-          : "online_learning";
+      : zoneId === "team-library"
+        ? "office_explore"
+        : "online_learning";
   const typeMeta = getActivityTypeMeta(inferredType);
   const newAct: JourneyActivity = {
     id: `act-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -1791,7 +1789,6 @@ export function buildAddActivityToDraftJourney(
     contentId: content.id,
     title: content.title,
     kind: content.kind,
-    ojtCode: content.ojtCode,
     required,
     zoneId,
     activityType: inferredType,
@@ -2189,13 +2186,11 @@ export function buildAddBuilderActivity(
 
   const defaultContent =
     requestedContent ??
-    (params.activityType === "ojt_mission"
-      ? (publishedContents.find((c) => c.ojtCode) ?? publishedContents[0])
-      : params.activityType === "auditorium"
-        ? (publishedContents.find((c) => c.id === "cnt-welcome") ??
-          publishedContents[0])
-        : (publishedContents.find((c) => c.id === "cnt-collab") ??
-          publishedContents[0]));
+    (params.activityType === "auditorium"
+      ? (publishedContents.find((c) => c.id === "cnt-welcome") ??
+        publishedContents[0])
+      : (publishedContents.find((c) => c.id === "cnt-collab") ??
+        publishedContents[0]));
 
   if (!defaultContent) {
     return {
@@ -2225,10 +2220,6 @@ export function buildAddBuilderActivity(
       params.title?.trim() ||
       (params.contentId ? defaultContent.title : meta.label),
     kind: defaultContent.kind,
-    ojtCode:
-      params.activityType === "ojt_mission"
-        ? defaultContent.ojtCode
-        : undefined,
     required: params.required ?? true,
     zoneId: meta.defaultZoneId,
     activityType: params.activityType,
@@ -2332,7 +2323,6 @@ export function buildUpdateBuilderActivity(
     stageId: nextStage?.legacyStageId ?? legacyStageForDayOffset(nextDayOffset),
     contentId: nextContent?.id ?? target.contentId,
     kind: nextContent?.kind ?? target.kind,
-    ojtCode: nextType === "ojt_mission" ? nextContent?.ojtCode : target.ojtCode,
     activityType: nextType,
     deliveryMode:
       patch.deliveryMode ??
@@ -3280,21 +3270,16 @@ export function buildBulkAssignCohortProgram(
             contentId: addonContent.id,
             title: addon.extraActivityTitle || addonContent.title,
             kind: addonContent.kind,
-            ojtCode: addonContent.ojtCode,
             required: false,
             zoneId: addon.extraZoneId ?? "team-library",
-            activityType: addonContent.ojtCode
-              ? "ojt_mission"
-              : "online_learning",
+            activityType: "online_learning",
             deliveryMode: "online",
             dayOffset: 3,
             startTime: "15:00",
             durationMinutes: 35,
             ownerName: "소속팀 사수",
             locationLabel: "소속팀 업무 공간",
-            completionPolicy: addonContent.ojtCode
-              ? "ojt_pass"
-              : "learning_pass",
+            completionPolicy: "learning_pass",
             description: `${hire.department} 직무별 추가 교육 활동입니다.`,
           });
         }

@@ -24,7 +24,7 @@ export const commonTrainingCases: readonly TrainingCase[] = [
     title: "모바일 탑승권과 수하물 위탁",
     context: "출발층 안내 데스크입니다. 모바일 탑승권을 받은 고객이 위탁할 가방을 들고 “이미 체크인했는데 바로 탑승구로 가면 되나요?”라고 묻습니다.",
     source: "checkin",
-    related: "OJT-01 · 요청 확인",
+    related: "공통교육 · 탑승 수속 확인 기준",
     example: "“탑승권은 발급되었지만 가방 위탁은 별도입니다. 오늘 운영 중인 위탁 위치와 마감 시간을 확인해 안내해 드리겠습니다.”",
     step: {
       id: "air-common-checkin",
@@ -41,7 +41,7 @@ export const commonTrainingCases: readonly TrainingCase[] = [
     title: "탑승구 변경 고객 안내",
     context: "가상 항공편 DEMO-701. 고객 탑승권에는 24번 탑승구가 적혀 있지만 15:20에 운영 담당이 30번 변경을 확인했습니다. 새 출발 시각은 아직 미정입니다.",
     source: "changes",
-    related: "공유·보안 OJT · 변경 정보 기록",
+    related: "공통교육 · 변경 정보 기록 기준",
     example: "내부 공유 예시: “DEMO-701 / 15:20 확인 / 탑승구 24 → 30 확정 / 출발 시각 미정 / 안내 데스크와 탑승구 담당자에 전달.”",
     step: {
       id: "air-common-gate",
@@ -58,7 +58,7 @@ export const commonTrainingCases: readonly TrainingCase[] = [
     title: "도움이 필요한 고객 연결",
     context: "휠체어 도움을 요청한 고객이 가방 위탁도 해야 한다고 합니다. 어느 쪽 창구로 안내해야 할지 확신이 없는 상황입니다.",
     source: "assistance",
-    related: "요청·연락 OJT · 지원 요청 전달",
+    related: "공통교육 · 지원 요청 전달 기준",
     example: "“이동과 수하물 위탁 중 어느 도움부터 필요하신가요? 이용 가능한 창구를 확인하고 담당 직원에게 연결해 드리겠습니다.”",
     step: {
       id: "air-common-assistance",
@@ -75,7 +75,7 @@ export const commonTrainingCases: readonly TrainingCase[] = [
     title: "수하물 미도착 문의 인계",
     context: "도착 고객이 가방을 받지 못했다고 문의합니다. 수하물표를 갖고 있지만 가방의 위치와 도착 시점은 확인되지 않았습니다.",
     source: "baggage",
-    related: "OJT-27 · 업무 인계와 수신 확인",
+    related: "공통교육 · 업무 인계와 수신 확인",
     example: "내부 인계 예시: “가상 접수번호 B-04 / 수하물 미도착 / 담당 창구 연결 / 도착 시점 미확인 / 다음 담당자 응답 확인 요청.”",
     step: {
       id: "air-common-baggage",

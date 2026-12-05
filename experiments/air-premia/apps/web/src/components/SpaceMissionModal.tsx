@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import type { ContentKind } from "../demo/contracts";
 import type { ActionFeedback } from "../demo/store";
 import { MissionWorkspace } from "./MissionWorkspace";
-import { OjtActivity } from "../ojt/OjtEntry";
 import {
   computeNextFocusTarget,
   getFocusableElements,
@@ -13,7 +12,6 @@ import {
 interface SpaceMissionModalProps {
   activityId: string;
   contentKind: ContentKind;
-  isOjt: boolean;
   roomLabel: string;
   onClose: () => void;
   onNavigateNextActivity: (nextActivityId: string) => void;
@@ -29,7 +27,6 @@ interface SpaceMissionModalProps {
 export function SpaceMissionModal({
   activityId,
   contentKind,
-  isOjt,
   roomLabel,
   onClose,
   onNavigateNextActivity,
@@ -157,8 +154,7 @@ export function SpaceMissionModal({
     };
   }, [onClose]);
 
-  const sizeClass =
-    isOjt || contentKind === "C" ? "mw-dialog-lg" : "mw-dialog-md";
+  const sizeClass = contentKind === "C" ? "mw-dialog-lg" : "mw-dialog-md";
 
   const modalNode = (
     <div
@@ -178,27 +174,19 @@ export function SpaceMissionModal({
         className={`mw-dialog ${sizeClass} ${expanded ? "mw-dialog-expanded" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {isOjt ? (
-          <OjtActivity
-            key={activityId}
-            activityId={activityId}
-            onClose={onClose}
-          />
-        ) : (
-          <MissionWorkspace
-            activityId={activityId}
-            channel="space"
-            mode="modal"
-            roomLabel={roomLabel}
-            expanded={expanded}
-            onToggleExpand={() => setExpanded((prev) => !prev)}
-            onClose={onClose}
-            onNavigateActivity={onNavigateNextActivity}
-            deferCompletion={deferCompletion}
-            onDeferredPass={onDeferredPass}
-            returnLabel={returnLabel}
-          />
-        )}
+        <MissionWorkspace
+          activityId={activityId}
+          channel="space"
+          mode="modal"
+          roomLabel={roomLabel}
+          expanded={expanded}
+          onToggleExpand={() => setExpanded((prev) => !prev)}
+          onClose={onClose}
+          onNavigateActivity={onNavigateNextActivity}
+          deferCompletion={deferCompletion}
+          onDeferredPass={onDeferredPass}
+          returnLabel={returnLabel}
+        />
       </div>
     </div>
   );

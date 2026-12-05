@@ -139,8 +139,7 @@ export function AirCommonTrainingView() {
       <footer className="air-training-links">
         <a href={commonTrainingSources.airport.url} target="_blank" rel="noreferrer">인천공항 당일 수속 안내</a>
         <Link className="btn btn-secondary" to="/employee/workbook/activities">공통교육 복습 메모 작성</Link>
-        <Link className="btn btn-secondary" to="/employee/ojt">내 공통 OJT 열기</Link>
-        <Link className="btn btn-primary" to="/employee/journey?stop=requests">온보딩 항로의 실무 과제로 이동 →</Link>
+        <Link className="btn btn-primary" to="/employee/journey?stop=activities">온보딩 항로로 돌아가기 →</Link>
       </footer>
     </main>
   );
