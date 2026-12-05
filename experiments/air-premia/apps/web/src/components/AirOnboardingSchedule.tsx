@@ -40,11 +40,15 @@ export function AirOnboardingSchedule({
                     key: ev.id,
                     time: ev.time,
                     name: ev.title,
+                    place: ev.place,
+                    person: ev.personName,
                   }))
                 : phase.events.map((ev) => ({
                     key: `${ev.time}-${ev.name}`,
                     time: ev.time,
                     name: ev.name,
+                    place: ev.place,
+                    person: ev.person,
                   }));
             const placeLabel =
               phase.dayOffset === 0 && firstDayLocation
@@ -67,11 +71,17 @@ export function AirOnboardingSchedule({
                     </span>
                   </summary>
                   <div className="gc-plan-details">
-                    <ul>
+                    <ul className="apb-schedule-rows">
                       {events.map((event) => (
-                        <li key={event.key}>
+                        <li key={event.key} className="apb-schedule-row">
                           <time>{event.time}</time>
-                          <span>{event.name}</span>
+                          <div className="apb-schedule-body">
+                            <strong>{event.name}</strong>
+                            <span className="apb-schedule-meta">
+                              <span>장소 · {event.place}</span>
+                              <span>담당 · {event.person}</span>
+                            </span>
+                          </div>
                         </li>
                       ))}
                     </ul>

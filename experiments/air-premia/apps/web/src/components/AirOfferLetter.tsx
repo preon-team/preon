@@ -6,6 +6,7 @@ import {
 import type { PreboardingConfig, SyntheticHire } from "../demo/contracts";
 import { formatKoreanDate } from "../demo/helpers";
 import { AirBrand } from "./AirBrand";
+import { OfferSignaturePad } from "./OfferSignaturePad";
 
 type TermsRow = readonly [string, ReactNode];
 
@@ -170,7 +171,7 @@ export function AirOfferLetter({
               </p>
             </div>
           ) : (
-            <SyntheticSignatureForm
+            <SignatureForm
               key={hire.id}
               hireName={hire.name}
               pending={pending}
@@ -184,7 +185,7 @@ export function AirOfferLetter({
   );
 }
 
-function SyntheticSignatureForm({
+function SignatureForm({
   hireName,
   pending,
   error,
@@ -195,48 +196,17 @@ function SyntheticSignatureForm({
   error: string | null;
   onSave: (signature: string) => Promise<void>;
 }) {
-  const [signed, setSigned] = useState(false);
+  const [signature, setSignature] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signed && acknowledged && !pending) void onSave(hireName);
+    if (signature && acknowledged && !pending) void onSave(hireName);
   }
 
   return (
     <form className="gc-offer-sign-form" onSubmit={submit}>
-      <div className="gc-signature apb-synth-sign">
-        <div className="gc-signature-heading">
-          <strong>입사자 이름 서명 확인</strong>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setSigned((prev) => !prev)}
-            disabled={pending}
-          >
-            {signed ? "초기화" : `${hireName} 서명 적용`}
-          </button>
-        </div>
-        <p className="apb-synth-sign-hint">
-          개인정보 보호를 위해 별도 자필 이미지 대신 입사자 이름 확인 서명을 사용합니다.
-        </p>
-        <button
-          type="button"
-          className={`gc-signature-paper apb-synth-sign-box${signed ? " is-signed" : ""}`}
-          onClick={() => setSigned(true)}
-          aria-pressed={signed}
-          aria-label={`${hireName} 확인 서명 적용`}
-        >
-          {signed ? (
-            <span className="apb-synth-sign-mark">{hireName}</span>
-          ) : (
-            <span>여기를 눌러 {hireName} 확인 서명을 적용하세요</span>
-          )}
-        </button>
-        <span className="gc-signature-status" role="status">
-          {signed ? `${hireName} 확인 서명이 적용됐어요.` : "서명 확인 대기"}
-        </span>
-      </div>
+      <OfferSignaturePad onChange={setSignature} />
       <label className="gc-offer-acknowledge">
         <input
           type="checkbox"
@@ -253,7 +223,7 @@ function SyntheticSignatureForm({
       <button
         type="submit"
         className="btn btn-primary"
-        disabled={!acknowledged || !signed || pending}
+        disabled={!acknowledged || !signature || pending}
       >
         {pending ? "저장 중…" : "서명하고 입사 제안 수락"}
       </button>

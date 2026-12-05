@@ -81,31 +81,6 @@ export function AirCollegePeople({
           </article>
         ))}
       </div>
-
-      {isHrTeam && (
-        <details className="apb-card apb-collab-matrix apb-collab-details">
-          <summary className="apb-collab-summary">
-            <div>
-              <strong id="apb-collab-title">주요 협업 관계 안내</strong>
-              <span>업무 상황별 협업 부서 · {AIR_PREMIA_HR_TEAM_PROFILE.collaborators.length}개 역할</span>
-            </div>
-            <span className="apb-collab-toggle" aria-hidden="true">
-              펼쳐 보기 ⌄
-            </span>
-          </summary>
-          <dl className="apb-collab-list">
-            {AIR_PREMIA_HR_TEAM_PROFILE.collaborators.map((item) => (
-              <div key={item.target}>
-                <dt>{item.target}</dt>
-                <dd>
-                  <strong>{item.role}</strong>
-                  <span>{item.when}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
     </section>
   );
 }

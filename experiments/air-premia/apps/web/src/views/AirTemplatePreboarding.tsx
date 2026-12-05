@@ -29,7 +29,6 @@ import {
   AIR_PREMIA_GUIDE_COPY,
   AIR_PREMIA_HSC_MODEL,
   AIR_PREMIA_PERFORMANCE_2025,
-  AIR_PREMIA_WORK_TOOLS,
   type CoreValueGroup,
 } from "../demo/air-premia-content";
 import {
@@ -511,34 +510,6 @@ export function EmployeePreboardingView() {
               config={config}
               department={activeHire.department}
             />
-
-            {/* 5.10 Real Work Tools */}
-            <section
-              className="apb-card apb-tools-section"
-              aria-labelledby="apb-tools-title"
-            >
-              <header className="apb-card-head">
-                <div>
-                  <span className="apb-eyebrow">WORK ENVIRONMENT</span>
-                  <h2 id="apb-tools-title">{AIR_PREMIA_WORK_TOOLS.title}</h2>
-                </div>
-                <span className="apb-meta-inline">{AIR_PREMIA_WORK_TOOLS.intro}</span>
-              </header>
-              <ul className="apb-tools-grid apb-tools-compact" aria-label="주요 업무 도구">
-                {AIR_PREMIA_WORK_TOOLS.tools.map((tool) => (
-                  <li key={tool.name}>
-                    <div className="apb-tool-top">
-                      <strong>{tool.name}</strong>
-                      <span className="apb-pill apb-tone-info">
-                        {tool.scope}
-                      </span>
-                    </div>
-                    <p>{tool.description}</p>
-                  </li>
-                ))}
-              </ul>
-              <p className="apb-meta-caption">{AIR_PREMIA_WORK_TOOLS.footnote}</p>
-            </section>
 
             <AirStepNav
               prevLabel={stepLabel(1)}

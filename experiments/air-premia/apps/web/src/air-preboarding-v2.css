@@ -2321,6 +2321,45 @@
   word-break: keep-all;
 }
 
+/* Step 5: Schedule row with place & person metadata */
+.apb-schedule-rows {
+  display: grid;
+  gap: 8px;
+}
+.apb-schedule-row {
+  display: grid !important;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.apb-schedule-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.apb-schedule-body strong {
+  color: var(--apb-navy);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.apb-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--apb-muted);
+}
+.apb-schedule-meta span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--apb-ivory);
+  border: 1px solid var(--apb-line);
+  white-space: nowrap;
+}
+
 /* Step 6: Kit items & Address privacy row */
 .apb-kit-items {
   display: flex;
