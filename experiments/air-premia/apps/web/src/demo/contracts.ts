@@ -329,6 +329,7 @@ export interface PreboardingConfig {
   floors: BuildingFloor[];
   teamMembers: TeamMemberProfile[];
   firstDayLocation: string;
+  firstDayLocationsByDepartment?: { department: string; location: string }[];
   firstDayTime: string;
   firstDayDirections: string[];
   firstDayPrepItems: string;
@@ -374,9 +375,60 @@ export interface AuditEvent {
   actorName: string;
   action: string;
   detail: string;
+  adminContext?: { hireId?: string; documentId?: string; occurredAt: string; version?: number;
+    before?: string; after?: string; href?: string } | undefined;
 }
 
+export type DemoAdminRole = "관리자" | "HR" | "서류 검수자" | "교육 담당자" | "현업 팀장";
+export interface DemoAdminMember {
+  id: string;
+  name: string;
+  email: string;
+  role: DemoAdminRole;
+  scope: string;
+  backup: string;
+  status: "active" | "invited";
+}
+export interface DemoWorksite {
+  id: string;
+  name: string;
+  location: string;
+  time: string;
+  contact: string;
+}
+export interface DemoHireOperations {
+  siteId: string;
+  status: "scheduled" | "postponed" | "cancelled";
+  documentDue: string;
+  scheduleAnchor: string;
+  scheduleDates: Record<string, string>;
+  sessionOverrides?: Record<string, { owner: string; location: string; time?: string }>;
+  arrivalOverride?: { location: string; time: string; contact: string };
+  notice?: { text: string; status: "pending" | "delivered"; recordedAt?: string; acknowledgedAt?: string };
+}
+export interface DemoAdminOperations {
+  workflow?: {
+    hires?: Record<string, {
+      mentor: string;
+      accessReady: boolean;
+      teamBriefed: boolean;
+      firstWork: string;
+      readyAt?: string;
+      minutes: Partial<Record<"preparation" | "guidance" | "questions" | "feedback", number>>;
+    }>;
+    inquiries?: { id: string; question: string; topic: string; contentId: string; status: "open" | "planned" | "updated"; createdAt: string; cohortId?: string; publishedVersion?: number }[];
+    cohortReviews?: Record<string, { owner: string; due: string; notes: string; recordedAt: string }>;
+    dependencies?: Record<string, { title: string; owner: string; daysBefore: number }[]>;
+  };
+  contentReviews?: Record<string, { owner: string; reviewedAt: string; nextReview: string }>;
+  profile?: { name: string; contact: string; defaultCohort: string; defaultSite: string; digestTime: string; documents: boolean; attendance: boolean; pinnedFilters?: string };
+  site?: { displayName: string; logoPath: string; contact: string; defaultProgram: string; noticeTemplate: string; worksites: DemoWorksite[] };
+  members?: DemoAdminMember[];
+  hires?: Record<string, DemoHireOperations>;
+  makeup?: Record<string, { date: string; owner: string; completed: boolean }>;
+}
 export interface DemoState {
+  adminOperations?: DemoAdminOperations;
   version: number;
   revision: number;
   writeId: string;

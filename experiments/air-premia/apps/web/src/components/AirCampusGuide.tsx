@@ -9,9 +9,11 @@ const AirHeadquartersMap = lazy(() => import("./AirHeadquartersMap"));
 export function AirCampusGuide({
   startDate,
   config,
+  contact,
 }: {
   startDate: string;
   config: PreboardingConfig;
+  contact?: string;
 }) {
   const [workplace, ...addressParts] = config.firstDayLocation.split(" · ");
   const isHeadquarters = config.firstDayLocation.includes("공항대로 248");
@@ -41,6 +43,12 @@ export function AirCampusGuide({
               </address>
             </dd>
           </div>
+          {contact && (
+            <div>
+              <dt>현장 연락처</dt>
+              <dd>{contact}</dd>
+            </div>
+          )}
           {isHeadquarters && (
             <div>
               <dt>대중교통</dt>

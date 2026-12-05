@@ -67,6 +67,7 @@ import {
   buildSetPreboardingStep,
   buildStartOnboardingPhase,
   buildSubmitProjectTask,
+  buildReviewSyntheticDocument,
   buildSubmitSyntheticDocument,
   buildUpdateAuditoriumCourseDraft,
   buildUpdateBuilderActivity,
@@ -102,6 +103,7 @@ export interface ActionFeedback {
 }
 
 export interface DemoContextValue {
+  commitAdminOperations: (build: (current: DemoState) => { ok: boolean; next?: DemoState; message: string }) => Promise<ActionFeedback>;
   state: DemoState;
   activeHire: SyntheticHire;
   lastNotice: ActionFeedback | null;
@@ -1065,73 +1067,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     decision: "approved" | "changes_requested",
     reason: string,
   ): Promise<ActionFeedback> {
-    return runCommit((prev) => {
-      if (prev.reviewerAccessMode === "unassigned") {
-        return {
-          ok: false,
-          message:
-            "403 접근 제한: 비지정 관리자는 해당 입사 서류를 열람·검수할 수 없습니다.",
-        };
-      }
-      const doc = prev.documents.find((d) => d.id === docId);
-      if (!doc) return { ok: false, message: "404: 서류를 찾을 수 없습니다." };
-      if (
-        doc.latestReceivedVersion === 0 ||
-        doc.latestReviewableVersion !== doc.latestReceivedVersion ||
-        doc.scanState !== "passed"
-      ) {
-        return {
-          ok: false,
-          message:
-            "검수 불가: 최신 접수본이 보안 검사를 통과하고 검수 가능본과 일치할 때만 검수할 수 있습니다.",
-        };
-      }
-      if (
-        decision === "approved" &&
-        doc.reviewStatus === "approved" &&
-        doc.latestApprovedVersion === doc.latestReviewableVersion
-      ) {
-        return {
-          ok: true,
-          idempotent: true,
-          message: `‘${doc.title}’ v${doc.latestApprovedVersion}은(는) 이미 승인 완료 상태입니다.`,
-        };
-      }
-      if (decision === "changes_requested" && !reason.trim()) {
-        return { ok: false, message: "보완 요청 사유를 입력해 주세요." };
-      }
-      return {
-        ok: true,
-        next: {
-          ...prev,
-          documents: prev.documents.map((d) =>
-            d.id === docId
-              ? {
-                  ...d,
-                  latestApprovedVersion:
-                    decision === "approved"
-                      ? d.latestReviewableVersion
-                      : d.latestApprovedVersion,
-                  reviewStatus: decision,
-                  revisionReason:
-                    decision === "changes_requested" ? reason.trim() : null,
-                }
-              : d,
-          ),
-          auditLogs: appendAudit(
-            prev,
-            "CA",
-            "정민호 (서류 검수자)",
-            decision === "approved" ? "서류 승인" : "서류 보완 요청",
-            `${doc.title} v${doc.latestReviewableVersion} → ${decision === "approved" ? "최종 승인" : `보완 요청 (${reason.trim()})`}`,
-          ),
-        },
-        message:
-          decision === "approved"
-            ? `‘${doc.title}’ v${doc.latestReviewableVersion}을(를) 승인했습니다.`
-            : `‘${doc.title}’ v${doc.latestReviewableVersion}에 보완을 요청했습니다.`,
-      };
-    });
+    return runCommit((prev) => buildReviewSyntheticDocument(prev, docId, decision, reason));
   }
 
   async function sendResubmitNotice(docId: string): Promise<ActionFeedback> {
@@ -1418,6 +1354,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     <DemoContext.Provider
       value={{
         state,
+        commitAdminOperations: (build) => runCommit(build),
         activeHire,
         lastNotice,
         corruptedPendingRecovery,

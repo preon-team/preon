@@ -742,7 +742,11 @@ export function buildOperationalScheduleItems(
     const anchorDate = hire.startDate || hireCohort?.startDate || "2026-12-07";
 
     for (const act of hire.assignedActivities) {
-      const meta = resolveActivityMeta(act);
+      const baseMeta = resolveActivityMeta(act);
+      const operations = state.adminOperations?.hires?.[hire.id];
+      const isOjt = Boolean(act.ojtCode) || baseMeta.activityType === "ojt_mission";
+      const override = isOjt ? undefined : operations?.sessionOverrides?.[act.id];
+      const meta = override ? { ...baseMeta, ownerName: override.owner, locationLabel: override.location, startTime: override.time || baseMeta.startTime } : baseMeta;
       const byKeyIdx = act.stageKey
         ? stages.findIndex((s) => s.id === act.stageKey)
         : -1;
@@ -751,7 +755,11 @@ export function buildOperationalScheduleItems(
           ? byKeyIdx
           : stages.findIndex((s) => s.legacyStageId === act.stageId);
       const stage = stages[Math.max(0, stIdx)];
-      const dateIso = addDaysToIsoDate(anchorDate, meta.dayOffset);
+      if (!isOjt && operations?.status === "cancelled" && !hire.completions[act.id] &&
+        state.attendanceRecords[attendanceKey(hire.id, version, act.id)]?.status !== "absent") continue;
+      const dateIso = isOjt
+        ? addDaysToIsoDate(operations?.scheduleAnchor || anchorDate, meta.dayOffset)
+        : operations?.scheduleDates[act.id] || addDaysToIsoDate(anchorDate, meta.dayOffset);
       const opKey = buildOperationalScheduleKey({
         assignedJourneyVersion: version,
         cohortId: hireCohort?.id ?? null,
@@ -762,7 +770,7 @@ export function buildOperationalScheduleItems(
         deliveryMode: meta.deliveryMode,
         activityType: meta.activityType,
         activityId: act.id,
-      });
+      }) + (override ? "|office=" + encodeURIComponent(override.location) + "|owner=" + encodeURIComponent(override.owner) : "");
 
       const attendee: OperationalScheduleAttendee = {
         hire,

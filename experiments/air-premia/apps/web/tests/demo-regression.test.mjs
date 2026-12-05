@@ -15,6 +15,7 @@ let engineMod;
 let seedMod;
 let validateMod;
 let helpersMod;
+let adminOperationsMod;
 let spaceMapMod;
 let auditoriumMapMod;
 let modalFocusMod;
@@ -45,6 +46,7 @@ before(async () => {
   const files = [
     "contracts.ts",
     "helpers.ts",
+    "adminOperations.ts",
     "seed.ts",
     "validate.ts",
     "airPremiaMigration.ts",
@@ -77,6 +79,7 @@ before(async () => {
   helpersMod = await import(
     pathToFileURL(path.join(tempDir, "helpers.js")).href
   );
+  adminOperationsMod = await import(pathToFileURL(path.join(tempDir, "adminOperations.js")).href);
   spaceMapMod = await import(
     pathToFileURL(path.join(tempDir, "spaceMap.js")).href
   );
@@ -110,6 +113,33 @@ after(() => {
 });
 
 describe("PR #72 DEMO72-01~07 regression tests", () => {
+  it("preserves OJT dates and prior attendance when an administrator moves general orientation", () => {
+    const state = seedMod.createInitialDemoState();
+    const hire = state.hires.find((person) => person.id === "hire-jimin");
+    assert.ok(hire?.assignedJourneyVersion);
+    const entries = (snapshot) => helpersMod.buildOperationalScheduleItems(snapshot, null)
+      .flatMap((item) => item.attendees.filter((person) => person.hire.id === hire.id));
+    const oldEntries = entries(state);
+    const general = oldEntries.find((entry) => entry.meta.completionPolicy === "admin_attendance");
+    const ojt = oldEntries.find((entry) => entry.activity.ojtCode);
+    assert.ok(general && ojt);
+    const newDate = helpersMod.addDaysToIsoDate(general.dateIso, 3);
+    const changed = adminOperationsMod.updateAdminOperations({...state, hires: state.hires.map((person) =>
+      person.id === hire.id ? {...person, startDate: helpersMod.addDaysToIsoDate(person.startDate, 3)} : person)}, {
+      hires: { [hire.id]: { siteId: "airport", status: "scheduled", documentDue: "", scheduleAnchor: hire.startDate,
+        scheduleDates: { [general.activity.id]: newDate }, sessionOverrides: { [general.activity.id]: { owner: "QA 담당", location: "QA 교육장" } },
+        arrivalOverride: { location: "QA 공항 집결", time: "08:30", contact: "" } } },
+    }, "입사 정보 변경", "합성 데이터").next;
+    assert.ok(validateMod.isValidDemoState(JSON.parse(JSON.stringify(changed))));
+    assert.equal(adminOperationsMod.hireArrival(changed, changed.hires.find((person) => person.id === hire.id)).location, "QA 공항 집결");
+    assert.equal(entries(changed).find((item) => item.activity.id === ojt.activity.id).dateIso, ojt.dateIso);
+    const changedGeneral = entries(changed).find((item) => item.activity.id === general.activity.id);
+    assert.equal(changedGeneral.dateIso, newDate);
+    assert.equal(changedGeneral.meta.ownerName, "QA 담당");
+    assert.deepEqual(changed.attendanceRecords, state.attendanceRecords);
+    assert.equal(validateMod.isValidDemoState({ ...changed, adminOperations: { site: { worksites: [{}] } } }), false);
+  });
+
   it("updates legacy company demo copy without resetting onboarding or submissions", () => {
     const previous = seedMod.createInitialDemoState();
     previous.companyName = "한빛테크";

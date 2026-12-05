@@ -26,17 +26,22 @@ export function PreviewRoleView() {
             >
               <IconUser size={22} />
               <span>
-                <strong>이용자</strong>
+                <strong>입사자</strong>
                 <small>입사 안내 확인하고 시작하기</small>
               </span>
               <IconArrowRight size={20} />
             </Link>
-            <Link to="/admin/preboarding" className="preview-role-card">
+            <Link to="/admin" className="preview-role-card">
               <IconUsers size={22} />
               <span>
-                <strong>관리자</strong>
-                <small>입사 안내 설정과 교육 운영</small>
+                <strong>HR 관리자</strong>
+                <small>기수, 서류, 교육 운영 확인하기</small>
               </span>
+              <IconArrowRight size={20} />
+            </Link>
+            <Link to="/admin/mentor" className="preview-role-card">
+              <IconUsers size={22} />
+              <span><strong>현업 선임</strong><small>담당 입사자와 실무 준비 확인하기</small></span>
               <IconArrowRight size={20} />
             </Link>
           </div>

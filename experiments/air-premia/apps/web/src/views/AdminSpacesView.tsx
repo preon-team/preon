@@ -39,8 +39,10 @@ export function AdminSpacesView() {
   const [audVisualMode, setAudVisualMode] = useState<"seated" | "iso">(
     "seated",
   );
-  const [selectedRoomId, setSelectedRoomId] =
-    useState<SpaceSpotId>("ops-board");
+  const roomParam = searchParams.get("room");
+  const selectedRoomId: SpaceSpotId = SPACE_ROOMS.find((room) => room.id === roomParam)?.id ?? "ops-board";
+  const [roomPanel, setRoomPanel] = useState<"settings" | "activity" | "preview">("settings");
+  const [spaceMessage, setSpaceMessage] = useState("");
 
   const courses = useMemo(
     () => Object.values(state.virtualSpaces.draftCourses),
@@ -124,13 +126,54 @@ export function AdminSpacesView() {
 
   const activeSession =
     courseDraft.sessions[selectedSessionIdx] ?? courseDraft.sessions[0]!;
+  const currentMapRoom = SPACE_ROOMS.find((room) => room.id === selectedRoomId);
+  const linkedActivities = state.programs.flatMap((program) => program.draftActivities
+    .filter((activity) => activity.zoneId === selectedRoomId)
+    .map((activity) => ({ key: program.id + ":" + activity.id, label: activity.title, program: program.name, required: activity.required })));
+  const roomDirty = Boolean(currentRoomDraft && (roomLabel !== currentRoomDraft.label ||
+    roomShortTag !== currentRoomDraft.shortTag || roomDetail !== currentRoomDraft.detail ||
+    roomGuideMsg !== currentRoomDraft.guideMessage || roomVisible !== currentRoomDraft.visible));
+  const courseDirty = JSON.stringify(courseDraft) !== JSON.stringify(currentCourse);
+
+  function canSwitch() {
+    if (spaceMode === "office" ? roomDirty : spaceMode === "auditorium" && courseDirty) {
+      setSpaceMessage("공간을 바꾸기 전에 현재 초안을 저장하거나 편집을 취소해 주세요.");
+      return false;
+    }
+    setSpaceMessage("");
+    return true;
+  }
+
+  function openRoom(roomId: string) {
+    const room = SPACE_ROOMS.find((item) => item.id === roomId);
+    if (!room) return;
+    if (room.id === selectedRoomId && spaceMode === "office") { setRoomPanel("settings"); return; }
+    if (!canSwitch()) return;
+    setRoomPanel("settings");
+    setSearchParams({ tab: "office", room: room.id });
+  }
 
   function switchSpaceMode(mode: SpaceMode) {
+    if (mode === spaceMode || !canSwitch()) return;
     setSearchParams(
       mode === "auditorium"
         ? { tab: "auditorium", course: selectedCourseId }
         : { tab: mode },
     );
+  }
+
+  function discardEdits() {
+    if (spaceMode === "office" && currentRoomDraft) {
+      setRoomLabel(currentRoomDraft.label);
+      setRoomShortTag(currentRoomDraft.shortTag);
+      setRoomDetail(currentRoomDraft.detail);
+      setRoomGuideMsg(currentRoomDraft.guideMessage);
+      setRoomVisible(currentRoomDraft.visible);
+    } else {
+      setCourseDraft(structuredClone(currentCourse));
+      setSelectedSessionIdx(0);
+    }
+    setSpaceMessage("저장된 초안으로 돌아왔어요.");
   }
 
   async function handleSaveRoom() {
@@ -218,8 +261,18 @@ export function AdminSpacesView() {
     return updateAuditoriumCourseDraft(courseDraft);
   }
 
+  const requiredRooms = state.programs.flatMap((program) => program.draftActivities.filter((activity) =>
+    activity.required && state.virtualSpaces.draftRooms[activity.zoneId]?.visible === false)
+    .map((activity) => ({ key: program.id + activity.id, title: activity.title, room: activity.zoneId })));
+  const capacityCohorts = state.cohorts.filter((group) => group.status === "active" &&
+    group.hireIds.length > AUDITORIUM_SEAT_CAPACITY);
+  const emptyRooms = Object.values(state.virtualSpaces.draftRooms).filter((room) =>
+    room.visible && !room.linkedContentId && !room.linkedOjtCode && !state.programs.some((program) =>
+      program.draftActivities.some((activity) => activity.zoneId === room.roomId)));
+  const checkCount = requiredRooms.length + capacityCohorts.length + emptyRooms.length;
+
   return (
-    <div>
+    <div className="admin-secondary-flat admin-space-workspace" data-space-mode={spaceMode}>
       {/* Header matching Codex space.png */}
       <div className="v4-pagehead">
         <div>
@@ -228,7 +281,7 @@ export function AdminSpacesView() {
             <span
               className={`v4-badge ${state.virtualSpaces.dirty ? "v4-badge-amber" : "v4-badge-green"}`}
             >
-              {state.virtualSpaces.dirty
+              {(spaceMode === "office" && roomDirty) || (spaceMode === "auditorium" && courseDirty) ? "저장 전 편집 중" : state.virtualSpaces.dirty
                 ? "미게시 변경 있음"
                 : "게시 최신 상태"}
             </span>
@@ -242,66 +295,58 @@ export function AdminSpacesView() {
           <Link to="/admin/journey" className="v4-btn">
             온보딩 프로그램 열기
           </Link>
-          {spaceMode !== "airport" && (spaceMode === "office" ? (
-            <button
-              type="button"
-              className="v4-btn"
-              onClick={() => void handleSaveRoom()}
-            >
-              공간 초안 저장
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="v4-btn"
-              onClick={() => void handleSaveAuditoriumCourse()}
-            >
-              세션 초안 저장
-            </button>
-          ))}
           {spaceMode !== "airport" && (
             <button
               type="button"
               className="v4-btn v4-btn-primary"
               onClick={async () => {
                 const saved = await (spaceMode === "office" ? handleSaveRoom() : handleSaveAuditoriumCourse());
-                if (saved.ok) await publishVirtualSpaces();
+                  if (!saved.ok) { setSpaceMessage(saved.message); return; }
+                  const result = await publishVirtualSpaces();
+                  setSpaceMessage(result.message);
               }}
             >
-              설정 저장 및 게시
+              가상 공간 설정 게시
             </button>
           )}
         </div>
       </div>
 
-      <div className="v4-seg" role="group" aria-label="가상 공간 전환" style={{ marginBottom: 16 }}>
-        {SPACES.map((space) => (
-          <button
-            key={space.id}
-            type="button"
-            aria-pressed={spaceMode === space.id}
-            className={`v4-seg-btn ${spaceMode === space.id ? "v4-seg-btn-active" : ""}`}
-            onClick={() => switchSpaceMode(space.id)}
-          >
-            {space.label}
-          </button>
-        ))}
+      <div className="admin-space-toolbar">
+      <div className="v4-seg" role="group" aria-label="가상 공간 전환">
+        {SPACES.map((space) => <button key={space.id} type="button" aria-pressed={spaceMode === space.id}
+          className={`v4-seg-btn ${spaceMode === space.id ? "v4-seg-btn-active" : ""}`}
+          onClick={() => switchSpaceMode(space.id)}>{space.label}</button>)}
       </div>
+      <details className="admin-record-details admin-space-checks">
+        <summary>운영 전 공간 점검 · {checkCount}건</summary>
+        {checkCount ? <ul>
+          {requiredRooms.map((item) => <li key={item.key}><span>숨긴 공간에 필수 활동 연결 · {item.title}</span>
+            <button type="button" className="admin-text-action" onClick={() => { openRoom(item.room); }}>공간 공개 설정 ›</button></li>)}
+          {emptyRooms.map((room) => <li key={room.roomId}><span>연결 교육 없음 · {room.label}</span>
+            <button type="button" className="admin-text-action" onClick={() => { openRoom(room.roomId); }}>공간 설정 열기 ›</button></li>)}
+          {capacityCohorts.map((group) => <li key={group.id}><span>기수 인원이 대강의장 한 회차 정원 초과 · {group.name} {group.hireIds.length}명</span>
+            <Link to={"/admin/hires?" + new URLSearchParams({ cohort: group.id })}>기수 확인 ›</Link></li>)}
+        </ul> : <p>확인할 공간 설정이 없어요.</p>}
+      </details>
+      </div>
+      {spaceMessage && <p className="admin-feedback" role="status">{spaceMessage}</p>}
 
       {spaceMode === "airport" ? (
         <section className="v4-panel" aria-label="인천공항 공간 미리보기">
           <header className="v4-panelhead">
             <div>
               <h2>인천공항 C 카운터</h2>
-              <p className="v4-pagehead-sub">입사자가 둘러보는 시연용 공간입니다.</p>
+              <p className="v4-pagehead-sub">입사자 화면 미리보기</p>
             </div>
           </header>
           <div className="v4-office-stage">
             <img src="/media/air-spaces/airport.png" alt="입사자 인천공항 C 카운터 화면" className="v4-office-img" />
           </div>
           <div className="v4-pad">
-            <p>{AIRPORT_POINTS.filter(({ id }) => id === "counter" || id === "mentor" || id === "learning").map(({ label }) => label).join(" · ")}</p>
-            <p>공항의 학습 활동 안내는 입사자에게 배정된 온보딩 여정으로 이어집니다.</p>
+            <h3>공항에서 확인할 수 있는 장소</h3>
+            <ul>{AIRPORT_POINTS.filter(({ id }) => id === "counter" || id === "mentor" || id === "learning").map(({ id, label }) => <li key={id}>{label}</li>)}</ul>
+            <Link className="admin-text-action" to="/admin/journey">연결된 교육 편집은 온보딩 프로그램에서 ›</Link>
           </div>
         </section>
       ) : spaceMode === "office" ? (
@@ -310,15 +355,14 @@ export function AdminSpacesView() {
           <section className="v4-panel" aria-label="가상 오피스 공간 선택">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Space Template</div>
-                <h2>{state.companyName} 2.5D 가상 오피스</h2>
+                <h2>{state.companyName} 가상 오피스</h2>
               </div>
             </header>
 
             <div className="v4-office-stage">
               <img
                 src="/media/air-spaces/hq.png"
-                alt="에어프레미아 반실사 2.5D 가상 오피스 전체 도면"
+                alt="에어프레미아 반실사 가상 오피스 전체 도면"
                 className="v4-office-img"
                 draggable={false}
               />
@@ -332,7 +376,7 @@ export function AdminSpacesView() {
                     type="button"
                     className={`v4-admin-room-pin ${isSel ? "v4-admin-room-pin-active" : ""} ${isHidden ? "v4-admin-room-pin-hidden" : ""}`}
                     style={{ left: `${room.pinX}%`, top: `${room.pinY}%` }}
-                    onClick={() => setSelectedRoomId(room.id)}
+                    onClick={() => openRoom(room.id)}
                     aria-pressed={isSel}
                   >
                     <span>{draft?.shortTag ?? room.shortTag}</span>
@@ -342,50 +386,42 @@ export function AdminSpacesView() {
               })}
             </div>
 
-            <div className="v4-pad">
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 10,
-                }}
-              >
-                <h3 style={{ margin: 0, fontSize: 15 }}>공간 목록</h3>
-                <span className="v4-badge">6개 템플릿 공간</span>
-              </div>
-              <div className="v4-room-selector-grid">
-                {SPACE_ROOMS.map((room, idx) => {
-                  const draft = state.virtualSpaces.draftRooms[room.id];
-                  const isSel = selectedRoomId === room.id;
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      className={`v4-room-tile ${isSel ? "v4-room-tile-active" : ""}`}
-                      onClick={() => setSelectedRoomId(room.id)}
-                    >
-                      <span className="v4-room-tile-num">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <span>{draft?.label ?? room.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <label className="field admin-space-select">공간 선택
+              <select value={selectedRoomId} onChange={(event) => {
+                const room = SPACE_ROOMS.find((item) => item.id === event.target.value);
+                if (room) openRoom(room.id);
+              }}>{SPACE_ROOMS.map((room) => <option key={room.id} value={room.id}>
+                {state.virtualSpaces.draftRooms[room.id]?.label ?? room.label}
+              </option>)}</select>
+            </label>
           </section>
 
           <aside className="v4-panel" aria-label="공간 상세 설정">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Room Inspector</div>
                 <h2>{roomLabel || currentRoomDraft?.label}</h2>
               </div>
-              <span className="v4-badge v4-badge-blue">{selectedRoomId}</span>
+              <span className="v4-badge">{roomVisible ? "입사자에게 공개" : "비공개"}</span>
             </header>
-
-            <div className="v4-pad">
+            <div className="admin-space-detail-tabs" role="group" aria-label="선택한 공간 편집">
+              <button type="button" aria-pressed={roomPanel === "settings"} onClick={() => setRoomPanel("settings")}>설정</button>
+              <button type="button" aria-pressed={roomPanel === "activity"} onClick={() => setRoomPanel("activity")}>연결 교육 {linkedActivities.length}건</button>
+              <button type="button" aria-pressed={roomPanel === "preview"} onClick={() => setRoomPanel("preview")}>입사자 미리보기</button>
+            </div>
+            {roomPanel === "activity" && <div className="v4-pad">
+              {linkedActivities.length ? <ul className="admin-space-connections">{linkedActivities.map((item) => <li key={item.key}>
+                <strong>{item.label}</strong><span>{item.program} · {item.required ? "필수" : "선택"}</span>
+              </li>)}</ul> : <p>연결된 교육이 없어요.</p>}
+              <Link className="admin-text-action" to="/admin/journey">온보딩 프로그램에서 교육 연결 ›</Link>
+            </div>}
+            {roomPanel === "preview" && <div className="v4-pad admin-space-employee-preview">
+              <small>{roomVisible ? "공개 예정 · 현재 편집 내용" : "비공개 예정 · 현재 편집 내용"}</small>
+              <h3>{roomLabel || currentMapRoom?.label}</h3>
+              <p>{roomDetail || "등록된 공간 설명이 없어요."}</p>
+              {roomGuideMsg && <p><strong>입사자 안내</strong> · {roomGuideMsg}</p>}
+              <span>지도 표시 · {roomShortTag || currentMapRoom?.shortTag}</span>
+            </div>}
+            <div className="v4-pad" hidden={roomPanel !== "settings"}>
               <label className="v4-field-label" htmlFor="room-name">
                 공간 이름
               </label>
@@ -416,13 +452,6 @@ export function AdminSpacesView() {
                 onChange={(e) => setRoomDetail(e.target.value)}
               />
 
-              <div className="v4-hint-box">
-                <p>입사자에게 보이는 실습은 온보딩 프로그램에서 이 공간에 배정한 활동으로 정해져요.</p>
-                <Link to="/admin/journey">공간에 활동 연결하기</Link>
-                {" · "}
-                <Link to="/admin/ojt">공통 OJT 배정</Link>
-              </div>
-
               <label className="v4-field-label" htmlFor="room-guide">
                 PreOn Guide 안내 메시지
               </label>
@@ -452,21 +481,18 @@ export function AdminSpacesView() {
                 입사자 가상 오피스에 이 공간 공개
               </label>
 
-              <div style={{ marginTop: 14 }}>
+              <div className="admin-flow-actions admin-space-edit-actions">
+                {roomDirty && <button type="button" className="v4-btn" onClick={discardEdits}>편집 취소</button>}
                 <button
                   type="button"
-                  className="v4-btn v4-btn-primary v4-btn-full"
-                  onClick={() => void handleSaveRoom()}
+                  className="v4-btn v4-btn-primary"
+                  disabled={!roomDirty}
+                  onClick={() => void handleSaveRoom().then((result) => setSpaceMessage(result.message))}
                 >
                   공간 설정 초안 저장
                 </button>
               </div>
 
-              <div className="v4-hint-box">
-                공간에 콘텐츠를 연결하는 것은 공간 안내·배치 기준이며, 실제 미션
-                수행 및 이수 가능 여부는 입사자에게 배정된 온보딩 프로그램
-                스냅샷을 따릅니다.
-              </div>
             </div>
           </aside>
         </div>
@@ -479,7 +505,6 @@ export function AdminSpacesView() {
           >
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Auditorium Studio</div>
                 <h2>가상 대강의장 ({AUDITORIUM_SEAT_CAPACITY}석)</h2>
               </div>
             </header>
@@ -497,7 +522,7 @@ export function AdminSpacesView() {
               }}
             >
               <span className="v4-eyebrow" style={{ marginBottom: 0 }}>
-                COURSE
+                과정
               </span>
               <select
                 aria-label="편집할 대강의장 과정 선택"
@@ -505,7 +530,8 @@ export function AdminSpacesView() {
                 style={{ maxWidth: 320, fontWeight: 650 }}
                 value={selectedCourseId}
                 onChange={(e) => {
-                  setSelectedCourseId(e.target.value);
+                  if (!canSwitch()) return;
+                  setSearchParams({ tab: "auditorium", course: e.target.value });
                   setSelectedSessionIdx(0);
                 }}
               >
@@ -519,6 +545,7 @@ export function AdminSpacesView() {
                 type="button"
                 className="v4-btn v4-btn-compact"
                 onClick={() => {
+                  if (!canSwitch()) return;
                   setNewCourseTitle("");
                   setNewCourseOpen(true);
                 }}
@@ -733,7 +760,6 @@ export function AdminSpacesView() {
           <aside className="v4-panel" aria-label="대강의장 세션 상세 편집">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Session Editor</div>
                 <h2>{activeSession.code} 상세 편집</h2>
               </div>
               <span className="v4-badge v4-badge-blue">
@@ -923,7 +949,7 @@ export function AdminSpacesView() {
               />
 
               <label className="v4-field-label" htmlFor="sess-content">
-                연결 교육 콘텐츠 (게시 완료본)
+                연결할 게시 콘텐츠
               </label>
               <select
                 id="sess-content"
@@ -987,18 +1013,20 @@ export function AdminSpacesView() {
                 필수 이수 세션 (건너뛰기 시 수료 불가)
               </label>
 
-              <div style={{ marginTop: 14 }}>
+              <div className="admin-flow-actions admin-space-edit-actions">
+                {courseDirty && <button type="button" className="v4-btn" onClick={discardEdits}>편집 취소</button>}
                 <button
                   type="button"
-                  className="v4-btn v4-btn-primary v4-btn-full"
-                  onClick={() => void handleSaveAuditoriumCourse()}
+                  className="v4-btn v4-btn-primary"
+                  disabled={!courseDirty}
+                  onClick={() => void handleSaveAuditoriumCourse().then((result) => setSpaceMessage(result.message))}
                 >
                   세션 편집 내용 저장
                 </button>
               </div>
 
               <div className="v4-hint-box">
-                저장한 대강의장 세션은 온보딩 프로그램을 새로 게시·배정할 때
+                대강의장 변경은 새 프로그램 버전을 배정할 때
                 해당 버전의 스냅샷으로 고정되어 입사자 가상 교육장 LED 스크린에
                 그대로 반영됩니다.
               </div>
@@ -1039,7 +1067,7 @@ export function AdminSpacesView() {
               onChange={(e) => setNewCourseTitle(e.target.value)}
             />
             <label className="v4-field-label" htmlFor="new-aud-content">
-              대표 교육 콘텐츠 (게시 완료본)
+              대표 게시 콘텐츠
             </label>
             <select
               id="new-aud-content"

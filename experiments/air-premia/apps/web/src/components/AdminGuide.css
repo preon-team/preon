@@ -1,0 +1,188 @@
+.admin-guide { width: 48px; flex: none; }
+
+.admin-guide-launcher,
+.admin-guide-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  border: 0;
+  border-radius: 8px;
+  padding: .45rem .6rem;
+  background: transparent;
+  color: #244d7a;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.admin-guide-launcher {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border: 1px solid #adc8ec;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #fff 12%, #e7f1ff 100%);
+  box-shadow: 0 4px 12px #16365d26, inset 0 0 0 2px #ffffffd9;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.admin-guide-launcher[data-positioned="true"] { position: fixed; z-index: 83; }
+.admin-guide-launcher:focus-visible { outline: 2px solid #2466b9; outline-offset: 3px; }
+.admin-guide-launcher:hover, .admin-guide-launcher[aria-expanded="true"],
+.admin-guide-controls button:hover { background: #ecf2fa; }
+.admin-guide-launcher:active, .admin-guide-grip:active, .admin-guide-move:active { cursor: grabbing; }
+
+.admin-guide-panel {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 84;
+  width: min(390px, calc(100vw - 24px));
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  color: #192d47;
+  background: #fff;
+  border: 1px solid #d7e1ee;
+  border-radius: 14px;
+  box-shadow: 0 20px 44px #152e552e;
+}
+
+.admin-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .68rem .7rem .68rem 1rem;
+  background: #152641;
+  color: #fff;
+  border-radius: 13px 13px 0 0;
+}
+.admin-guide-grip { flex: 1; min-width: 0; display: flex; align-items: center; gap: .7rem; cursor: grab; touch-action: none; user-select: none; }
+.admin-guide-robot {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 38px;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #18365a4d);
+}
+.admin-guide-robot::before {
+  content: "";
+  position: absolute;
+  inset: 6% 40% 55%;
+  border-radius: 65% 65% 35% 35%;
+  background: linear-gradient(100deg, #ffac87, #d8472a 70%);
+  transform: skewX(-11deg);
+}
+.admin-guide-robot-wings {
+  position: absolute;
+  inset: 45% 0 15%;
+  clip-path: polygon(0 55%, 39% 0, 61% 0, 100% 55%, 96% 92%, 62% 74%, 38% 74%, 4% 92%);
+  background: linear-gradient(90deg, #d94d33 0 10%, #f5fbff 10%, #7294bd 50%, #ecf6ff 90%, #d94d33 90% 100%);
+}
+.admin-guide-robot-body {
+  position: absolute;
+  inset: 19% 17% 14%;
+  border-radius: 49% 49% 42% 42% / 55% 55% 42% 42%;
+  background: linear-gradient(145deg, #fff 15%, #e8f3ff 43%, #9bb6d5 76%, #c7dced 100%);
+  box-shadow: inset 0 0 0 1px #a5bed5;
+}
+.admin-guide-robot-face {
+  position: absolute;
+  inset: 29% 13% 24%;
+  border-radius: 34% 34% 43% 43%;
+  background: radial-gradient(ellipse at 32% 36%, #fff 1%, #a4efff 13%, transparent 18%),
+    radial-gradient(ellipse at 68% 36%, #fff 1%, #a4efff 13%, transparent 18%),
+    linear-gradient(#25456f, #101e37);
+  box-shadow: inset 0 0 0 1px #163253;
+}
+.admin-guide-robot-face::after {
+  content: "";
+  position: absolute;
+  inset: 47% 40% 23%;
+  border-bottom: 1px solid #a4efff;
+  border-radius: 0 0 50% 50%;
+}
+.admin-guide-head .admin-guide-robot { width: 34px; }
+.admin-guide-head h2 { margin: 0; color: #fff; font-size: 1rem; }
+.admin-guide-head p, .admin-guide-scope { margin: .22rem 0 0; color: #566a82; font-size: .75rem; }
+.admin-guide-head p { color: #d4e1f4; }
+.admin-guide-controls { display: flex; align-items: center; }
+.admin-guide-controls button { cursor: pointer; min-height: 32px; font-size: .77rem; color: #fff; padding-inline: .43rem; }
+.admin-guide-controls button:hover { background: #ffffff20; }
+.admin-guide-controls .admin-guide-move { cursor: grab; touch-action: none; font-size: 1.15rem; }
+.admin-guide-controls .admin-guide-close { font-size: 1.25rem; }
+.admin-guide-modes { display: flex; gap: .9rem; padding-inline: 1rem; border-bottom: 1px solid #e4ebf3; }
+.admin-guide-modes button { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: .64rem .12rem; color: #566a82; font: inherit; font-size: .85rem; cursor: pointer; }
+.admin-guide-modes button[aria-pressed="true"] { border-color: #db5437; color: #162d50; font-weight: 700; }
+
+.admin-guide-log { min-height: 0; overflow: auto; padding: .9rem 1rem; overscroll-behavior: contain; }
+.admin-guide-welcome > p, .admin-guide-answer > p { margin: 0 0 .65rem; }
+.admin-guide-log, .admin-guide-form { font-size: .9rem; line-height: 1.5; }
+.admin-guide-prompts { display: grid; gap: .18rem; }
+.admin-guide-prompts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  padding: .45rem .5rem;
+  border: 0;
+  border-radius: 5px;
+  background: #f4f7fb;
+  color: #244d7a;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.admin-guide-prompts button:hover { background: #e7effa; }
+.admin-guide-exchange + .admin-guide-exchange { margin-top: 1rem; }
+.admin-guide-question {
+  width: fit-content;
+  max-width: 88%;
+  margin: 0 0 .7rem auto;
+  padding: .45rem .65rem;
+  background: #e9f0fa;
+  border-radius: 9px 9px 2px 9px;
+  overflow-wrap: anywhere;
+}
+.admin-guide-answer h3 { margin: 0 0 .35rem; font-size: .9rem; }
+.admin-guide-observation { color: #566a82; font-size: .78rem; }
+.admin-guide-model-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-guide-answer ol { margin: 0 0 .45rem; padding-inline-start: 1.2rem; }
+.admin-guide-answer li + li { margin-top: .16rem; }
+.admin-guide-answer a { display: inline-block; color: #245488; font-weight: 700; padding-block: .22rem; }
+.admin-guide-text-button, .admin-guide-step-link {
+  border: 0;
+  background: transparent;
+  padding: .22rem 0;
+  color: #245488;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.admin-guide-walk-link { margin-inline-start: .65rem; }
+.admin-guide-answer > .admin-guide-walk-link:first-of-type { display: block; margin-inline-start: 0; }
+.admin-guide-walkthrough h3 { margin: .45rem 0; font-size: 1rem; }
+.admin-guide-walkthrough p { margin: .35rem 0 .65rem; }
+.admin-guide-walk-list { list-style: none; padding: 0; margin: 0; }
+.admin-guide-walk-list li + li { border-top: 1px solid #e4ebf3; }
+.admin-guide-walk-list button { display: flex; width: 100%; justify-content: space-between; border: 0; background: transparent; padding: .6rem .25rem; color: #244d7a; font: inherit; cursor: pointer; }
+.admin-guide-walk-list button:hover { background: #f4f7fb; }
+.admin-guide-walkthrough .admin-guide-step-count { color: #a33b29; font-size: .8rem; font-weight: 730; }
+.admin-guide-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.admin-guide-step-footer { justify-content: space-between; border-top: 1px solid #e4ebf3; margin-top: 1rem; padding-top: .7rem; }
+.admin-guide-step-next { border: 0; border-radius: 6px; background: #192e4e; color: white; font: inherit; padding: .38rem .65rem; cursor: pointer; }
+.admin-guide-step-status { color: #566a82; font-size: .83rem; }
+[data-guide-target] { outline: 2px solid #d84f30 !important; outline-offset: 3px; scroll-margin-block-start: 82px; }
+.admin-guide-form { display: flex; gap: .4rem; padding: .7rem .85rem .2rem; border-top: 1px solid #e4ebf3; }
+.admin-guide-input { flex: 1; min-width: 0; }
+.admin-guide-form input { box-sizing: border-box; width: 100%; border: 1px solid #ccd9e8; border-radius: 7px; padding: .55rem; font: inherit; color: inherit; }
+.admin-guide-form button { border: 0; border-radius: 7px; padding: .35rem .65rem; background: #183558; color: #fff; font: inherit; white-space: nowrap; cursor: pointer; }
+.admin-guide-form button:disabled { background: #e7edf5; color: #566a82; cursor: default; }
+.admin-guide-scope { grid-row: 5; margin: 0; padding: .18rem .9rem .65rem; }
+.admin-guide :is(button,input,a,[tabindex]):focus-visible { outline: 2px solid #3876bd; outline-offset: 2px; }
+.admin-guide-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

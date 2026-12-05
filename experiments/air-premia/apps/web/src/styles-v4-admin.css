@@ -1593,3 +1593,35 @@
     height: 120px;
   }
 }
+
+.admin-journey-pane-switch {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .admin-journey-pane-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 12px;
+  }
+
+  .admin-journey-pane-switch [aria-pressed="true"] {
+    color: white;
+    background: #182745;
+  }
+
+  .admin-journey-workspace[data-compact-pane="sequence"] > :not([data-journey-pane="sequence"]),
+  .admin-journey-workspace[data-compact-pane="library"] > :not([data-journey-pane="library"]),
+  .admin-journey-workspace[data-compact-pane="details"] > :not([data-journey-pane="details"]) {
+    display: none;
+  }
+}
+
+.admin-planned-attendance h2 {
+  margin-bottom: 12px;
+}
+
+.admin-planned-attendance .biz-queue-row p {
+  margin-block: 3px 0;
+}

@@ -35,6 +35,7 @@ import {
   derivePreboardingStatus,
   PREBOARDING_STEP_LABELS,
 } from "../demo/preboarding-status";
+import { adminSite, hireArrival } from "../demo/adminOperations";
 import { useDemo } from "../demo/store";
 
 export function EmployeePreboardingView() {
@@ -46,11 +47,19 @@ export function EmployeePreboardingView() {
     acceptOffer,
     startOnboardingPhase,
     clearNotice,
+    commitAdminOperations,
   } = useDemo();
   const navigate = useNavigate();
   const { setMinimized, setExpanded } = useGuide();
 
-  const config = state.preboardingConfig;
+  const arrival = hireArrival(state, activeHire);
+  const config = {
+    ...state.preboardingConfig,
+    firstDayLocation: arrival.location,
+    firstDayTime: arrival.time,
+  };
+  const branding = adminSite(state);
+  const notice = state.adminOperations?.hires?.[activeHire.id]?.notice;
   const availableStep =
     activeHire.offerAccepted || activeHire.onboardingPhase === "onboarding"
       ? 5
@@ -275,6 +284,66 @@ export function EmployeePreboardingView() {
       embedded={activeHire.onboardingPhase === "onboarding"}
     >
       <div className="apb-stage" key={currentStep} data-step={currentStep}>
+        {(branding.logoPath || branding.displayName !== state.companyName) && (
+          <div className="apb-card gc-admin-brand">
+            {branding.logoPath && (
+              <img src={branding.logoPath} alt="" width={100} />
+            )}
+            <strong>{branding.displayName}</strong>
+          </div>
+        )}
+        {notice?.status === "delivered" && (
+          <section
+            className="apb-card gc-admin-notice"
+            aria-label="입사 변경 안내"
+          >
+            <strong>입사 변경 안내</strong>
+            <p>{notice.text}</p>
+            {notice.acknowledgedAt ? (
+              <span role="status">변경 안내 확인 완료</span>
+            ) : (
+              <button
+                type="button"
+                className="apb-btn apb-btn-secondary apb-btn-sm"
+                onClick={() =>
+                  void commitAdminOperations((current) => {
+                    const operation =
+                      current.adminOperations?.hires?.[activeHire.id];
+                    if (
+                      current.activeHireId !== activeHire.id ||
+                      operation?.notice?.status !== "delivered" ||
+                      operation.notice.recordedAt !== notice.recordedAt
+                    ) {
+                      return { ok: false, message: "최신 안내를 확인해 주세요." };
+                    }
+                    return {
+                      ok: true,
+                      message: "변경 안내를 확인했어요.",
+                      next: {
+                        ...current,
+                        adminOperations: {
+                          ...current.adminOperations,
+                          hires: {
+                            ...current.adminOperations?.hires,
+                            [activeHire.id]: {
+                              ...operation,
+                              notice: {
+                                ...operation.notice,
+                                acknowledgedAt: new Date().toISOString(),
+                              },
+                            },
+                          },
+                        },
+                      },
+                    };
+                  })
+                }
+              >
+                변경 안내 확인
+              </button>
+            )}
+          </section>
+        )}
         {currentStep === 1 && (
           <>
             <AirOfferLetter
@@ -537,6 +606,7 @@ export function EmployeePreboardingView() {
             <AirCampusGuide
               startDate={activeHire.startDate}
               config={config}
+              contact={arrival.contact}
             />
             <AirFirstDayBringList prepItems={config.firstDayPrepItems} />
             <AirOnboardingSchedule

@@ -1,3 +1,9 @@
+import { arrivalSource, hireReadiness } from "../demo/adminReadiness";
+import { AdminHireRouting } from "../components/AdminHireRouting";
+import { adminAssignmentJourney, adminSite, defaultAdminProfile } from "../demo/adminOperations";
+import { AdminHireReadiness, workflowHref } from "../components/AdminWorkflow";
+import { AdminPopover } from "../components/AdminPopover";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ZoneId } from "../demo/contracts";
@@ -12,8 +18,6 @@ import {
   zoneLabel,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
-
-const DEPT_COLORS = ["#397bc6", "#429481", "#7c67bf", "#d39c4e", "#5b7c99"];
 
 const SAMPLE_CSV_TEXT = `이름,직무,부서,입사예정일
 정다은,운항관리 담당자,운영센터(OCC),2026-12-08
@@ -55,10 +59,17 @@ export function AdminHiresView() {
     bulkAssignCohortProgram,
   } = useDemo();
 
+  const [params, setParams] = useSearchParams();
+  const requestedHire = params.get("hire");
+  const navigate = useNavigate();
+  const adminReturn = (useLocation().state as { adminReturn?: { search: string; scroll: number } } | null)?.adminReturn;
+  const [assignmentReviewOpen, setAssignmentReviewOpen] = useState(params.get("task") === "assignment");
+  const [savingAssignment, setSavingAssignment] = useState(false);
+  const [assignmentError, setAssignmentError] = useState("");
   const latestPublishedVersion = state.publishedJourneys[0]?.version ?? 1;
 
   const [selectedCohortId, setSelectedCohortId] = useState<string>(
-    state.cohorts[0]?.id ?? "",
+    state.cohorts.find((group) => requestedHire && group.hireIds.includes(requestedHire))?.id ?? params.get("cohort") ?? state.cohorts[0]?.id ?? "",
   );
   const [activeTab, setActiveTab] = useState<"overview" | "hires" | "assign">(
     "overview",
@@ -70,6 +81,11 @@ export function AdminHiresView() {
   >("all");
   const [selectedHireIds, setSelectedHireIds] = useState<string[]>([]);
   const [detailHireId, setDetailHireId] = useState<string | null>(null);
+  const shownHireId = requestedHire ?? detailHireId;
+  useEffect(() => {
+    setAssignmentReviewOpen(params.get("task") === "assignment");
+    setAssignmentError("");
+  }, [requestedHire, params]);
 
   // Bulk assignment controls
   const [assignVersion, setAssignVersion] = useState<number>(
@@ -207,6 +223,14 @@ export function AdminHiresView() {
     return { eligible, skipped };
   }, [state.hires, targetAssignIds]);
 
+  const [editingCsvRow, setEditingCsvRow] = useState<number | null>(null);
+
+  function fixCsvRow(index: number, field: keyof CsvImportRowInput, value: string) {
+    setEditingCsvRow(index);
+    const rows = parseCsvRows(csvText).map((row, i) => i === index ? { ...row, [field]: value.replaceAll(",", " ").replaceAll("\n", " ") } : row);
+    setCsvText("이름,직무,부서,입사예정일\n" + rows.map((row) => [row.name, row.roleTitle, row.department, row.startDate].join(",")).join("\n"));
+  }
+
   // CSV preview validation
   const csvPreview = useMemo(() => {
     const rows = parseCsvRows(csvText);
@@ -233,8 +257,8 @@ export function AdminHiresView() {
   }, [csvText, state.hires]);
 
   const detailHire =
-    (detailHireId
-      ? state.hires.find((h) => h.id === detailHireId)
+    (shownHireId
+      ? state.hires.find((h) => h.id === shownHireId)
       : undefined) ?? null;
 
   const hiresOutsideCohort = useMemo(() => {
@@ -242,6 +266,53 @@ export function AdminHiresView() {
     const inSet = new Set(activeCohort.hireIds);
     return state.hires.filter((h) => !inSet.has(h.id));
   }, [activeCohort, state.hires]);
+
+  const individualCohort = detailHire && (
+    (activeCohort?.hireIds.includes(detailHire.id) ? activeCohort : undefined) ??
+    state.cohorts.find((cohort) => cohort.hireIds.includes(detailHire.id)));
+  const individualJourney = adminAssignmentJourney(state, individualCohort);
+  const individualProgram = state.programs.find((program) => program.id === individualJourney?.programId)?.name ??
+    individualJourney?.title;
+  const actionableDocuments = state.documents.filter((doc) => doc.hireId === detailHire?.id &&
+    (doc.reviewStatus === "pending_review" || doc.reviewStatus === "scan_failed" ||
+      doc.reviewStatus === "changes_requested" || (doc.required && doc.reviewStatus === "not_submitted")));
+
+  function closeHireDetail(assignmentMessage?: string) {
+    setDetailHireId(null);
+    setAssignmentReviewOpen(false);
+    setAssignmentError("");
+    if (adminReturn) {
+      navigate({ pathname: "/admin", search: adminReturn.search ? "?" + adminReturn.search : "" }, {
+        replace: true,
+        state: { restoreScroll: adminReturn.scroll, assignmentMessage },
+      });
+    } else if (requestedHire) {
+      const next = new URLSearchParams(params);
+      next.delete("hire");
+      next.delete("task");
+      setParams(next, { replace: true });
+    }
+  }
+
+  async function confirmIndividualAssignment() {
+    if (!detailHire || !individualJourney || savingAssignment) return;
+    setSavingAssignment(true);
+    setAssignmentError("");
+    try {
+      const result = await assignJourneyToHire(detailHire.id, individualJourney.version, assignSpace);
+      if (!result.ok) {
+        setAssignmentError(result.message);
+      } else if (adminReturn) {
+        closeHireDetail(detailHire.name + "님에게 " + individualProgram + "을 배정했어요.");
+      } else {
+        setAssignmentReviewOpen(false);
+      }
+    } catch {
+      setAssignmentError("배정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setSavingAssignment(false);
+    }
+  }
 
   function toggleHireSelection(hireId: string) {
     setSelectedHireIds((prev) =>
@@ -283,7 +354,7 @@ export function AdminHiresView() {
   }
 
   return (
-    <div>
+    <div className="admin-secondary-flat admin-cohort-flat">
       {/* Header matching Codex cohort.png */}
       <div className="v4-pagehead">
         <div>
@@ -311,16 +382,19 @@ export function AdminHiresView() {
           <Link to="/admin/journey" className="v4-btn">
             프로그램 보기
           </Link>
-          <button
-            type="button"
-            className="v4-btn"
-            onClick={() => {
+          <AdminPopover className="admin-hire-add" accessibleLabel="입사자 추가" label="입사자 추가">
+            {(close) => <div className="admin-hire-add-actions">
+              <button type="button" className="v4-btn" onClick={() => { close(); setSingleModalOpen(true); }}>개별 등록</button>
+              <button type="button" className="v4-btn" onClick={() => {
+              close();
               setCsvText(SAMPLE_CSV_TEXT);
               setCsvModalOpen(true);
-            }}
-          >
-            입사자 일괄 등록
-          </button>
+              }}>CSV 일괄 등록</button>
+              {!!hiresOutsideCohort.length && activeCohort && <button type="button" className="v4-btn" onClick={() => {
+                close(); setExistingPickIds([]); setAddExistingOpen(true);
+              }}>기존 입사자 추가 ({hiresOutsideCohort.length})</button>}
+            </div>}
+          </AdminPopover>
           <button
             type="button"
             className="v4-btn v4-btn-primary"
@@ -334,15 +408,14 @@ export function AdminHiresView() {
       {/* Main Split: Left Cohort Rail + Right Cohort Workspace */}
       <div className="v4-cohort-layout">
         {/* LEFT COHORT RAIL */}
-        <aside className="v4-panel" aria-label="입사 기수 목록">
+        <aside className="admin-cohort-rail" aria-label="입사 기수 목록">
           <header className="v4-panelhead">
             <div>
-              <div className="v4-eyebrow">Cohorts</div>
               <h2>기수 목록</h2>
             </div>
             <button
               type="button"
-              className="v4-btn v4-btn-compact"
+              className="admin-text-action"
               onClick={openCreateCohortModal}
             >
               + 기수 생성
@@ -408,16 +481,13 @@ export function AdminHiresView() {
             {activeCohort && (
               <div
                 style={{
-                  marginTop: 14,
-                  paddingTop: 12,
-                  borderTop: "1px solid #e6ebf0",
+                  marginTop: 10,
                   display: "flex",
-                  gap: 6,
                 }}
               >
                 <button
                   type="button"
-                  className="v4-btn v4-btn-compact v4-btn-full"
+                  className="admin-text-action"
                   onClick={openEditCohortModal}
                 >
                   선택 기수 설정 편집
@@ -429,42 +499,13 @@ export function AdminHiresView() {
 
         {/* RIGHT COHORT CONTENT */}
         <div>
-          {/* Top 3 Dynamic KPI Cards (Navy Center Highlight matching Codex cohort.png) */}
-          <div className="v4-kpi-3">
-            <div className="v4-kpi-tile">
-              <small>전체 입사자</small>
-              <div className="v4-kpi-metric">
-                {cohortSummary.total}
-                <span>명</span>
-              </div>
-            </div>
-            <div className="v4-kpi-tile v4-kpi-tile-accent">
-              <small>공통 프로그램 배정</small>
-              <div className="v4-kpi-metric">
-                {cohortSummary.assignedCount}
-                <span>명</span>
-              </div>
-            </div>
-            <div className="v4-kpi-tile">
-              <small>배정 대기</small>
-              <div className="v4-kpi-metric">
-                {cohortSummary.pendingCount}
-                <span>명</span>
-              </div>
-            </div>
-          </div>
+          <dl className="admin-cohort-metrics" aria-label="기수 배정 현황">
+            <div><dt>전체 입사자</dt><dd><strong>{cohortSummary.total}</strong>명</dd></div>
+            <div><dt>공통 프로그램 배정</dt><dd><strong>{cohortSummary.assignedCount}</strong>명</dd></div>
+            <div><dt>배정 대기</dt><dd className={cohortSummary.pendingCount ? "has-pending" : undefined}><strong>{cohortSummary.pendingCount}</strong>명</dd></div>
+          </dl>
 
-          {/* 3-Tab Switcher (기수 개요 | 입사자 목록 | 교육 배정) */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              marginBottom: 14,
-              flexWrap: "wrap",
-            }}
-          >
+          <div className="admin-cohort-tabs">
             <div className="v4-seg" role="tablist" aria-label="기수 관리 탭">
               <button
                 type="button"
@@ -495,47 +536,23 @@ export function AdminHiresView() {
               </button>
             </div>
 
-            <div className="v4-actions-bar">
-              <button
-                type="button"
-                className="v4-btn v4-btn-compact"
-                onClick={() => setSingleModalOpen(true)}
-              >
-                + 개별 입사자 등록
-              </button>
-              {hiresOutsideCohort.length > 0 && activeCohort && (
-                <button
-                  type="button"
-                  className="v4-btn v4-btn-compact"
-                  onClick={() => {
-                    setExistingPickIds([]);
-                    setAddExistingOpen(true);
-                  }}
-                >
-                  + 기존 입사자 기수 추가 ({hiresOutsideCohort.length})
-                </button>
-              )}
-            </div>
+            {activeCohort && <Link className="admin-text-action" to={workflowHref + "&view=closeout&cohort=" + encodeURIComponent(activeCohort.id)}>기수 마감 검토 ›</Link>}
           </div>
 
           {/* TAB 1: 기수 개요 (Matching Codex cohort.png) */}
           {activeTab === "overview" && (
-            <div className="v4-ops-grid">
-              <section className="v4-panel" aria-label="직무별 교육 배정">
+            <div className="v4-ops-grid admin-cohort-overview">
+              <section className="admin-cohort-assignment" aria-label="직무별 교육 배정">
                 <header className="v4-panelhead">
                   <div>
-                    <div className="v4-eyebrow">Program Assignment</div>
                     <h2>직무·부서별 교육 배정</h2>
                   </div>
-                  <span className="v4-badge v4-badge-blue">
-                    공통교육 + 직무별 추가 교육
-                  </span>
+
                 </header>
 
                 <div className="v4-pad">
-                  <div className="v4-program-banner">
-                    <small>공통 온보딩 프로그램</small>
-                    <h3>{cohortProgram?.name ?? "신규 입사자 표준 온보딩"}</h3>
+                  <div className="admin-cohort-program">
+                    <p>공통 프로그램 <strong>{cohortProgram?.name ?? "신규 입사자 표준 온보딩"}</strong></p>
                     <div style={{ fontSize: 12.5, color: "#4b647b" }}>
                       {cohortSummary.versionBreakdown.length > 0
                         ? `현재 배정 버전: ${cohortSummary.versionBreakdown
@@ -545,20 +562,26 @@ export function AdminHiresView() {
                     </div>
                   </div>
 
-                  <div className="table-scroll">
-                    <table className="v4-table">
+                  <div
+                    className="table-scroll admin-assignment-table-scroll"
+                    role="region"
+                    aria-label="부서별 교육 배정 현황"
+                    tabIndex={0}
+                  >
+                    <table className="v4-table admin-assignment-table">
                       <thead>
                         <tr>
-                          <th>부서 · 직무 그룹</th>
-                          <th>전체</th>
-                          <th>배정 / 대기</th>
-                          <th>직무별 추가 교육</th>
+                          <th scope="col">부서</th>
+                          <th scope="col">전체</th>
+                          <th scope="col">배정</th>
+                          <th scope="col">대기</th>
+                          <th scope="col">직무별 추가 교육</th>
                         </tr>
                       </thead>
                       <tbody>
                         {cohortSummary.departments.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="muted">
+                            <td colSpan={5} className="muted">
                               이 기수에 등록된 입사자가 없습니다.
                             </td>
                           </tr>
@@ -569,23 +592,21 @@ export function AdminHiresView() {
                             );
                             return (
                               <tr key={dept.department}>
-                                <td>
-                                  <strong>{dept.department}</strong>
-                                </td>
+                                <th scope="row">{dept.department}</th>
                                 <td>{dept.total}명</td>
-                                <td>
-                                  {dept.assigned} / {dept.pending}명
-                                </td>
+                                <td>{dept.assigned}명</td>
+                                <td>{dept.pending}명</td>
                                 <td>
                                   <button
                                     type="button"
-                                    className="v4-btn v4-btn-compact"
+                                    className="admin-text-action admin-assignment-course"
+                                    aria-label={dept.department + " 추가 교육 설정"}
                                     onClick={() =>
                                       openAddonModal(dept.department)
                                     }
                                   >
                                     {addon?.extraActivityTitle ??
-                                      "추가 교육 설정"}
+                                      "추가 교육 설정"} <span aria-hidden="true">›</span>
                                   </button>
                                 </td>
                               </tr>
@@ -619,47 +640,18 @@ export function AdminHiresView() {
                 </div>
               </section>
 
-              <aside className="v4-panel" aria-label="직무별 구성 및 좌석 정책">
+              <aside className="admin-cohort-secondary" aria-label="대강의장 정원">
                 <header className="v4-panelhead">
                   <div>
-                    <div className="v4-eyebrow">Cohort Profile</div>
-                    <h2>부서별 구성</h2>
+                    <h2>대강의장 정원</h2>
                   </div>
                 </header>
                 <div className="v4-pad">
-                  <div className="v4-bar-chart" aria-label="부서별 비율 막대">
-                    {cohortSummary.departments.map((d, idx) => (
-                      <div
-                        key={d.department}
-                        style={{
-                          width: `${cohortSummary.total ? (d.total / cohortSummary.total) * 100 : 0}%`,
-                          background: DEPT_COLORS[idx % DEPT_COLORS.length],
-                        }}
-                        title={`${d.department}: ${d.total}명`}
-                      />
-                    ))}
-                  </div>
-
-                  {cohortSummary.departments.map((d, idx) => (
-                    <div key={d.department} className="v4-list-row">
-                      <span>
-                        <i
-                          className="v4-swatch"
-                          style={{
-                            background: DEPT_COLORS[idx % DEPT_COLORS.length],
-                          }}
-                        />
-                        {d.department}
-                      </span>
-                      <strong>{d.total}명</strong>
-                    </div>
-                  ))}
-
                   <div
                     className={`v4-hint-box ${cohortSummary.exceedsAuditoriumCapacity ? "v4-hint-warn" : ""}`}
                   >
                     <strong>
-                      대강의장 좌석 정책 (정원 {AUDITORIUM_SEAT_CAPACITY}석)
+                      지정 좌석 {AUDITORIUM_SEAT_CAPACITY}석
                     </strong>
                     <br />
                     {cohortSummary.exceedsAuditoriumCapacity
@@ -676,8 +668,7 @@ export function AdminHiresView() {
             <section className="v4-panel" aria-label="기수 입사자 목록">
               <header className="v4-panelhead" style={{ flexWrap: "wrap" }}>
                 <div>
-                  <div className="v4-eyebrow">Hire Roster</div>
-                  <h2>기수 소속 입사자 ({filteredMembers.length}명)</h2>
+                  <h2>입사자 ({filteredMembers.length}명)</h2>
                 </div>
                 <div className="v4-actions-bar">
                   <input
@@ -863,11 +854,10 @@ export function AdminHiresView() {
             <section className="v4-panel" aria-label="기수 프로그램 일괄 배정">
               <header className="v4-panelhead">
                 <div>
-                  <div className="v4-eyebrow">Bulk Assignment</div>
                   <h2>공통 프로그램 및 직무별 추가 교육 일괄 배정</h2>
                 </div>
                 <span className="v4-badge v4-badge-blue">
-                  기존 배정 스냅샷 자동 보호
+                  기존 배정 유지
                 </span>
               </header>
 
@@ -913,7 +903,7 @@ export function AdminHiresView() {
                         checked={assignSpace}
                         onChange={(e) => setAssignSpace(e.target.checked)}
                       />
-                      2.5D 가상 오피스 및 대강의장 활성화
+                      가상 오피스 및 대강의장 활성화
                     </label>
                     <label
                       style={{
@@ -1026,14 +1016,14 @@ export function AdminHiresView() {
         </div>
       </div>
 
-      {/* Individual Hire Detail Modal (Preserves 100% of existing individual controls) */}
+      {/* Individual hire detail opens beside the list. */}
       {detailHire && (
         <div
-          className="v4-modal-backdrop"
+          className="v4-modal-backdrop admin-hire-drawer"
           role="dialog"
           aria-modal="true"
           aria-label={`${detailHire.name} 상세 현황`}
-          onClick={() => setDetailHireId(null)}
+          onClick={() => { if (!savingAssignment) closeHireDetail(); }}
         >
           <div
             className="v4-modal v4-modal-wide"
@@ -1046,29 +1036,58 @@ export function AdminHiresView() {
                 </h2>
                 <p className="v4-pagehead-sub">
                   {detailHire.department} · {detailHire.roleTitle} · 입사일{" "}
-                  {detailHire.startDate}
+                  {detailHire.startDate} · HR 담당 {detailHire.hrContactName}
                 </p>
               </div>
               <button
                 type="button"
                 className="v4-btn v4-btn-compact v4-btn-quiet"
-                onClick={() => setDetailHireId(null)}
+                onClick={() => closeHireDetail()} disabled={savingAssignment}
                 aria-label="닫기"
               >
                 ×
               </button>
             </div>
 
+            <section className="admin-readiness-strip" aria-label="첫 출근 전 준비 상태">
+              <h3>첫 출근 전 준비 상태</h3>
+              <ul>{hireReadiness(state, detailHire).map((item) => <li key={item.label}>
+                <span>{item.label}</span>
+                {item.href && !item.done && item.label !== "입사 준비"
+                  ? <Link to={item.href} state={adminReturn ? { adminReturn } : undefined}>{item.status} ›</Link>
+                  : <strong>{item.status}</strong>}
+              </li>)}</ul>
+              {(() => {
+                const arrival = arrivalSource(state, detailHire);
+                return <p>첫 출근 장소 · <strong>{arrival.location || "미설정"}</strong> · {
+                  arrival.href ? <Link to={arrival.href}>{arrival.source}</Link> : arrival.source}</p>;
+              })()}
+            </section>
+            <AdminHireRouting key={detailHire.id} hire={detailHire} />
+            <AdminHireReadiness key={detailHire.id + "-readiness"} hire={detailHire} />
+            {individualCohort && <div className="admin-flow-actions">
+              <Link className="admin-text-action" to={workflowHref + "&view=closeout&cohort=" + encodeURIComponent(individualCohort.id)}>기수 마감 검토 ›</Link>
+            </div>}
+            <section className="admin-hire-operations">
+              <h3>다음 할 일</h3>
+              {actionableDocuments.length > 0 && <ul className="biz-action-queue">
+                {actionableDocuments.map((doc) => <li key={doc.id} className="biz-queue-row">
+                  <div><strong>{doc.title}</strong> · {reviewStatusLabel(doc.reviewStatus)}</div>
+                  <Link className="btn btn-secondary btn-sm" to={"/admin/documents?" +
+                    new URLSearchParams({ document: doc.id, status: doc.reviewStatus })}>서류 보기</Link>
+                </li>)}
+              </ul>}
+              {actionableDocuments.length === 0 && <p className="muted">확인할 서류가 없어요.</p>}
+            </section>
             {isHireAssigned(detailHire) ? (
               <div
                 className="v4-hint-box"
                 style={{ marginTop: 0, marginBottom: 14 }}
               >
                 <strong>
-                  배정 스냅샷 고정 (v{detailHire.assignedJourneyVersion})
+                  배정된 프로그램 v{detailHire.assignedJourneyVersion}
                 </strong>
-                {" — "}이미 배정된 입사자의 프로그램 버전과 필수 분모는 임의로
-                교체되지 않습니다.
+
                 <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                   <button
                     type="button"
@@ -1080,7 +1099,7 @@ export function AdminHiresView() {
                       )
                     }
                   >
-                    2.5D 가상 오피스 {detailHire.spaceEnabled ? "끄기" : "켜기"}
+                    가상 오피스 {detailHire.spaceEnabled ? "끄기" : "켜기"}
                   </button>
                   <button
                     type="button"
@@ -1092,28 +1111,32 @@ export function AdminHiresView() {
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : state.adminOperations?.hires?.[detailHire.id]?.status !== "cancelled" && (
               <div
                 className="v4-hint-box"
                 style={{ marginTop: 0, marginBottom: 14 }}
               >
-                <strong>최초 배정 대기</strong> — 최신 게시 프로그램 v
-                {assignVersion}을 바로 최초 배정할 수 있습니다.
-                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-                  <button
-                    type="button"
-                    className="v4-btn v4-btn-compact v4-btn-primary"
-                    onClick={() =>
-                      void assignJourneyToHire(
-                        detailHire.id,
-                        assignVersion,
-                        assignSpace,
-                      )
-                    }
-                  >
-                    v{assignVersion} 최초 배정 확정
-                  </button>
-                </div>
+                <strong>교육 미배정</strong>
+                {!individualJourney ? <p>게시된 교육 프로그램이 없어요.</p> :
+                  assignmentReviewOpen ? <div className="admin-workflow-review">
+                    <h3>배정 내용 확인</h3>
+                    <dl className="admin-workflow-status">
+                      <div><dt>대상</dt><dd>{detailHire.name} · {detailHire.department}</dd></div>
+                      <div><dt>교육 프로그램</dt><dd>{individualProgram} · v{individualJourney.version}</dd></div>
+                      <div><dt>입사일</dt><dd>{detailHire.startDate}</dd></div>
+                      <div><dt>가상 오피스</dt><dd>{assignSpace ? "사용" : "미사용"}</dd></div>
+                    </dl>
+                    {assignmentError && <p role="alert">{assignmentError}</p>}
+                    <div className="hero-actions">
+                      <button type="button" className="v4-btn" disabled={savingAssignment} onClick={() => { setAssignmentReviewOpen(false); setAssignmentError(""); }}>취소</button>
+                      <button type="button" className="v4-btn v4-btn-primary" disabled={savingAssignment} onClick={() => void confirmIndividualAssignment()}>
+                        {savingAssignment ? "배정 중…" : "배정 확정"}
+                      </button>
+                    </div>
+                  </div> : <div className="hero-actions">
+                    <button type="button" className="v4-btn v4-btn-primary" onClick={() => setAssignmentReviewOpen(true)}>배정 내용 확인</button>
+                  </div>}
+
               </div>
             )}
 
@@ -1231,9 +1254,9 @@ export function AdminHiresView() {
               <button
                 type="button"
                 className="v4-btn v4-btn-primary"
-                onClick={() => setDetailHireId(null)}
+                onClick={() => closeHireDetail()} disabled={savingAssignment}
               >
-                닫기
+                {adminReturn ? "운영 홈으로 돌아가기" : "닫기"}
               </button>
             </div>
           </div>
@@ -1579,16 +1602,22 @@ export function AdminHiresView() {
                       <th>직무</th>
                       <th>부서</th>
                       <th>입사예정일</th>
+                      <th>예정 프로그램</th>
+                      <th>첫 출근 장소</th>
+                      <th>입사 담당자</th>
                       <th>검증 상태</th>
                     </tr>
                   </thead>
                   <tbody>
                     {csvPreview.map((item) => (
                       <tr key={item.idx}>
-                        <td>{item.row.name || "(비어 있음)"}</td>
-                        <td>{item.row.roleTitle}</td>
-                        <td>{item.row.department}</td>
-                        <td>{item.row.startDate}</td>
+                        <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.name : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 이름`} value={item.row.name} onChange={(event) => fixCsvRow(item.idx, "name", event.target.value)} />}</td>
+                        <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.roleTitle : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 직무`} value={item.row.roleTitle} onChange={(event) => fixCsvRow(item.idx, "roleTitle", event.target.value)} />}</td>
+                        <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.department : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 부서`} value={item.row.department} onChange={(event) => fixCsvRow(item.idx, "department", event.target.value)} />}</td>
+                        <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.startDate : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 입사예정일`} value={item.row.startDate} onChange={(event) => fixCsvRow(item.idx, "startDate", event.target.value)} />}</td>
+                        <td>{activeCohort ? state.programs.find((program) => program.id === activeCohort.programId)?.name ?? "등록 후 선택" : "기수 배정 후 선택"}</td>
+                        <td>{state.preboardingConfig.firstDayLocationsByDepartment?.find((site) => site.department === item.row.department)?.location || state.preboardingConfig.firstDayLocation}</td>
+                        <td>{defaultAdminProfile.name}</td>
                         <td>
                           <span
                             className={`v4-badge ${
@@ -1725,7 +1754,7 @@ export function AdminHiresView() {
                 checked={newSpaceEnabled}
                 onChange={(e) => setNewSpaceEnabled(e.target.checked)}
               />
-              2.5D 가상 오피스 모듈 활성
+              가상 오피스 모듈 활성
             </label>
             <div className="v4-modal-foot">
               <button

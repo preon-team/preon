@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { ContentKind } from "../demo/contracts";
 import { contentStatusLabel } from "../demo/helpers";
 import { useDemo } from "../demo/store";
+import { adminToday, updateAdminOperations } from "../demo/adminOperations";
 
 export function AdminStudioView() {
+  const [params, setParams] = useSearchParams();
+  const sourceFilter = params.get("source") ?? "";
+  const contentFilter = params.get("content") ?? "";
   const {
     state,
     createAiDraft,
@@ -12,12 +16,14 @@ export function AdminStudioView() {
     forkContentAsNewDraft,
     approveContent,
     publishContent,
+    commitAdminOperations,
   } = useDemo();
 
   const [sourceId, setSourceId] = useState(state.sources[0]?.id ?? "");
   const [kind, setKind] = useState<ContentKind>("B");
   const [customTitle, setCustomTitle] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{ id: string; text: string } | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingVersion, setEditingVersion] = useState<number | undefined>(
@@ -84,21 +90,18 @@ export function AdminStudioView() {
   }, [editingId, editingEditRevision, state.contents]);
 
   return (
-    <div className="biz-stack">
+    <div className="biz-stack admin-secondary-flat">
       <section className="biz-page-header">
         <div>
           <h1>교육 콘텐츠 스튜디오</h1>
-          <p className="muted">
-            승인된 사내 교육자료를 기반으로 AI 초안을 생성하고, 검수 → 승인 →
-            별도 게시 단계를 거쳐 여정에 연결합니다.
-          </p>
+          <p className="muted">검토하고 게시한 콘텐츠를 온보딩 프로그램에 추가할 수 있어요.</p>
         </div>
         <div className="hero-actions">
           <Link className="btn btn-secondary" to="/admin/ojt">
             OJT 카탈로그 보기
           </Link>
           <Link className="btn btn-primary" to="/admin/journey">
-            여정 편집기로 이동 →
+            온보딩 프로그램 열기
           </Link>
         </div>
       </section>
@@ -126,8 +129,10 @@ export function AdminStudioView() {
         <span className="biz-step-item">4. 별도 게시·여정 연결</span>
       </div>
 
-      <div className="two-col-grid">
-        <section className="biz-card">
+      <div className="biz-stack admin-content-workspace">
+        <details className="admin-record-details admin-content-create">
+          <summary>새 교육 초안 만들기</summary>
+          <section className="biz-card">
           <div className="card-header">
             <div>
               <h2>AI 교육 초안 생성</h2>
@@ -174,15 +179,15 @@ export function AdminStudioView() {
             </label>
 
             <label className="field">
-              <span>학습 유형 선택 (유형 A / B / C)</span>
+              <span>학습 방식</span>
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as ContentKind)}
               >
-                <option value="A">유형 A · 핵심 요약 확인형</option>
-                <option value="B">유형 B · 실무 상황 선택·피드백형</option>
+                <option value="A">핵심 내용 확인</option>
+                <option value="B">실무 상황 선택과 피드백</option>
                 <option value="C">
-                  유형 C · 요청 해석·회신 2단계 시뮬레이션형
+                  업무 요청 파악과 회신
                 </option>
               </select>
             </label>
@@ -205,19 +210,39 @@ export function AdminStudioView() {
               {generating ? "AI 초안 생성 중..." : "AI 교육 초안 생성"}
             </button>
           </form>
-        </section>
+          </section>
+        </details>
 
-        <section className="biz-card">
-          <h2>콘텐츠 목록 · 검수 및 게시 ({state.contents.length}종)</h2>
+        <section className="biz-card admin-content-catalog">
+          <header className="admin-flow-heading">
+            <h2>콘텐츠 검수와 게시</h2>
+            <label className="admin-flow-field">승인된 원본 자료<select value={sourceFilter} onChange={(event) => {
+              const next = new URLSearchParams(params); next.delete("content");
+              if (event.target.value) next.set("source", event.target.value); else next.delete("source");
+              setParams(next);
+            }}><option value="">전체 자료</option>{state.sources.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+            {contentFilter && <Link to="/admin/studio">전체 콘텐츠 보기</Link>}
+          </header>
           <ul className="content-card-list">
-            {state.contents.map((c) => {
+            {state.contents.filter((item) => (!sourceFilter || item.sourceId === sourceFilter) && (!contentFilter || item.id === contentFilter)).map((c) => {
+              const programs = state.programs.filter((program) => program.draftActivities.some((activity) => activity.contentId === c.id));
+              const activeVersions = state.publishedJourneys.filter((journey) => journey.activities.some((activity) => activity.contentId === c.id) &&
+                state.hires.some((hire) => hire.assignedJourneyVersion === journey.version));
+              const review = state.adminOperations?.contentReviews?.[c.id];
               const isPreviewOpen = previewId === c.id;
               const isEditingThisDraft =
                 editingId === c.id && c.status === "draft";
               return (
                 <li key={c.id} className="sub-panel">
+                  <details className="admin-content-row" open={contentFilter === c.id || isEditingThisDraft || isPreviewOpen ? true : undefined}>
+                    <summary>
+                      <strong>{c.title}</strong>
+                      <span>{contentStatusLabel(c.status)} · v{c.version}</span>
+                      <span>{c.sourceTitle}</span>
+                      <span>{review?.nextReview || "검토일 미지정"}</span>
+                    </summary>
                   <div className="mission-item-badges">
-                    <span className="pill pill-muted">유형 {c.kind}</span>
+                    <span className="pill pill-muted">{{ A: "핵심 내용 확인", B: "상황 선택과 피드백", C: "업무 요청과 회신" }[c.kind]}</span>
                     {c.ojtCode && (
                       <span className="pill pill-accent">{c.ojtCode}</span>
                     )}
@@ -236,10 +261,36 @@ export function AdminStudioView() {
                       {contentStatusLabel(c.status)}
                     </span>
                   </div>
-                  <strong>{c.title}</strong>
                   <p className="muted" style={{ margin: "6px 0" }}>
-                    출처: {c.sourceTitle} · v{c.version} · {c.steps.length}단계
+                    출처: <Link to={"/admin/studio?" + new URLSearchParams({ source: c.sourceId })}>{c.sourceTitle}</Link> · v{c.version} · {c.steps.length}단계
                   </p>
+                  <p className="muted">
+                    연결 프로그램 {programs.length ? programs.map((program) => program.name).join(", ") : "없음"}
+                    {" · 배정 중인 버전 "}{activeVersions.length ? activeVersions.map((version) => "v" + version.version).join(", ") : "없음"}
+                    {" · 최근 변경 "}{c.updatedAt || "기록 없음"}
+                  </p>
+                  <details className="admin-record-details">
+                    <summary>{review?.owner ? "자료 담당 · " + review.owner : "자료 담당자 지정"}
+                      {review?.nextReview && review.nextReview < adminToday() ? " · 재검토 기한 지남" : ""}
+                    </summary>
+                    {review?.reviewedAt && <p>최근 검토 {review.reviewedAt}</p>}
+                    <form className="admin-content-review-form" onSubmit={async (event) => {
+                      event.preventDefault();
+                      const data = new FormData(event.currentTarget);
+                      const owner = String(data.get("owner") ?? "").trim();
+                      const nextReview = String(data.get("nextReview") ?? "");
+                      if (!owner) { setReviewFeedback({ id: c.id, text: "자료 담당자를 입력해 주세요." }); return; }
+                      const result = await commitAdminOperations((current) => updateAdminOperations(current, {
+                        contentReviews: { ...current.adminOperations?.contentReviews, [c.id]: { owner, nextReview, reviewedAt: adminToday() } },
+                      }, "교육 자료 검토", c.title + " · " + owner, { href: "/admin/studio" }));
+                      setReviewFeedback({ id: c.id, text: result.message });
+                    }}>
+                      <label className="field">자료 담당<input name="owner" defaultValue={review?.owner ?? ""} required /></label>
+                      <label className="field">다음 검토일<input name="nextReview" type="date" defaultValue={review?.nextReview ?? ""} /></label>
+                      <button className="v4-btn" type="submit">검토 완료 기록</button>
+                    </form>
+                    {reviewFeedback?.id === c.id && <p role="status">{reviewFeedback.text}</p>}
+                  </details>
 
                   {isEditingThisDraft ? (
                     <div className="form-stack" style={{ marginTop: 8 }}>
@@ -415,6 +466,7 @@ export function AdminStudioView() {
                       ))}
                     </div>
                   )}
+                  </details>
                 </li>
               );
             })}
