@@ -330,43 +330,42 @@ export function PreOnGuide() {
   } else if (isPreboarding) {
     const step = activeHire.preboardingStep;
     if (step === 0) {
-      greetingLine = `안녕하세요, ${firstName}님. 합격을 축하드려요! 앞으로 제가 입사 준비부터 회사 적응까지 함께할게요.`;
-      promptLine = "먼저 입사 제안을 확인해 볼까요?";
-      detailTitle = "1단계 · 합격 환영 안내";
+      greetingLine = `안녕하세요, ${activeHire.name}님. 새로운 프레미안이 되신 것을 축하합니다.`;
+      promptLine = "입사 준비부터 첫 여정까지 함께 안내해 드릴게요.";
+      detailTitle = "1단계 · 합격 및 환영";
       detailBody =
-        "합격 축하 영상을 보시거나 바로 2단계 입사 제안 확인으로 넘어가실 수 있어요. 언제든 우측 하단에서 저를 불러주세요.";
-      ctaLabel = "입사 제안 확인하기 →";
+        "에어프레미아의 공식 기업문화 영상을 살펴보거나 바로 입사 제안 확인으로 이동할 수 있습니다.";
+      ctaLabel = "입사 준비 시작하기 →";
       ctaAction = () => {
         setExpanded(false);
         setPreboardingStep(activeHire.id, 1);
       };
     } else if (step === 1) {
       greetingLine = activeHire.offerAccepted
-        ? `입사 제안 수락을 마쳤어요, ${firstName}님!`
-        : "입사 제안 조건을 천천히 확인해 주세요.";
+        ? `입사 제안 확인을 마쳤어요, ${activeHire.name}님.`
+        : "소속팀과 담당 업무, 입사 조건을 확인해 주세요.";
       promptLine = activeHire.offerAccepted
-        ? "이제 함께 일할 회사 조직도와 팀원들을 만나볼까요?"
-        : "성함을 입력하고 수락을 완료하면 다음 단계로 이어져요.";
+        ? "이제 에어프레미아의 가치와 함께 일할 조직을 만나보세요."
+        : "궁금한 내용은 담당자의 안내를 통해 확인할 수 있습니다.";
       detailTitle = "2단계 · 입사 제안 확인";
       detailBody = activeHire.offerAccepted
-        ? "입사 제안 수락이 담당자 화면에 반영되었어요. 다음 단계에서 계층형 조직도와 동료 4명을 만나보세요."
-        : "입사 제안 수락은 합류 의사 확인 단계이며, 법적 효력이 있는 외부 전자근로계약은 4단계에서 별도로 진행됩니다.";
+        ? "입사 제안 확인이 저장되었습니다. 다음 단계에서 에어프레미아의 조직과 소속팀을 살펴보세요."
+        : "이곳의 서명은 입사 제안을 수락한다는 확인 절차이며, 근로계약은 인사팀 안내에 따라 별도로 체결합니다.";
       if (activeHire.offerAccepted) {
-        ctaLabel = "회사 · 팀 소개 보기 →";
+        ctaLabel = "회사 · 소속팀 보기 →";
         ctaAction = () => {
           setExpanded(false);
           setPreboardingStep(activeHire.id, 2);
         };
       }
     } else if (step === 2) {
-      greetingLine = myDepartmentObj
-        ? `${firstName}님이 합류할 곳은 ${myDepartmentObj.name}의 ‘${activeHire.department}’이에요!`
-        : `${firstName}님이 합류할 ‘${activeHire.department}’과 조직 구조를 살펴보세요.`;
-      promptLine =
-        "조직도에서 다른 본부와 팀을 눌러 담당 업무와 동료를 확인해 보세요.";
-      detailTitle = "3단계 · 회사 및 조직 구조 안내";
+      greetingLine = "에어프레미아가 추구하는 가치와 함께 일하게 될 조직을 만나보세요.";
+      promptLine = myDepartmentObj
+        ? `${myDepartmentObj.name} · ${activeHire.department}의 역할과 협업 조직을 확인해 보세요.`
+        : `${activeHire.department}의 역할과 주요 협업 조직을 확인해 보세요.`;
+      detailTitle = "3단계 · 회사 및 소속팀";
       detailBody =
-        "계층형 조직도에서 강조된 내 소속 본부와 팀을 중심으로 협업 부서, 사내 위치, 첫날 만날 동료 4명의 상세 소개를 확인해 보세요.";
+        "HSC 사업 모델, 핵심가치와 Work Code 15, 기능별 조직 안내, 업무 도구를 한눈에 살펴볼 수 있습니다.";
       ctaLabel = "입사 서류 준비로 이동 →";
       ctaAction = () => {
         setExpanded(false);
@@ -374,23 +373,24 @@ export function PreOnGuide() {
       };
     } else if (step === 3) {
       if (scanFailedDoc) {
-        greetingLine = `‘${scanFailedDoc.title}’ 보안 검사에서 파일이 격리되었어요.`;
-        promptLine = "정상 예시 파일을 선택해 새 버전으로 재제출해 주세요.";
+        greetingLine = `‘${scanFailedDoc.title}’ 파일을 확인할 수 없었습니다.`;
+        promptLine = "다른 확인 서식을 선택해 다시 제출해 주세요.";
         detailTitle = "재제출 필요 서류";
         detailBody =
-          "보안 검사에 실패한 파일은 검수되지 않습니다. 정상 파일을 선택해 다시 제출해 주세요.";
+          "열 수 없는 파일은 확인이 어렵습니다. 준비된 서식을 선택해 다시 제출해 주세요.";
       } else if (revisionDoc) {
-        greetingLine = `‘${revisionDoc.title}’에 담당자 보완 요청이 도착했어요.`;
+        greetingLine = `‘${revisionDoc.title}’에 보완 요청이 도착했어요.`;
         promptLine = `사유: “${revisionDoc.revisionReason ?? "보완 내용을 확인해 주세요."}”`;
         detailTitle = "서류 보완 요청 확인";
-        detailBody = `담당자 보완 사유를 확인하고 새 버전으로 제출해 주세요.`;
-      } else {
-        greetingLine = `필수 서류 ${docSummary.coreSubmitted}/${docSummary.coreTotal}건 제출 상태예요.`;
-        promptLine =
-          "기본 서류와 해당 시 제출하는 조건부 서류를 확인해 보세요.";
-        detailTitle = "4단계 · 입사 서류 준비";
         detailBody =
-          "제출한 서류는 담당자 검수 화면에 즉시 연동됩니다. 외부 전자근로계약은 담당자 최종 확인 후 완료됩니다.";
+          "보완 요청을 받은 항목은 안내 내용을 확인한 후 다시 제출할 수 있습니다.";
+      } else {
+        greetingLine = `기본 서류 ${docSummary.coreSubmitted}/${docSummary.coreTotal}건 접수 상태입니다.`;
+        promptLine =
+          "아직 처리해야 하는 서류가 있는지 확인해 주세요. 보완 요청 항목은 안내를 확인한 뒤 다시 제출할 수 있습니다.";
+        detailTitle = "4단계 · 입사 서류";
+        detailBody =
+          "개인정보가 포함된 실제 서류는 제출하지 말아 주세요. 제출 상태와 검수 결과는 이 화면에서 확인할 수 있습니다.";
       }
       ctaLabel = "첫 출근 안내 보기 →";
       ctaAction = () => {
@@ -398,12 +398,11 @@ export function PreOnGuide() {
         setPreboardingStep(activeHire.id, 4);
       };
     } else if (step === 4) {
-      greetingLine = `첫 출근은 ${state.preboardingConfig.firstDayTime}, ‘${state.preboardingConfig.firstDayLocation}’에서 시작해요.`;
-      promptLine =
-        "시간대별 첫날 일정을 펼쳐 만날 동료들을 미리 확인해 보세요.";
+      greetingLine = "첫 출근 장소와 일정을 미리 확인해 주세요.";
+      promptLine = "소속팀과 처음 만나게 될 준비를 함께해 볼까요?";
       detailTitle = "5단계 · 첫 출근 안내";
-      detailBody = `오시는 길과 09:00~14:00 타임라인을 미리 살펴두시면 첫날 훨씬 편안하게 적응하실 수 있어요.`;
-      ctaLabel = "환영 선물·완료로 이동 →";
+      detailBody = `${state.preboardingConfig.firstDayTime} · ${state.preboardingConfig.firstDayLocation} 위치와 첫날 예정 일정을 미리 확인할 수 있습니다.`;
+      ctaLabel = "환영 선물 확인하기 →";
       ctaAction = () => {
         setExpanded(false);
         setPreboardingStep(activeHire.id, 5);
@@ -411,18 +410,19 @@ export function PreOnGuide() {
     } else {
       mood = activeHire.preboardingFinished ? "celebrating" : "guiding";
       greetingLine = activeHire.preboardingFinished
-        ? "입사 전 준비를 멋지게 마치셨어요!"
-        : "거의 다 왔어요! 환영 선물 수령 방식을 골라 주세요.";
-      promptLine = "이제 온보딩 여정 지도로 넘어가 볼까요?";
-      detailTitle = "6단계 · 입사 전 준비 마무리";
+        ? "이제 에어프레미아에서의 온보딩 여정을 시작합니다."
+        : "새로운 시작을 기념하는 웰컴 키트를 확인해 보세요.";
+      promptLine =
+        "남은 입사 준비사항은 언제든 다시 확인할 수 있어요.";
+      detailTitle = "6단계 · 환영 선물 및 온보딩 전환";
       detailBody =
-        "환영 선물을 고르고 온보딩 여정을 시작하면 앞으로의 성장 경로와 2.5D 가상 오피스가 열려요.";
+        "웰컴 키트 수령 방법을 선택하고 온보딩 여정으로 이어가 보세요.";
     }
     faqs = [
       {
-        question: "전자근로계약서와 입사 제안 수락은 다른가요?",
+        question: "근로계약서와 입사 제안 확인은 다른가요?",
         answer:
-          "네. 2단계 입사 제안 수락은 합류 의사 확인이며, 외부 전자근로계약은 4단계에서 링크 열람 후 인사 담당자의 최종 체결 확인을 거쳐 완료됩니다.",
+          "네. 입사 제안 확인은 합류 의사 확인이며, 근로계약은 인사팀 안내에 따라 별도로 체결합니다.",
       },
       {
         question: "완료한 단계를 나중에 다시 볼 수 있나요?",

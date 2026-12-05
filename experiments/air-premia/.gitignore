@@ -3,6 +3,7 @@
 !.env.example
 node_modules/
 dist/
+.cloudflare/
 coverage/
 *.tsbuildinfo
 __pycache__/

@@ -1,4 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  AIR_PREMIA_BENEFITS,
+  AIR_PREMIA_JOB_PROFILES,
+} from "../demo/air-premia-content";
 import type { PreboardingConfig, SyntheticHire } from "../demo/contracts";
 import { formatKoreanDate } from "../demo/helpers";
 import { AirBrand } from "./AirBrand";
@@ -6,12 +10,24 @@ import { OfferSignaturePad } from "./OfferSignaturePad";
 
 type TermsRow = readonly [string, ReactNode];
 
-function resolveDepartmentProfile(hire: SyntheticHire, config: PreboardingConfig) {
+function resolveJobProfile(hire: SyntheticHire, config: PreboardingConfig) {
+  const isHrOps =
+    hire.department === "인사팀" &&
+    hire.roleTitle.toLowerCase().includes("hr operations");
+  if (isHrOps) {
+    return {
+      intro: AIR_PREMIA_JOB_PROFILES.hrOperations.intro,
+      dutyGroups: AIR_PREMIA_JOB_PROFILES.hrOperations.dutyGroups,
+      workplace: "서울특별시 강서구 공항대로 248",
+    };
+  }
   return {
-    workplace: `${hire.department} · ${config.firstDayLocation}`,
-    duties: hire.department === "공항 여객서비스"
-      ? "체크인·탑승 지원, 출발 시각과 탑승구 변경 안내, 고객 요청 확인 및 유관 부서 인계"
-      : `${hire.department} ${hire.roleTitle} · 상세 업무는 소속팀에서 안내합니다.`,
+    intro: config.teamIntroSummary,
+    dutyGroups: config.teamDuties.map((duty) => ({
+      title: duty.title,
+      items: [duty.detail],
+    })),
+    workplace: config.firstDayLocation,
   };
 }
 
@@ -50,126 +66,114 @@ export function AirOfferLetter({
   error: string | null;
   onSave: (signature: string) => Promise<void>;
 }) {
-  const deptProfile = resolveDepartmentProfile(hire, config);
+  const profile = resolveJobProfile(hire, config);
+  const startDateFormatted = `${hire.startDate.slice(0, 4)}년 ${formatKoreanDate(hire.startDate)}`;
+
   return (
     <article className="gc-offer-paper" aria-labelledby="gc-offer-title">
       <header className="gc-offer-masthead">
         <AirBrand />
         <div>
-          <strong>신규 입사자 채용 안내</strong>
-          <span>에어프레미아 · 피플팀</span>
+          <strong>신규 입사자 입사 제안 안내</strong>
+          <span>에어프레미아 · {hire.department}</span>
         </div>
       </header>
 
       <div className="gc-offer-heading">
-        <h1 id="gc-offer-title">입사 제안 및 근로조건 안내서</h1>
-        <p>입사 예정 직무와 주요 근로조건을 다음과 같이 안내합니다.</p>
+        <h1 id="gc-offer-title">입사 제안 및 직무 안내</h1>
+        <p>{profile.intro}</p>
       </div>
+
       <dl className="gc-offer-reference">
         <div>
           <dt>수신</dt>
           <dd>{hire.name} 님</dd>
         </div>
         <div>
-          <dt>지원자 번호</dt>
-          <dd>{hire.code}</dd>
+          <dt>소속 · 직무</dt>
+          <dd>
+            {hire.department} · {hire.roleTitle}
+          </dd>
         </div>
         <div>
           <dt>입사 예정일</dt>
-          <dd>
-            {hire.startDate.slice(0, 4)}년 {formatKoreanDate(hire.startDate)}
-          </dd>
+          <dd>{startDateFormatted}</dd>
         </div>
       </dl>
 
+      <section className="gc-offer-terms-section" aria-labelledby="apb-duties-title">
+        <h2 id="apb-duties-title">주요 담당 업무</h2>
+        <div className="apb-duty-groups">
+          {profile.dutyGroups.map((group) => (
+            <article key={group.title} className="apb-duty-card">
+              <h3>{group.title}</h3>
+              <ul>
+                {group.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <TermsSection
-        title="제1항 입사 및 담당 직무"
+        title="근무조건 안내"
         rows={[
-          ["입사 형태", hire.offerSummary],
-          ["소속·근무지", deptProfile.workplace],
-          ["주요 담당 업무", deptProfile.duties],
+          ["고용형태", "정규직"],
+          ["소속 · 직무", `${hire.department} · ${hire.roleTitle}`],
+          ["근무지", profile.workplace],
+          ["입사일", startDateFormatted],
+          ["급여 · 수습", "개별 입사 조건에 따름"],
+          ["근무시간", "회사 및 직무 근무 기준에 따름"],
+          ["입사 담당", `에어프레미아 ${hire.hrContactName}`],
         ]}
       />
-      <TermsSection
-        title="제2항 근로시간 및 복무"
-        rows={[
-          [
-            "소정근로일·시간",
-            "배정 근무표 및 개별 근로계약에 따릅니다. 공항 현장 직무는 출근 전 근무조를 확인합니다.",
-          ],
-          ["휴게시간", "근무조 운영 기준과 개별 근로계약에 따라 안내합니다."],
-          [
-            "휴무 및 휴일",
-            "배정 근무표와 회사 복무 기준에 따라 안내합니다.",
-          ],
-          [
-            "연차유급휴가",
-            "부여 기준과 신청 절차는 입사 시 피플팀에서 안내합니다.",
-          ],
-        ]}
-      />
-      <TermsSection
-        title="제3항 보수 및 지급"
-        rows={[
-          ["기본급", "개별 입사 제안 및 근로계약에서 확인합니다."],
-          [
-            "산정 기준",
-            "개별 채용 제안과 근로계약에 명시된 보수 기준을 확인합니다.",
-          ],
-          [
-            "지급일·지급 방법",
-            "지급일은 개별 근로계약에서 확인하며 급여 계좌 등록은 피플팀이 안내합니다.",
-          ],
-          [
-            "공제·수당",
-            "세금 및 적용되는 법정 부담금을 공제합니다. 연장근로 등 수당의 적용과 산정은 관계 법령 및 보수 규정에 따릅니다.",
-          ],
-        ]}
-      />
-      <TermsSection
-        title="제4항 입사 절차 및 문의"
-        rows={[
-          [
-            "첫 출근 등록",
-            `입사 예정일 ${config.firstDayTime} · ${config.firstDayLocation}`,
-          ],
-          [
-            "후속 절차",
-            "입사 서류 확인 후 별도 계약 절차를 안내합니다. 첫 출근 때 사원증 발급, 출입 절차, 업무 계정과 근무표 확인 방법을 안내받습니다.",
-          ],
-          ["담당 안내", `에어프레미아 ${hire.hrContactName}`],
-        ]}
-      />
+
+      <section className="gc-offer-terms-section" aria-labelledby="apb-benefits-title">
+        <h2 id="apb-benefits-title">주요 복리후생</h2>
+        <div className="apb-benefits-grid">
+          {AIR_PREMIA_BENEFITS.items.map((benefit) => (
+            <article key={benefit.title} className="apb-benefit-item">
+              <strong>{benefit.title}</strong>
+              <p>{benefit.description}</p>
+            </article>
+          ))}
+        </div>
+        <p className="apb-benefits-note">{AIR_PREMIA_BENEFITS.footnote}</p>
+      </section>
 
       <footer
         className="gc-offer-attestation"
         aria-labelledby="gc-offer-sign-title"
       >
         <p className="gc-offer-legal">
-          위 근로조건은 예시입니다. 서명 후 문서 확인 내역만 저장되며 법적
-          효력이 없습니다. 실제 입사와 근로계약은 별도 절차로 진행됩니다.
+          본 확인은 입사 제안 수락 절차이며, 세부 근로조건은 별도 근로계약으로 확정합니다.
         </p>
         <div className="gc-offer-sign-block">
           <div className="gc-offer-sign-head">
             <div>
-              <h2 id="gc-offer-sign-title">수신인 확인 서명</h2>
+              <h2 id="gc-offer-sign-title">입사 제안 수락 확인</h2>
               <p>
-                수신인 <strong>{hire.name}</strong>
+                수신인 <strong>{hire.name}</strong> ({hire.code})
               </p>
             </div>
             {hire.offerAccepted && (
-              <span className="pill pill-success">확인 완료</span>
+              <span className="pill pill-success">수락 완료</span>
             )}
           </div>
           {hire.offerAccepted ? (
             <div className="gc-offer-saved" role="status">
               <p>
-                확인 일시 <strong>{hire.offerAcceptedAt}</strong>
+                {hire.offerSignatureName ?? hire.name}님이{" "}
+                <strong>{hire.offerAcceptedAt}</strong>에 입사 제안을 수락했어요.
+                이 안내서는 언제든 다시 열어 볼 수 있어요.
               </p>
             </div>
           ) : (
             <SignatureForm
               key={hire.id}
+              hireName={hire.name}
               pending={pending}
               error={error}
               onSave={onSave}
@@ -182,10 +186,12 @@ export function AirOfferLetter({
 }
 
 function SignatureForm({
+  hireName,
   pending,
   error,
   onSave,
 }: {
+  hireName: string;
   pending: boolean;
   error: string | null;
   onSave: (signature: string) => Promise<void>;
@@ -195,7 +201,7 @@ function SignatureForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signature && acknowledged && !pending) void onSave(signature);
+    if (signature && acknowledged && !pending) void onSave(hireName);
   }
 
   return (
@@ -207,7 +213,7 @@ function SignatureForm({
           checked={acknowledged}
           onChange={(event) => setAcknowledged(event.target.checked)}
         />
-        <span>위 근로조건 안내와 서명의 효력을 확인했습니다.</span>
+        <span>위 입사 제안과 직무·근무조건 안내를 확인했고, 입사 제안을 수락합니다.</span>
       </label>
       {error && (
         <p className="gc-signature-error" role="alert">
@@ -219,7 +225,7 @@ function SignatureForm({
         className="btn btn-primary"
         disabled={!acknowledged || !signature || pending}
       >
-        {pending ? "서명 저장 중…" : "서명 저장하고 계속 →"}
+        {pending ? "저장 중…" : "서명하고 입사 제안 수락"}
       </button>
     </form>
   );

@@ -18,6 +18,7 @@ let helpersMod;
 let spaceMapMod;
 let auditoriumMapMod;
 let modalFocusMod;
+let preboardingStatusMod;
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -52,6 +53,7 @@ before(async () => {
     "spaceMap.ts",
     "airportMap.ts",
     "auditoriumMap.ts",
+    "preboarding-status.ts",
   ];
   for (const file of files) {
     const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
@@ -77,6 +79,9 @@ before(async () => {
   );
   spaceMapMod = await import(
     pathToFileURL(path.join(tempDir, "spaceMap.js")).href
+  );
+  preboardingStatusMod = await import(
+    pathToFileURL(path.join(tempDir, "preboarding-status.js")).href
   );
   auditoriumMapMod = await import(
     pathToFileURL(path.join(tempDir, "auditoriumMap.js")).href
@@ -124,7 +129,10 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
     );
     assert.equal(result.migrated, true);
     assert.equal(result.state.companyName, "에어프레미아");
-    assert.equal(result.state.preboardingConfig.departments.length, 4);
+    assert.equal(
+      result.state.preboardingConfig.departments.length,
+      seedMod.INITIAL_PREBOARDING_CONFIG.departments.length,
+    );
     assert.equal(
       result.state.preboardingConfig.welcomeHeadline,
       "관리자가 작성한 환영 문구",
@@ -2716,5 +2724,142 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
           prev = point;
         }
       }
+  });
+});
+
+describe("CLAUDE-APB preboarding status (independent redesign)", () => {
+  function fresh() {
+    const state = seedMod.createInitialDemoState();
+    const hire = state.hires.find((h) => h.id === "hire-jimin");
+    return { state, hire };
+  }
+  function setDoc(state, hireId, mutate) {
+    state.documents = state.documents.map((d) =>
+      d.hireId === hireId ? mutate(d) : d,
+    );
+  }
+
+  it("APB-01: reading every information step never completes documents", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    hire.preboardingCompletedSteps = [0, 1, 2, 3, 4, 5];
+    hire.preboardingStep = 5;
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.employeeDone, false);
+    assert.equal(docs.tone, "todo");
+    assert.equal(status.next.step, 3);
+    assert.ok(status.tasksDone < status.tasksTotal);
+  });
+
+  it("APB-02: submitted-but-unreviewed documents are 'waiting', not 'approved'", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) => ({ ...d, latestReceivedVersion: 1, reviewStatus: "pending_review" }));
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.tone, "waiting");
+    assert.equal(docs.employeeDone, true);
+    assert.equal(status.docs.allCoreApproved, false);
+  });
+
+  it("APB-03: a correction request becomes the next action with the reviewer's reason", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) =>
+      d.category === "core" && d.title.includes("보안")
+        ? { ...d, latestReceivedVersion: 1, reviewStatus: "changes_requested", revisionReason: "서명 누락" }
+        : { ...d, latestReceivedVersion: 1, reviewStatus: "approved", latestApprovedVersion: 1 },
+    );
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    assert.equal(status.steps.find((s) => s.key === "documents").tone, "action");
+    assert.equal(status.next.step, 3);
+    assert.match(status.next.detail, /서명 누락/);
+  });
+
+  it("APB-04: only approval of every core document reads as 승인 완료", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) => ({ ...d, latestReceivedVersion: 1, latestApprovedVersion: 1, reviewStatus: "approved" }));
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.tone, "done");
+    assert.equal(docs.state, "승인 완료");
+  });
+
+  it("APB-05: unsigned offer is always the first next action and D-day uses the workspace calendar", () => {
+    const { state, hire } = fresh();
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire);
+    assert.equal(status.next.step, 1);
+    assert.equal(
+      status.daysUntilStart,
+      preboardingStatusMod.daysUntil(hire.startDate, engineMod.DEMO_TODAY_ISO),
+    );
+    assert.equal(preboardingStatusMod.dDayLabel(2), "D-2");
+    assert.equal(preboardingStatusMod.dDayLabel(0), "D-DAY");
+  });
+
+  it("APB-06: disabling the welcome kit removes it from the employee's task count", () => {
+    const { state, hire } = fresh();
+    const withKit = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    state.preboardingConfig.welcomeKitEnabled = false;
+    const withoutKit = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    assert.equal(withoutKit.tasksTotal, withKit.tasksTotal - 1);
+    assert.equal(withoutKit.steps.find((s) => s.key === "gift").label, "준비 완료");
+  });
+});
+
+
+describe("AIR-LOC Air Premia content localization v1.0", () => {
+  it("AIR-LOC-01: aligns representative hire 강지우 to 인사팀 HR Operations while preserving ID, startDate, and common OJT activities", () => {
+    const state = seedMod.createInitialDemoState();
+    const hire = state.hires.find((h) => h.id === "hire-jimin");
+    assert.ok(hire);
+    assert.equal(hire.name, "강지우");
+    assert.equal(hire.department, "인사팀");
+    assert.equal(hire.roleTitle, "HR Operations 담당자");
+    assert.equal(hire.startDate, "2026-12-07");
+    assert.equal(hire.assignedActivities.length, 5);
+    assert.equal(
+      state.preboardingConfig.mission,
+      "사람 중심의 HSC모델을 개척해 고객의 모든 여정을 혁신합니다.",
+    );
+    assert.equal(
+      state.preboardingConfig.vision,
+      "필요한 것만 담은 프리미엄 서비스로 사랑받는 항공사",
+    );
+    assert.equal(state.preboardingConfig.departments.length, 6);
+    assert.equal(state.preboardingConfig.firstDaySchedule.length, 9);
+    assert.ok(!state.preboardingConfig.welcomeKitDescription.includes("텀블러"));
+  });
+
+  it("AIR-LOC-02: structures 3 Core Values and 15 Work Codes (4-5-6), 2025 stats, and 10 work tools", async () => {
+    const contentMod = await import("../src/demo/air-premia-content.ts");
+    const groups = contentMod.AIR_PREMIA_CORE_VALUES_AND_WORK_CODE.groups;
+    assert.deepEqual(
+      groups.map((g) => g.workCodes.length),
+      [4, 5, 6],
+    );
+    assert.equal(contentMod.AIR_PREMIA_PERFORMANCE_2025.basisLabel, "2025년 기준");
+    assert.equal(contentMod.AIR_PREMIA_PERFORMANCE_2025.metrics.length, 5);
+    assert.equal(contentMod.AIR_PREMIA_WORK_TOOLS.tools.length, 10);
+    assert.equal(contentMod.AIR_PREMIA_CULTURE_VIDEO.videoId, "FKQSLafwY8E");
+    assert.equal(
+      contentMod.AIR_PREMIA_PRIVACY_NOTICE,
+      "개인정보가 포함된 실제 서류는 제출하지 말아 주세요.",
+    );
+  });
+
+  it("AIR-LOC-03: preserves core/conditional document workflow and synthetic presets without requiring real file uploads", () => {
+    const state = seedMod.createInitialDemoState();
+    const docs = state.documents.filter((d) => d.hireId === "hire-jimin");
+    const core = docs.filter((d) => d.category === "core");
+    const conditional = docs.filter((d) => d.category === "conditional");
+    assert.equal(core.length, 2);
+    assert.equal(conditional.length, 3);
+    assert.deepEqual(
+      core.map((d) => d.id),
+      ["doc-jimin-security", "doc-jimin-bank"],
+    );
   });
 });

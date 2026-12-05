@@ -1,90 +1,100 @@
-import { useDemo } from "../demo/store";
-import type { HireDocument } from "../demo/contracts";
 import {
-  docStatusBadgeClass,
-  docStatusLabel,
-  summarizePreboardingDocs,
-} from "../demo/helpers";
+  AIR_PREMIA_HQ_ARRIVAL,
+  AIR_PREMIA_PRIVACY_NOTICE,
+} from "../demo/air-premia-content";
+import type { HireDocument, ReviewStatus } from "../demo/contracts";
+import { derivePreboardingStatus } from "../demo/preboarding-status";
+import { useDemo } from "../demo/store";
 import { AirDocumentSubmission } from "./AirDocumentSubmission";
 
-const bringItems = [
-  { title: "신분증 원본", tag: "본인 확인", description: "리셉션에서 출입증을 받을 때 제시할 수 있도록 지참해요." },
-  { title: "별도로 요청받은 원본 서류", tag: "요청 시", description: "피플팀 안내에서 원본 대조가 필요한 항목을 확인해요." },
-  { title: "업무 장비 수령 안내", tag: "첫 출근", description: "업무 장비는 첫날 안내에 따라 수령해요." },
-] as const;
+/** Employee-facing wording: what the state means for *me*. */
+function employeeStatus(status: ReviewStatus): { label: string; tone: string } {
+  switch (status) {
+    case "not_submitted":
+      return { label: "미제출", tone: "todo" };
+    case "pending_review":
+      return { label: "검수 대기", tone: "waiting" };
+    case "approved":
+      return { label: "승인 완료", tone: "done" };
+    case "changes_requested":
+      return { label: "보완 요청", tone: "action" };
+    case "scan_failed":
+      return { label: "다시 제출 필요", tone: "action" };
+  }
+}
 
 function SubmissionRow({ doc }: { doc: HireDocument }) {
   const correction =
     doc.reviewStatus === "scan_failed" ||
     doc.reviewStatus === "changes_requested";
   const received = doc.latestReceivedVersion > 0;
-  const latestFailedNotice =
-    doc.reviewStatus === "scan_failed"
-      ? doc.resubmitNotices[String(doc.latestReceivedVersion)]
-      : undefined;
-  const title = doc.title;
+  const status = employeeStatus(doc.reviewStatus);
+  const latest = doc.submissions[doc.submissions.length - 1];
 
   return (
     <details
-      className={`gc-prep-document${correction ? " gc-prep-document-correction" : ""}`}
+      className={`apb-doc apb-tone-${status.tone}`}
+      open={correction || !received ? true : undefined}
     >
       <summary>
-        <span className="gc-prep-doc-name">
-          <strong>{title}</strong>
-          <span>{doc.triggerCondition || doc.dueLabel}</span>
+        <span className="apb-doc-name">
+          <strong>{doc.title}</strong>
+          <span>
+            {doc.triggerCondition ? `${doc.triggerCondition} · ` : ""}
+            {doc.dueLabel}
+          </span>
         </span>
-        <span className={`pill ${docStatusBadgeClass(doc.reviewStatus)}`}>
-          {docStatusLabel(doc.reviewStatus)}
-        </span>
-        <span
-          className={`gc-prep-document-action${!received || correction ? " gc-prep-document-action-primary" : ""}`}
-        >
-          {correction ? "다시 제출" : received ? "접수 내역" : "제출하기"}
-          <span aria-hidden="true">⌄</span>
-        </span>
+        <span className={`apb-pill apb-tone-${status.tone}`}>{status.label}</span>
+        <span className="apb-doc-chevron" aria-hidden="true">⌄</span>
       </summary>
-      <div className="gc-prep-document-panel">
-        <div>
+      {correction && (
+        <p className="apb-doc-alert" role="note">
+          <strong>
+            {doc.reviewStatus === "scan_failed"
+              ? "파일을 확인할 수 없었어요"
+              : "인사팀 보완 요청"}
+          </strong>
+          {doc.reviewStatus === "scan_failed"
+            ? "제출한 파일을 열 수 없어 확인하지 못했어요. 다른 서식으로 다시 제출해 주세요."
+            : doc.revisionReason || "요청 내용을 확인하고 다시 제출해 주세요."}
+        </p>
+      )}
+      <div className="apb-doc-panel">
+        <div className="apb-doc-info">
           <p>{doc.materialGuide}</p>
-          <dl className="gc-prep-doc-meta">
+          <dl>
             <div>
-              <dt>담당</dt>
+              <dt>확인 담당</dt>
               <dd>{doc.ownerLabel}</dd>
             </div>
             <div>
-              <dt>기한</dt>
+              <dt>제출 기한</dt>
               <dd>{doc.dueLabel}</dd>
             </div>
-            {received && (
+            {received && latest && (
               <div>
-                <dt>접수본</dt>
+                <dt>최근 제출</dt>
                 <dd>
-                  v{doc.latestReceivedVersion}
+                  {latest.submittedAt} · {doc.latestReceivedVersion}번째 제출
                   {doc.latestApprovedVersion
-                    ? ` · 승인 v${doc.latestApprovedVersion}`
+                    ? ` · ${doc.latestApprovedVersion}번째 제출본 승인`
                     : ""}
                 </dd>
               </div>
             )}
           </dl>
-          {doc.revisionReason && (
-            <p className="pb-doc-alert pb-doc-alert-warn">
-              보완 요청 · {doc.revisionReason}
-            </p>
-          )}
-          {doc.reviewStatus === "scan_failed" && (
-            <p className="pb-doc-alert pb-doc-alert-danger">
-              최신 접수본이 보안 검사를 통과하지 못했어요. 정상 파일로 다시
-              제출해 주세요.
-              {latestFailedNotice &&
-                ` · 재제출 안내 ${latestFailedNotice.sentAt}`}
-            </p>
-          )}
         </div>
-        <AirDocumentSubmission
-          doc={doc}
-          showScanExample={doc.category === "core"}
-        />
+        {doc.reviewStatus === "approved" &&
+        doc.latestApprovedVersion === doc.latestReceivedVersion ? (
+          <p className="apb-doc-done">
+            인사팀 확인이 완료됐어요. 추가로 제출할 필요가 없어요.
+          </p>
+        ) : (
+          <AirDocumentSubmission
+            doc={doc}
+            showScanExample={doc.category === "core"}
+          />
+        )}
       </div>
     </details>
   );
@@ -92,96 +102,126 @@ function SubmissionRow({ doc }: { doc: HireDocument }) {
 
 export function AirPreboardingDocuments({
   documents,
-  firstDayLocation = "피플팀 안내 확인",
-  firstDayPrepItems,
 }: {
   documents: HireDocument[];
-  firstDayLocation?: string | undefined;
-  firstDayPrepItems?: string | undefined;
 }) {
   const { state, activeHire } = useDemo();
-  const stats = summarizePreboardingDocs(state, activeHire.id);
+  const status = derivePreboardingStatus(state, activeHire);
+  const stats = status.docs;
   const coreDocs = documents.filter((doc) => doc.category === "core");
   const conditionalDocs = documents.filter((doc) => doc.category !== "core");
-  const orderedDocs = [...coreDocs, ...conditionalDocs];
 
   return (
-    <>
-      <div className="gc-prep-heading">
-        <h1>입사 서류 준비</h1>
+    <section className="apb-section" aria-labelledby="apb-docs-title">
+      <header className="apb-section-head">
+        <span className="apb-eyebrow">STEP 04 · 입사 서류</span>
+        <h1 id="apb-docs-title">입사에 필요한 서류를 준비해 주세요.</h1>
         <p>
-          사전 온라인 제출 서류와 첫 출근 현장 지참 서류를 함께 정리했어요.
-          예시 제출 내역은 피플팀 검수 화면에 표시됩니다.
+          입사 준비에 필요한 항목과 현재 처리 상태를 확인해 주세요. 보완이 필요한
+          서류는 안내 내용을 확인한 후 다시 제출할 수 있습니다.
         </p>
-      </div>
-      <div className="gc-doc-timeline">
-        <section className="gc-doc-moment" aria-labelledby="preboarding-online">
-          <span className="gc-doc-marker" aria-hidden="true" />
-          <header className="gc-prep-card-head">
-            <div>
-              <h2 id="preboarding-online">
-                입사 전에 미리 제출 ({stats.coreSubmitted}/{stats.coreTotal}건 필수 접수)
-              </h2>
-              <p>
-                필수 서류 {coreDocs.length}건
-                {conditionalDocs.length > 0
-                  ? ` · 해당 시 조건부 서류 ${conditionalDocs.length}건`
-                  : ""}
-                을 온라인으로 제출해요.
-              </p>
-            </div>
-            {stats.coreTotal > 0 && (
-              <span
-                className={`pill ${stats.allCoreSubmitted ? "pill-success" : "pill-brand"}`}
-              >
-                {stats.allCoreSubmitted
-                  ? "필수 사전 접수 완료"
-                  : `필수 미제출 ${stats.coreTotal - stats.coreSubmitted}건`}
-              </span>
-            )}
-          </header>
-          <div className="gc-doc-moment-body">
-            {orderedDocs.length ? (
-              orderedDocs.map((doc) => <SubmissionRow key={doc.id} doc={doc} />)
-            ) : (
-              <p>사전 제출 서류 요청이 배정되면 이곳에 표시돼요.</p>
-            )}
-          </div>
-          {orderedDocs.length > 0 && (
-            <p className="gc-prep-footnote">
-              테스트용 예시 파일을 첨부할 수 있어요. 실제 개인정보나 실서류 원문은 전송하지 않습니다.
-            </p>
-          )}
-        </section>
+      </header>
 
-        <section className="gc-doc-moment" aria-labelledby="preboarding-bring">
-          <span className="gc-doc-marker" aria-hidden="true" />
-          <header className="gc-prep-card-head">
-            <div>
-              <h2 id="preboarding-bring">첫 출근 때 지참</h2>
-              <p>
-                {firstDayLocation}
-                {firstDayPrepItems ? ` · 준비물: ${firstDayPrepItems}` : ""}
-              </p>
-            </div>
-            <span className="pill pill-neutral">현장 확인</span>
-          </header>
-          <ul className="gc-prep-bring">
-            {bringItems.map((item) => (
-              <li key={item.title}>
-                <div>
-                  <strong>{item.title}</strong>
-                  <p>{item.description}</p>
-                </div>
-                <span className="pill pill-neutral">{item.tag}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="gc-doc-contract-note">
-            <strong>근로계약</strong> · 피플팀 안내에 따라 별도로 작성해요.
-          </p>
-        </section>
+      <p className="apb-privacy-banner" role="note">
+        <strong>개인정보 보호 안내</strong>
+        <span>
+          {AIR_PREMIA_PRIVACY_NOTICE} 준비된 확인 서식을 선택해 제출·검수·보완
+          절차를 진행할 수 있습니다.
+        </span>
+      </p>
+
+      <dl className="apb-doc-stats" aria-label="서류 진행 현황">
+        <div>
+          <dt>기본 서류 접수</dt>
+          <dd>
+            {stats.coreSubmitted}/{stats.coreTotal}
+          </dd>
+        </div>
+        <div>
+          <dt>승인 완료</dt>
+          <dd>
+            {stats.coreApproved}/{stats.coreTotal}
+          </dd>
+        </div>
+        <div className={stats.actionRequiredCount > 0 ? "is-action" : ""}>
+          <dt>보완 요청</dt>
+          <dd>{stats.actionRequiredCount}건</dd>
+        </div>
+      </dl>
+
+      <ol className="apb-doc-flow" aria-label="서류 처리 순서">
+        <li>제출</li>
+        <li>담당자 검수</li>
+        <li>승인 완료</li>
+        <li className="is-branch">보완 요청 시 재제출</li>
+      </ol>
+
+      <div className="apb-doc-group">
+        <h2>
+          기본 항목 <span>{coreDocs.length + 1}건</span>
+        </h2>
+        <div
+          className={`apb-doc-linked apb-tone-${activeHire.offerAccepted ? "done" : "action"}`}
+        >
+          <div>
+            <strong>입사 제안 확인</strong>
+            <span>입사 제안 내용 및 합류 의사를 확인합니다. (2단계 연동)</span>
+          </div>
+          <span
+            className={`apb-pill apb-tone-${activeHire.offerAccepted ? "done" : "action"}`}
+          >
+            {activeHire.offerAccepted ? "확인 완료" : "확인 필요"}
+          </span>
+        </div>
+        {coreDocs.map((doc) => (
+          <SubmissionRow key={doc.id} doc={doc} />
+        ))}
       </div>
-    </>
+
+      {conditionalDocs.length > 0 && (
+        <div className="apb-doc-group">
+          <h2>
+            조건부 항목 <span>{conditionalDocs.length}건</span>
+          </h2>
+          <p className="apb-doc-group-note">
+            해당 조건에 적용되는 경우에만 준비해 주세요. 기본 서류 진행률에는 포함되지 않습니다.
+          </p>
+          {conditionalDocs.map((doc) => (
+            <SubmissionRow key={doc.id} doc={doc} />
+          ))}
+        </div>
+      )}
+
+      <p className="apb-doc-contract">
+        <strong>근로계약 안내</strong> 근로계약서는 이 화면에서 받지 않습니다. 인사팀 안내에 따라 별도로 체결합니다.
+      </p>
+    </section>
+  );
+}
+
+export function AirFirstDayBringList({
+  prepItems,
+}: {
+  prepItems?: string | undefined;
+}) {
+  return (
+    <section className="apb-card apb-bring" aria-labelledby="apb-bring-title">
+      <header>
+        <h2 id="apb-bring-title">첫 출근 준비사항</h2>
+        {prepItems && <p>{prepItems}</p>}
+      </header>
+      <ul>
+        {AIR_PREMIA_HQ_ARRIVAL.prepItems.map((item) => (
+          <li key={item.title}>
+            <span className="apb-bring-check" aria-hidden="true" />
+            <div>
+              <strong>{item.title}</strong>
+              <p>{item.description}</p>
+            </div>
+            <span className="apb-pill apb-tone-info">{item.tag}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
