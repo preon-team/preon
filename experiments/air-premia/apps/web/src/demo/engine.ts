@@ -205,6 +205,7 @@ export function appendAudit(
   actorName: string,
   action: string,
   detail: string,
+  adminContext?: DemoState["auditLogs"][number]["adminContext"],
 ) {
   return [
     {
@@ -214,6 +215,7 @@ export function appendAudit(
       actorName,
       action,
       detail,
+      ...(adminContext ? { adminContext } : {}),
     },
     ...prev.auditLogs,
   ].slice(0, 40);
@@ -1456,11 +1458,83 @@ export function buildSubmitSyntheticDocument(
         actorName,
         simulateScanFail ? "서류 보안 검사 실패" : "서류 제출",
         `${doc.title} v${nextVersion} (${cleanFile}) → ${scanState === "passed" ? "검수 대기" : "보안 검사 실패(격리)"}`,
+        { hireId: doc.hireId, documentId: doc.id, occurredAt: new Date().toISOString(), version: nextVersion,
+          before: doc.reviewStatus, after: reviewStatus },
       ),
     },
     message: simulateScanFail
       ? `‘${doc.title}’ v${nextVersion} 파일이 보안 검사에서 격리되었습니다. 정상 파일로 다시 제출해 주세요.`
       : `‘${doc.title}’ v${nextVersion}을(를) 제출했습니다. 담당자 검수 후 승인 결과가 안내됩니다.`,
+  };
+}
+
+export function buildReviewSyntheticDocument(prev: DemoState, docId: string, decision: "approved" | "changes_requested", reason: string) {
+  if (prev.reviewerAccessMode === "unassigned") {
+    return {
+      ok: false,
+      message:
+        "403 접근 제한: 비지정 관리자는 해당 입사 서류를 열람·검수할 수 없습니다.",
+    };
+  }
+  const doc = prev.documents.find((d) => d.id === docId);
+  if (!doc) return { ok: false, message: "404: 서류를 찾을 수 없습니다." };
+  if (
+    doc.latestReceivedVersion === 0 ||
+    doc.latestReviewableVersion !== doc.latestReceivedVersion ||
+    doc.scanState !== "passed"
+  ) {
+    return {
+      ok: false,
+      message:
+        "검수 불가: 최신 접수본이 보안 검사를 통과하고 검수 가능본과 일치할 때만 검수할 수 있습니다.",
+    };
+  }
+  if (
+    decision === "approved" &&
+    doc.reviewStatus === "approved" &&
+    doc.latestApprovedVersion === doc.latestReviewableVersion
+  ) {
+    return {
+      ok: true,
+      idempotent: true,
+      message: `‘${doc.title}’ v${doc.latestApprovedVersion}은(는) 이미 승인 완료 상태입니다.`,
+    };
+  }
+  if (decision === "changes_requested" && !reason.trim()) {
+    return { ok: false, message: "보완 요청 사유를 입력해 주세요." };
+  }
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      documents: prev.documents.map((d) =>
+        d.id === docId
+          ? {
+              ...d,
+              latestApprovedVersion:
+                decision === "approved"
+                  ? d.latestReviewableVersion
+                  : d.latestApprovedVersion,
+              reviewStatus: decision,
+              revisionReason:
+                decision === "changes_requested" ? reason.trim() : null,
+            }
+          : d,
+      ),
+      auditLogs: appendAudit(
+        prev,
+        "CA",
+        "정민호 (서류 검수자)",
+        decision === "approved" ? "서류 승인" : "서류 보완 요청",
+        `${doc.title} v${doc.latestReviewableVersion} → ${decision === "approved" ? "최종 승인" : `보완 요청 (${reason.trim()})`}`,
+        { hireId: doc.hireId, documentId: doc.id, occurredAt: new Date().toISOString(), version: doc.latestReceivedVersion,
+          before: doc.reviewStatus, after: decision },
+      ),
+    },
+    message:
+      decision === "approved"
+        ? `‘${doc.title}’ v${doc.latestReviewableVersion}을(를) 승인했습니다.`
+        : `‘${doc.title}’ v${doc.latestReviewableVersion}에 보완을 요청했습니다.`,
   };
 }
 

@@ -1,6 +1,8 @@
+import { arrivalSource, hireReadiness } from "../demo/adminReadiness";
 import { AdminHireRouting } from "../components/AdminHireRouting";
-import { adminSite } from "../demo/adminOperations";
-import { HireOperations } from "../components/AdminOperations";
+import { adminAssignmentJourney, adminSite, defaultAdminProfile } from "../demo/adminOperations";
+import { AdminHireReadiness, workflowHref } from "../components/AdminWorkflow";
+import { AdminPopover } from "../components/AdminPopover";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -16,8 +18,6 @@ import {
   zoneLabel,
 } from "../demo/helpers";
 import { useDemo } from "../demo/store";
-
-const DEPT_COLORS = ["#397bc6", "#429481", "#7c67bf", "#d39c4e", "#5b7c99"];
 
 const SAMPLE_CSV_TEXT = `이름,직무,부서,입사예정일
 정다은,운항관리 담당자,운영센터(OCC),2026-12-08
@@ -270,9 +270,7 @@ export function AdminHiresView() {
   const individualCohort = detailHire && (
     (activeCohort?.hireIds.includes(detailHire.id) ? activeCohort : undefined) ??
     state.cohorts.find((cohort) => cohort.hireIds.includes(detailHire.id)));
-  const programId = individualCohort ? individualCohort.programId : adminSite(state).defaultProgram;
-  const individualJourney = state.publishedJourneys.find((journey) =>
-    journey.published && (!programId || journey.programId === programId));
+  const individualJourney = adminAssignmentJourney(state, individualCohort);
   const individualProgram = state.programs.find((program) => program.id === individualJourney?.programId)?.name ??
     individualJourney?.title;
   const actionableDocuments = state.documents.filter((doc) => doc.hireId === detailHire?.id &&
@@ -384,16 +382,19 @@ export function AdminHiresView() {
           <Link to="/admin/journey" className="v4-btn">
             프로그램 보기
           </Link>
-          <button
-            type="button"
-            className="v4-btn"
-            onClick={() => {
+          <AdminPopover className="admin-hire-add" accessibleLabel="입사자 추가" label="입사자 추가">
+            {(close) => <div className="admin-hire-add-actions">
+              <button type="button" className="v4-btn" onClick={() => { close(); setSingleModalOpen(true); }}>개별 등록</button>
+              <button type="button" className="v4-btn" onClick={() => {
+              close();
               setCsvText(SAMPLE_CSV_TEXT);
               setCsvModalOpen(true);
-            }}
-          >
-            입사자 일괄 등록
-          </button>
+              }}>CSV 일괄 등록</button>
+              {!!hiresOutsideCohort.length && activeCohort && <button type="button" className="v4-btn" onClick={() => {
+                close(); setExistingPickIds([]); setAddExistingOpen(true);
+              }}>기존 입사자 추가 ({hiresOutsideCohort.length})</button>}
+            </div>}
+          </AdminPopover>
           <button
             type="button"
             className="v4-btn v4-btn-primary"
@@ -535,27 +536,7 @@ export function AdminHiresView() {
               </button>
             </div>
 
-            <div className="v4-actions-bar">
-              <button
-                type="button"
-                className="v4-btn v4-btn-compact"
-                onClick={() => setSingleModalOpen(true)}
-              >
-                + 개별 입사자 등록
-              </button>
-              {hiresOutsideCohort.length > 0 && activeCohort && (
-                <button
-                  type="button"
-                  className="v4-btn v4-btn-compact"
-                  onClick={() => {
-                    setExistingPickIds([]);
-                    setAddExistingOpen(true);
-                  }}
-                >
-                  + 기존 입사자 기수 추가 ({hiresOutsideCohort.length})
-                </button>
-              )}
-            </div>
+            {activeCohort && <Link className="admin-text-action" to={workflowHref + "&view=closeout&cohort=" + encodeURIComponent(activeCohort.id)}>기수 마감 검토 ›</Link>}
           </div>
 
           {/* TAB 1: 기수 개요 (Matching Codex cohort.png) */}
@@ -659,46 +640,18 @@ export function AdminHiresView() {
                 </div>
               </section>
 
-              <aside className="admin-cohort-secondary" aria-label="직무별 구성 및 좌석 정책">
+              <aside className="admin-cohort-secondary" aria-label="대강의장 정원">
                 <header className="v4-panelhead">
                   <div>
-                    <h2>부서별 구성</h2>
+                    <h2>대강의장 정원</h2>
                   </div>
                 </header>
                 <div className="v4-pad">
-                  <div className="v4-bar-chart" aria-label="부서별 비율 막대">
-                    {cohortSummary.departments.map((d, idx) => (
-                      <div
-                        key={d.department}
-                        style={{
-                          width: `${cohortSummary.total ? (d.total / cohortSummary.total) * 100 : 0}%`,
-                          background: DEPT_COLORS[idx % DEPT_COLORS.length],
-                        }}
-                        title={`${d.department}: ${d.total}명`}
-                      />
-                    ))}
-                  </div>
-
-                  {cohortSummary.departments.map((d, idx) => (
-                    <div key={d.department} className="v4-list-row">
-                      <span>
-                        <i
-                          className="v4-swatch"
-                          style={{
-                            background: DEPT_COLORS[idx % DEPT_COLORS.length],
-                          }}
-                        />
-                        {d.department}
-                      </span>
-                      <strong>{d.total}명</strong>
-                    </div>
-                  ))}
-
                   <div
                     className={`v4-hint-box ${cohortSummary.exceedsAuditoriumCapacity ? "v4-hint-warn" : ""}`}
                   >
                     <strong>
-                      대강의장 좌석 정책 (정원 {AUDITORIUM_SEAT_CAPACITY}석)
+                      지정 좌석 {AUDITORIUM_SEAT_CAPACITY}석
                     </strong>
                     <br />
                     {cohortSummary.exceedsAuditoriumCapacity
@@ -1096,7 +1049,25 @@ export function AdminHiresView() {
               </button>
             </div>
 
+            <section className="admin-readiness-strip" aria-label="첫 출근 전 준비 상태">
+              <h3>첫 출근 전 준비 상태</h3>
+              <ul>{hireReadiness(state, detailHire).map((item) => <li key={item.label}>
+                <span>{item.label}</span>
+                {item.href && !item.done && item.label !== "입사 준비"
+                  ? <Link to={item.href} state={adminReturn ? { adminReturn } : undefined}>{item.status} ›</Link>
+                  : <strong>{item.status}</strong>}
+              </li>)}</ul>
+              {(() => {
+                const arrival = arrivalSource(state, detailHire);
+                return <p>첫 출근 장소 · <strong>{arrival.location || "미설정"}</strong> · {
+                  arrival.href ? <Link to={arrival.href}>{arrival.source}</Link> : arrival.source}</p>;
+              })()}
+            </section>
             <AdminHireRouting key={detailHire.id} hire={detailHire} />
+            <AdminHireReadiness key={detailHire.id + "-readiness"} hire={detailHire} />
+            {individualCohort && <div className="admin-flow-actions">
+              <Link className="admin-text-action" to={workflowHref + "&view=closeout&cohort=" + encodeURIComponent(individualCohort.id)}>기수 마감 검토 ›</Link>
+            </div>}
             <section className="admin-hire-operations">
               <h3>다음 할 일</h3>
               {actionableDocuments.length > 0 && <ul className="biz-action-queue">
@@ -1169,7 +1140,6 @@ export function AdminHiresView() {
               </div>
             )}
 
-            <HireOperations key={detailHire.id} hire={detailHire} />
             <h3 style={{ fontSize: 15, margin: "0 0 8px" }}>
               배정 활동 이수 현황 (
               {summarizeProgress(detailHire).completedRequired}/
@@ -1632,6 +1602,9 @@ export function AdminHiresView() {
                       <th>직무</th>
                       <th>부서</th>
                       <th>입사예정일</th>
+                      <th>예정 프로그램</th>
+                      <th>첫 출근 장소</th>
+                      <th>입사 담당자</th>
                       <th>검증 상태</th>
                     </tr>
                   </thead>
@@ -1642,6 +1615,9 @@ export function AdminHiresView() {
                         <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.roleTitle : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 직무`} value={item.row.roleTitle} onChange={(event) => fixCsvRow(item.idx, "roleTitle", event.target.value)} />}</td>
                         <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.department : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 부서`} value={item.row.department} onChange={(event) => fixCsvRow(item.idx, "department", event.target.value)} />}</td>
                         <td>{item.status === "valid" && editingCsvRow !== item.idx ? item.row.startDate : <input className="v4-input admin-csv-input" aria-label={`행 ${item.idx + 1} 입사예정일`} value={item.row.startDate} onChange={(event) => fixCsvRow(item.idx, "startDate", event.target.value)} />}</td>
+                        <td>{activeCohort ? state.programs.find((program) => program.id === activeCohort.programId)?.name ?? "등록 후 선택" : "기수 배정 후 선택"}</td>
+                        <td>{state.preboardingConfig.firstDayLocationsByDepartment?.find((site) => site.department === item.row.department)?.location || state.preboardingConfig.firstDayLocation}</td>
+                        <td>{defaultAdminProfile.name}</td>
                         <td>
                           <span
                             className={`v4-badge ${

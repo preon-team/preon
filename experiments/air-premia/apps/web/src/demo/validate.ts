@@ -712,7 +712,12 @@ function isValidAuditEvent(value: unknown): value is AuditEvent {
     ROLE_MODES.has(value.actorRole as RoleMode) &&
     isString(value.actorName) &&
     isString(value.action) &&
-    isString(value.detail)
+    isString(value.detail) &&
+    (value.adminContext === undefined || (isRecord(value.adminContext) &&
+      isNonEmptyString(value.adminContext.occurredAt) &&
+      ["hireId", "documentId", "before", "after", "href"].every((key) =>
+        isRecord(value.adminContext) && (value.adminContext[key] === undefined || isString(value.adminContext[key]))) &&
+      (value.adminContext.version === undefined || isPosInt(value.adminContext.version))))
   );
 }
 
@@ -730,7 +735,27 @@ function isValidSynchronousSeats(value: unknown): boolean {
 function isAdminOperations(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const strings = (item: unknown, keys: string[]) => isRecord(item) && keys.every((key) => typeof item[key] === "string");
-  const { profile, site, members, hires, makeup } = value;
+  const { profile, site, members, hires, makeup, contentReviews } = value;
+  if (value.workflow !== undefined) {
+    if (!isRecord(value.workflow)) return false;
+    const { hires: mentoring, inquiries, cohortReviews, dependencies } = value.workflow;
+    if (mentoring !== undefined && (!isRecord(mentoring) || !Object.values(mentoring).every((item) =>
+      isRecord(item) && strings(item, ["mentor", "firstWork"]) && (item.readyAt === undefined || isString(item.readyAt)) && typeof item.accessReady === "boolean" &&
+      typeof item.teamBriefed === "boolean" && isRecord(item.minutes) && Object.entries(item.minutes).every(([key, amount]) =>
+        ["preparation", "guidance", "questions", "feedback"].includes(key) && isNonNegInt(amount))))) return false;
+    if (inquiries !== undefined && (!Array.isArray(inquiries) || !inquiries.every((item) =>
+      isRecord(item) && strings(item, ["id", "question", "topic", "contentId", "createdAt"]) &&
+      ["open", "planned", "updated"].includes(String(item.status)) &&
+      (item.cohortId === undefined || isString(item.cohortId)) &&
+      (item.publishedVersion === undefined || isPosInt(item.publishedVersion))))) return false;
+    if (cohortReviews !== undefined && (!isRecord(cohortReviews) || !Object.values(cohortReviews).every((item) =>
+      strings(item, ["owner", "due", "notes", "recordedAt"])))) return false;
+    if (dependencies !== undefined && (!isRecord(dependencies) || !Object.values(dependencies).every((entries) =>
+      Array.isArray(entries) && entries.every((item) => isRecord(item) && strings(item, ["title", "owner"]) &&
+        isNonNegInt(item.daysBefore))))) return false;
+  }
+  if (contentReviews !== undefined && (!isRecord(contentReviews) ||
+    !Object.values(contentReviews).every((record) => strings(record, ["owner", "reviewedAt", "nextReview"])))) return false;
   if (profile !== undefined && (!isRecord(profile) || !strings(profile, ["name", "contact", "defaultCohort", "defaultSite", "digestTime"]) ||
     typeof profile.documents !== "boolean" || typeof profile.attendance !== "boolean" ||
     (profile.pinnedFilters !== undefined && typeof profile.pinnedFilters !== "string"))) return false;
@@ -744,10 +769,12 @@ function isAdminOperations(value: unknown): boolean {
     isRecord(hire.scheduleDates) && Object.values(hire.scheduleDates).every((date) => typeof date === "string") &&
     (hire.arrivalOverride === undefined || strings(hire.arrivalOverride, ["location", "time", "contact"])) &&
     (hire.sessionOverrides === undefined || (isRecord(hire.sessionOverrides) &&
-      Object.values(hire.sessionOverrides).every((item) => strings(item, ["owner", "location"])))) &&
+      Object.values(hire.sessionOverrides).every((item) => isRecord(item) && strings(item, ["owner", "location"]) &&
+        (item.time === undefined || (isString(item.time) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time)))))) &&
     (hire.notice === undefined || (isRecord(hire.notice) && typeof hire.notice.text === "string" &&
       ["pending", "delivered"].includes(String(hire.notice.status)) &&
-      (hire.notice.recordedAt === undefined || typeof hire.notice.recordedAt === "string")))))) return false;
+      (hire.notice.recordedAt === undefined || typeof hire.notice.recordedAt === "string") &&
+      (hire.notice.acknowledgedAt === undefined || typeof hire.notice.acknowledgedAt === "string")))))) return false;
   return makeup === undefined || (isRecord(makeup) && Object.values(makeup).every((item) =>
     isRecord(item) && strings(item, ["date", "owner"]) && typeof item.completed === "boolean"));
 }

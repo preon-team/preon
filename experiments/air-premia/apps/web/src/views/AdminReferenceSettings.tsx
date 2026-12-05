@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDemo } from "../demo/store";
+import { adminSite, defaultAdminProfile } from "../demo/adminOperations";
+import { AdminSettingHead, AdminSettingLine } from "../components/AdminSettingColumns";
 
 export function AdminReferenceSettings({ demo }: { demo: boolean }) {
   const { state, activeHire, setActiveHire, setReviewerAccessMode, resetDemo } =
@@ -13,7 +15,7 @@ export function AdminReferenceSettings({ demo }: { demo: boolean }) {
     <div className="biz-stack">
       {activeTab === "org" ? (
         <>
-          <div className="two-col-grid">
+          <div className="biz-stack">
             <section className="v4-panel">
               <header className="v4-panelhead">
                 <div>
@@ -23,32 +25,14 @@ export function AdminReferenceSettings({ demo }: { demo: boolean }) {
                   프리보딩 안내 편집 →
                 </Link>
               </header>
-              <div className="v4-pad">
-                <div className="v4-list-row">
-                  <span style={{ color: "#586c7d" }}>기업명</span>
-                  <strong>{state.companyName}</strong>
-                </div>
-                <div className="v4-list-row">
-                  <span style={{ color: "#586c7d" }}>미션</span>
-                  <strong>{state.preboardingConfig.mission}</strong>
-                </div>
-                <div className="v4-list-row">
-                  <span style={{ color: "#586c7d" }}>운영 중인 프로그램</span>
-                  <strong>
-                    {state.programs.length}개 · 최신 게시 v
-                    {state.publishedJourneys[0]?.version ?? 1}
-                  </strong>
-                </div>
-                <div className="v4-list-row">
-                  <span style={{ color: "#586c7d" }}>등록 입사자 · 기수</span>
-                  <strong>
-                    {state.hires.length}명 · {state.cohorts.length}개 기수
-                  </strong>
-                </div>
-                <div className="v4-list-row">
-                  <span style={{ color: "#586c7d" }}>대표 HR 담당자</span>
-                  <strong>정민호 매니저 (피플팀)</strong>
-                </div>
+              <div className="v4-pad admin-setting-matrix"><AdminSettingHead />
+                <AdminSettingLine label="기업명" value={adminSite(state).displayName} action={<Link to="/admin/settings?tab=service">사이트 설정</Link>} />
+                <AdminSettingLine label="미션" value={state.preboardingConfig.mission} />
+                <AdminSettingLine label="운영 프로그램" value={state.programs.length + "개"} action={<Link to="/admin/journey">프로그램 보기</Link>} />
+                <AdminSettingLine label="등록 입사자·기수" value={state.hires.length + "명 · " + state.cohorts.length + "개 기수"}
+                  action={<Link to="/admin/hires">기수 보기</Link>} />
+                <AdminSettingLine label="대표 HR 담당자" value={adminSite(state).contact || defaultAdminProfile.name}
+                  action={<Link to="/admin/settings?tab=service">연락처 설정</Link>} />
               </div>
             </section>
 

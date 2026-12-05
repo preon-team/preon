@@ -8,14 +8,13 @@ export const preboardingSteps = [
   "회사 · 소속팀",
   "입사 서류",
   "첫 출근",
-  "환영 선물",
+  "준비 완료",
 ] as const;
 
 export function AirPreboardingPath({
   current,
   available,
   completed,
-  giftEnabled,
   overlay = false,
   showBrand = false,
   onSelect,
@@ -23,7 +22,6 @@ export function AirPreboardingPath({
   current: number;
   available: number;
   completed: readonly number[];
-  giftEnabled: boolean;
   overlay?: boolean | undefined;
   showBrand?: boolean | undefined;
   onSelect: (step: number) => void;
@@ -35,7 +33,7 @@ export function AirPreboardingPath({
     >
       <ol>
         {preboardingSteps.map((step, index) => {
-          const label = index === 5 && !giftEnabled ? "준비 완료" : step;
+          const label = step;
           const isCurrent = current === index;
           const isDone = completed.includes(index);
           const isLocked = index > available;

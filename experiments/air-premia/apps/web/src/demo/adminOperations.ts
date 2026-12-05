@@ -1,4 +1,4 @@
-import type { DemoAdminOperations, DemoAdminMember, DemoState, SyntheticHire } from "./contracts";
+import type { DemoAdminOperations, DemoAdminMember, DemoState, OnboardingCohort, SyntheticHire } from "./contracts";
 
 export const adminRoles = ["관리자", "HR", "서류 검수자", "교육 담당자", "현업 팀장"] as const;
 export const hireStatusLabel = { scheduled: "입사 예정", postponed: "입사 연기", cancelled: "입사 취소" } as const;
@@ -37,11 +37,19 @@ export function hireArrival(state: DemoState, hire: SyntheticHire, config = stat
 export function adminToday() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 }
-export function updateAdminOperations(state: DemoState, patch: Partial<DemoAdminOperations>, action: string, detail: string) {
+export function adminAssignmentJourney(state: DemoState, cohort: OnboardingCohort | undefined | null) {
+  const program = cohort?.programId || adminSite(state).defaultProgram;
+  return state.publishedJourneys.filter((item) => item.published && (!program || item.programId === program) &&
+    (!cohort?.targetJourneyVersion || item.version === cohort.targetJourneyVersion))
+    .sort((a, b) => b.version - a.version)[0];
+}
+export function updateAdminOperations(state: DemoState, patch: Partial<DemoAdminOperations>, action: string, detail: string,
+  context?: Omit<NonNullable<DemoState["auditLogs"][number]["adminContext"]>, "occurredAt">) {
   return { ok: true,
     next: { ...state, adminOperations: { ...state.adminOperations, ...patch },
       auditLogs: [{ id: crypto.randomUUID(), timestamp: new Date().toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }),
-        actorRole: "CA" as const, actorName: state.adminOperations?.profile?.name || defaultAdminProfile.name, action, detail },
+        actorRole: "CA" as const, actorName: state.adminOperations?.profile?.name || defaultAdminProfile.name, action, detail,
+        ...(context ? { adminContext: { ...context, occurredAt: new Date().toISOString() } } : {}) },
         ...state.auditLogs].slice(0, 250) },
     message: action + "을 저장했어요.",
   };

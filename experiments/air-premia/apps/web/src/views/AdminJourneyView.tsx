@@ -1,3 +1,5 @@
+import { AdminProgramTrial } from "../components/AdminProgramTrial";
+import { AdminPreparationRules } from "../components/AdminWorkflow";
 import { AdminPopover } from "../components/AdminPopover";
 import { AdminChangeList, type AdminChange } from "../components/AdminChangeList";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
@@ -569,17 +571,6 @@ export function AdminJourneyView() {
           {activeProgram.dirty && <button type="button" className="admin-text-action" onClick={() => { if (canLeaveFields()) void saveActiveProgramDraft(); }}>초안 저장</button>}
           <button
             type="button"
-            className="v4-btn"
-            onClick={() => {
-              if (!canLeaveFields()) return;
-              setPreviewStop("prep");
-              setPreviewOpen(true);
-            }}
-          >
-            <IconPlay size={14} /> 전체 여정 미리보기
-          </button>
-          <button
-            type="button"
             className="v4-btn v4-btn-primary"
             onClick={() => {
               if (!canLeaveFields()) return;
@@ -628,11 +619,21 @@ export function AdminJourneyView() {
         >
           <IconAuditorium size={14} /> 대강의장 세션 편집
         </Link>
-        <Link to="/admin/schedule" className="v4-btn v4-btn-compact">
-          <IconCalendar size={14} /> 일정 미리보기
-        </Link>
       </div>
 
+      <details className="admin-record-details admin-program-trial">
+        <summary>미리보기·시험</summary>
+        <div className="admin-inline-actions">
+          <button type="button" className="v4-btn" onClick={() => {
+            if (!canLeaveFields()) return;
+            setPreviewStop("prep");
+            setPreviewOpen(true);
+          }}><IconPlay size={14} /> 전체 여정 미리보기</button>
+          <Link to="/admin/schedule?mode=draft" className="v4-btn"><IconCalendar size={14} /> 일정 미리보기</Link>
+        </div>
+        <AdminProgramTrial key={activeProgram.id} state={state} version={published?.version} />
+      </details>
+      <AdminPreparationRules key={activeProgram.id} programId={activeProgram.id} />
       <div className="admin-journey-flat" data-inspector={compactPane}>
         {/* CENTER PANE: CURRICULUM CANVAS */}
         <section
@@ -684,7 +685,7 @@ export function AdminJourneyView() {
                 aria-label={`${stage.title} 단계`}
               >
                 <div className="v4-stage-head">
-                  <h3>{stage.title}</h3>
+                  <h3>{stage.title.replace(/^(?:Day|Week|Month) \d+\s*·\s*/, "")}</h3>
                   <span className="v4-stage-meta">
                     {dayLabel}
                     {stage.durationDays > 1
@@ -747,6 +748,7 @@ export function AdminJourneyView() {
                       const isSel = compactPane === "details" && act.id === selectedActivityId;
                       const ownerAction = meta.completionPolicy === "admin_attendance" ? "출석 확인" :
                         meta.completionPolicy === "admin_review" ? "제출물 검토" : "진행 담당";
+                      const accountDependent = meta.activityType === "ojt_mission" || meta.activityType === "project_task";
                       const activityDay = meta.dayOffset < 0 ? "입사 " + Math.abs(meta.dayOffset) + "일 전" : "입사 " + (meta.dayOffset + 1) + "일차";
                       return (
                         <button
@@ -783,6 +785,7 @@ export function AdminJourneyView() {
                             <strong>{act.title}</strong>
                             <small>
                               {meta.locationLabel} · {meta.durationMinutes}분
+                              {accountDependent && <span> · 시작 전 실습 도구 접근 확인</span>}
                             </small>
                           </span>
                           <span className="admin-activity-owner">
@@ -1616,11 +1619,12 @@ export function AdminJourneyView() {
                 <h3>변경한 내용</h3>
                 <AdminChangeList rows={publishChanges} empty="활동과 교육 순서에서 바뀐 항목이 없어요." />
                 <section className="v4-hint-box admin-readable-form" aria-label="게시 영향">
-                  <strong>게시 후 배정할 수 있는 기수</strong>
+                  <strong>게시 후 새 버전을 배정할 수 있는 기수</strong>
                   {state.cohorts.filter((item) => item.programId === activeProgram.id && item.status === "active").length ?
                     <ul className="admin-review-list">{state.cohorts.filter((item) => item.programId === activeProgram.id && item.status === "active")
                       .map((item) => <li key={item.id}>{item.name} · 입사일 {item.startDate}</li>)}</ul> : <p>진행 중인 연결 기수가 없어요.</p>}
-                  <p>게시 후 입사자·기수에서 새 버전을 배정할 수 있어요. 이미 배정된 {assignedHireCount}명의 이수 기록은 보존돼요.</p>
+                  <p>게시 후 입사자·기수에서 새 버전을 선택할 수 있어요.</p>
+                  <p><strong>기존 배정 유지 · {assignedHireCount}명</strong> · 기존 버전과 이수 기록은 그대로 유지돼요.</p>
                 </section>
               </div>
             )}

@@ -1,3 +1,4 @@
+import { documentHistory, documentWork } from "../demo/adminReadiness";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { reviewStatusLabel, scanStateLabel } from "../demo/helpers";
@@ -30,15 +31,17 @@ export function AdminDocumentsView() {
     setParams(next, { replace, preventScrollReset: true, state: returnSearch ? { adminReturn: returnSearch } : null });
     setDraft({ id: "", text: "" });
   }
-  const filteredDocs = state.documents.filter((d) => {
+  const scopedDocs = state.documents.filter((d) => {
     const hire = state.hires.find((person) => person.id === d.hireId);
-    return (statusFilter === "all" || d.reviewStatus === statusFilter) &&
-      (!params.has("department") || hire?.department === params.get("department")) &&
+    return (!params.has("department") || hire?.department === params.get("department")) &&
       (!params.has("cohort") || state.cohorts.some((group) => group.id === params.get("cohort") && group.hireIds.includes(d.hireId)));
   });
+  const filteredDocs = scopedDocs.filter((doc) => statusFilter === "all" || doc.reviewStatus === statusFilter);
   const selectedDoc = selectedDocId ? filteredDocs.find((d) => d.id === selectedDocId) : filteredDocs[0];
   const reason = draft.id === selectedDoc?.id ? draft.text : "";
   const latest = selectedDoc?.submissions.at(-1);
+  const previousRequest = selectedDoc && documentHistory(state.auditLogs, selectedDoc)
+    .find((event) => event.action === "서류 보완 요청" && (event.adminContext?.version ?? 0) < selectedDoc.latestReceivedVersion);
   const ownerHire = state.hires.find((h) => h.id === selectedDoc?.hireId);
   const documentDue = ownerHire && (state.adminOperations?.hires?.[ownerHire.id]?.documentDue || addDaysToIsoDate(ownerHire.startDate, -1));
 
@@ -111,9 +114,9 @@ export function AdminDocumentsView() {
                   ["all", "전체"],
                   ["pending_review", "검수 대기"],
                   ["scan_failed", "검사 실패"],
-                  ["changes_requested", "보완 요청"],
+                  ["changes_requested", "보완 제출 대기"],
                   ["approved", "승인 완료"],
-                  ["not_submitted", "미제출"],
+                  ["not_submitted", "입사자 제출 대기"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -122,26 +125,25 @@ export function AdminDocumentsView() {
                   className={`btn btn-sm ${statusFilter === key ? "btn-primary" : "btn-secondary"}`}
                   aria-pressed={statusFilter === key} disabled={busy} onClick={() => { setResult(null); selectDocument(null, key); }}
                 >
-                  {label}
+                  {label} {scopedDocs.filter((doc) => key === "all" || doc.reviewStatus === key).length}
                 </button>
               ))}
             </div>
 
             <div className="table-scroll" tabIndex={0} aria-label="입사 서류 목록">
               <table className="v4-table admin-document-table">
-                <thead><tr><th>입사자</th><th>서류</th><th>최근 제출</th><th>상태</th><th>처리</th></tr></thead>
+                <thead><tr><th>입사자 · 서류</th><th>상태</th><th>다음 담당자</th><th>처리</th></tr></thead>
                 <tbody>
               {filteredDocs.map((doc) => {
                 const hire = state.hires.find((h) => h.id === doc.hireId);
                 return (
                   <tr key={doc.id} className={selectedDoc?.id === doc.id ? "doc-row-selected" : undefined}>
-                    <td><strong>{hire?.name ?? doc.hireId}</strong></td>
-                    <td>{doc.title}</td>
-                    <td><span>{doc.submissions.at(-1)?.submittedAt || "—"}</span>
-                      {doc.latestReceivedVersion > 1 && <small>재제출</small>}</td>
+                    <td><strong className="admin-doc-hire-name">{hire?.name ?? doc.hireId}</strong>
+                      <small>{doc.title}{doc.latestReceivedVersion > 1 ? " · 재제출" : ""}</small></td>
                     <td><span className={doc.reviewStatus === "scan_failed" || doc.reviewStatus === "changes_requested" ? "admin-overdue" : undefined}>
-                      {reviewStatusLabel(doc.reviewStatus)}
+                      {documentWork(doc).label}
                     </span></td>
+                    <td>{doc.reviewStatus === "approved" ? "—" : documentWork(doc).employee ? "입사자" : hire?.hrContactName || "검수 담당자"}</td>
                     <td><button type="button" className="admin-text-action"
                       aria-pressed={selectedDoc?.id === doc.id}
                       aria-label={(hire?.name ?? doc.hireId) + " " + doc.title + " " + (doc.reviewStatus === "pending_review" || doc.reviewStatus === "scan_failed" ? "검수" : "상세")}
@@ -164,6 +166,7 @@ export function AdminDocumentsView() {
 
           <section className="biz-card biz-detail-pane"
             data-guide-document={selectedDoc ? "true" : undefined}
+            data-guide-document-id={selectedDoc?.id}
             data-guide-submitted={Boolean(latest)}
             data-guide-scan-passed={selectedDoc?.scanState === "passed"}
             data-guide-reviewable={isReviewable}
@@ -195,7 +198,7 @@ export function AdminDocumentsView() {
                 <div className="pointer-strip admin-document-versions">
                   <div>
                     <span>최근 제출본</span>
-                    <strong>v{selectedDoc.latestReceivedVersion}</strong>
+                      <strong>{selectedDoc.latestReceivedVersion ? "v" + selectedDoc.latestReceivedVersion : "제출 없음"}</strong>
                   </div>
                   <div>
                     <span>검수 가능</span>
@@ -212,12 +215,32 @@ export function AdminDocumentsView() {
                 </div>
 
                 {ownerHire && <div className="admin-document-meta">
-                  <div>입사 담당자 <strong>{ownerHire.hrContactName}</strong></div>
+                  {(documentWork(selectedDoc).employee || selectedDoc.reviewStatus === "approved") && <div>입사 담당자 <strong>{ownerHire.hrContactName}</strong></div>}
                   <div>제출 기한 <strong>{documentDue}</strong>{documentDue && documentDue < adminToday() &&
                     selectedDoc.reviewStatus === "not_submitted" && <span className="v4-badge v4-badge-red">기한 지남</span>}</div>
+                  <div>다음 담당 <strong>{documentWork(selectedDoc).employee ? "입사자" : selectedDoc.reviewStatus === "approved" ? "처리 완료" : ownerHire.hrContactName}</strong></div>
+                  {latest && <div>최근 제출 <strong>{latest.submittedAt}</strong></div>}
                 </div>}
+                <details className="admin-record-details">
+                  <summary>서류 진행 이력</summary>
+                  <ol>{[
+                    ...selectedDoc.submissions.map((item) => ({
+                      key: "submission-" + item.version, time: item.submittedAt,
+                      text: (item.version > 1 ? "입사자 재제출" : "입사자 제출") + " · v" + item.version + " · " +
+                        (item.scanState === "passed" ? "보안 검사 통과" : "보안 검사 실패"),
+                    })),
+                    ...documentHistory(state.auditLogs, selectedDoc)
+                      .filter((event) => event.action === "서류 승인" || event.action === "서류 보완 요청")
+                      .map((event) => ({ key: event.id,
+                        time: event.adminContext?.occurredAt ? new Date(event.adminContext.occurredAt).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }) : event.timestamp,
+                        text: event.detail })),
+                  ].sort((a, b) => a.time.localeCompare(b.time)).map((entry) =>
+                    <li key={entry.key}><time>{entry.time}</time><span>{entry.text}</span></li>)}</ol>
+                  {!selectedDoc.submissions.length && <p>기록된 제출이 없어요.</p>}
+                </details>
                 {selectedDoc.submissions.length > 1 && <details className="sub-panel">
                   <summary>이전 제출본 {selectedDoc.submissions.length - 1}건</summary>
+                  {previousRequest && <p>{previousRequest.detail}</p>}
                   <ul className="admin-review-list">{selectedDoc.submissions.slice(0, -1).map((item) =>
                     <li key={item.version}>{item.fileName} · {item.submittedAt}</li>)}</ul>
                 </details>}
@@ -227,7 +250,7 @@ export function AdminDocumentsView() {
                   </p>
                 ) : (
                   <div className="sub-panel" style={{ marginTop: 14 }}>
-                    <strong>서류 미리보기</strong>{selectedDoc.revisionReason && <p>이전 보완 사유 · {selectedDoc.revisionReason}</p>}
+                    <strong>서류 미리보기</strong>{(selectedDoc.revisionReason || previousRequest) && <p>이전 보완 사유 · {selectedDoc.revisionReason || previousRequest?.detail}</p>}
                     <p className="muted">
                       최신 파일:{" "}
                       {
@@ -257,7 +280,7 @@ export function AdminDocumentsView() {
                     className="alert-banner alert-info"
                     style={{ marginTop: 12 }}
                   >
-                    현재 제출본의 재제출 안내를 보냈어요.
+                    재제출 안내 발송 기록 · {currentFailNotice.sentAt}
                   </div>
                 )}
 

@@ -746,7 +746,7 @@ export function buildOperationalScheduleItems(
       const operations = state.adminOperations?.hires?.[hire.id];
       const isOjt = Boolean(act.ojtCode) || baseMeta.activityType === "ojt_mission";
       const override = isOjt ? undefined : operations?.sessionOverrides?.[act.id];
-      const meta = override ? { ...baseMeta, ownerName: override.owner, locationLabel: override.location } : baseMeta;
+      const meta = override ? { ...baseMeta, ownerName: override.owner, locationLabel: override.location, startTime: override.time || baseMeta.startTime } : baseMeta;
       const byKeyIdx = act.stageKey
         ? stages.findIndex((s) => s.id === act.stageKey)
         : -1;

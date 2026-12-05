@@ -126,7 +126,7 @@ export function AdminHireRouting({ hire }: { hire: SyntheticHire }) {
       <div><dt>입사 담당자</dt><dd>{hire.hrContactName}</dd></div><div><dt>서류 제출 기한</dt><dd>{operations?.status === "cancelled" ? "해당 없음" : deadline}</dd></div>
     </dl>
     {operations?.notice && <div className="admin-review-panel admin-readable-form">
-      <strong>{operations.notice.status === "pending" ? "변경 안내 대기" : "입사자 화면에 안내 게시됨"}</strong>
+      <strong>{operations.notice.status === "pending" ? "게시 대기" : operations.notice.acknowledgedAt ? "입사자 확인 완료" : "게시 완료 · 입사자 확인 대기"}</strong>
       <p>{operations.notice.text}</p>
       {operations.notice.status === "pending" && <button type="button" className="btn btn-primary" disabled={busy || editing} onClick={() => void publishNotice()}>입사자 화면에 안내 게시</button>}
     </div>}

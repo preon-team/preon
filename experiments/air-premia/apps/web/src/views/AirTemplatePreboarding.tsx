@@ -25,7 +25,7 @@ const nextGuide = [
   "근로조건을 읽고 문서 아래에 확인 서명을 남겨 주세요.",
   "같이 일할 부서와 동료를 살펴봤다면 서류를 준비해 볼까요?",
   "온라인 제출 서류와 첫날 지참할 준비물을 확인해요. 이제 어디로 출근하는지 알려드릴게요.",
-  "첫 출근 장소와 일정을 확인했어요. 이제 환영 선물을 받아 볼까요?",
+  "첫 출근 장소와 일정을 확인했어요. 마지막으로 준비 상태를 살펴봐요.",
 ] as const;
 
 export function EmployeePreboardingView() {
@@ -36,6 +36,7 @@ export function EmployeePreboardingView() {
     completePreboardingStep,
     acceptOffer,
     startOnboardingPhase,
+    commitAdminOperations,
   } = useDemo();
   const navigate = useNavigate();
   const { setMinimized, setExpanded } = useGuide();
@@ -115,7 +116,6 @@ export function EmployeePreboardingView() {
         current={currentStep}
         available={availableStep}
         completed={completedSteps}
-        giftEnabled={config.welcomeKitEnabled}
         overlay={isImmersiveWelcome}
         showBrand={activeHire.onboardingPhase === "preboarding"}
         onSelect={goToStep}
@@ -150,7 +150,7 @@ export function EmployeePreboardingView() {
                 ) : (
                   <button
                     type="button"
-                    aria-label="이길여 신규 입사자 환영 영상 재생"
+                    aria-label="에어프레미아 환영 영상 재생"
                     onClick={() => setVideoPlaying(true)}
                   >
                     <img src="/ojt-brand/wing-at-sunrise.webp" alt="" />
@@ -195,6 +195,10 @@ export function EmployeePreboardingView() {
             error={signatureError}
             onSave={handleConfirmOffer}
           />
+          {config.welcomeKitEnabled && <section className="pb-editorial-section" aria-label="환영 선물">
+            <h2>환영 선물과 수령 방법</h2>
+            <AirWelcomeGift key={`${state.resetEpoch}:${activeHire.id}`} />
+          </section>}
         </section>
       )}
 
@@ -225,6 +229,17 @@ export function EmployeePreboardingView() {
       </div>}
       {notice?.status === "delivered" && <section className="pb-editorial-section gc-admin-notice" aria-label="입사 변경 안내">
         <strong>입사 변경 안내</strong><p>{notice.text}</p>
+        {notice.acknowledgedAt ? <span role="status">변경 안내 확인 완료</span> : <button type="button" className="btn btn-secondary" onClick={() => void commitAdminOperations((current) => {
+          const operation = current.adminOperations?.hires?.[activeHire.id];
+          if (current.activeHireId !== activeHire.id || operation?.notice?.status !== "delivered" || operation.notice.recordedAt !== notice.recordedAt) {
+            return { ok: false, message: "최신 안내를 확인해 주세요." };
+          }
+          return { ok: true, message: "변경 안내를 확인했어요.", next: { ...current, adminOperations: {
+            ...current.adminOperations, hires: { ...current.adminOperations?.hires, [activeHire.id]: {
+              ...operation, notice: { ...operation.notice, acknowledgedAt: new Date().toISOString() },
+            } },
+          } } };
+        })}>변경 안내 확인</button>}
       </section>}
 
       {currentStep === 3 && (
@@ -252,20 +267,11 @@ export function EmployeePreboardingView() {
         </section>
       )}
 
-      {/* STEP 5: Welcome Kit & Smooth Transition to Onboarding */}
       {currentStep === 5 && (
         <section className="pb-editorial-section gc-gift-step">
           <div className="pb-section-header">
-            <h1>
-              {config.welcomeKitEnabled
-                ? `${firstName}님의 환영 선물`
-                : "입사 전 준비 완료"}
-            </h1>
+            <h1>첫 출근 준비 확인</h1>
           </div>
-
-          {config.welcomeKitEnabled && (
-            <AirWelcomeGift key={`${state.resetEpoch}:${activeHire.id}`} />
-          )}
 
           {/* Compact Zero-Duplication Readiness Summary (INT-009) */}
           <div className="pb-status-strip" aria-label="입사 준비 핵심 현황">
@@ -357,9 +363,7 @@ export function EmployeePreboardingView() {
                   className="btn gc-guide-forward"
                   onClick={() => advanceFromStep(currentStep)}
                 >
-                  {currentStep === 4 && !config.welcomeKitEnabled
-                    ? "준비 완료"
-                    : preboardingSteps[currentStep + 1]}{" "}
+                  {preboardingSteps[currentStep + 1]}{" "}
                   <span aria-hidden="true">→</span>
                 </button>
               )
@@ -367,9 +371,7 @@ export function EmployeePreboardingView() {
           >
             {currentStep === 1 && activeHire.offerAccepted
               ? "서명 확인을 마쳤어요. 에어프레미아에서 함께 일할 분들을 만나볼까요?"
-              : currentStep === 4 && !config.welcomeKitEnabled
-                ? "첫 출근 장소와 일정을 확인했어요. 마지막으로 준비 상태를 살펴봐요."
-                : nextGuide[currentStep]}
+              : nextGuide[currentStep]}
           </AirGuideNext>
           <button
             type="button"

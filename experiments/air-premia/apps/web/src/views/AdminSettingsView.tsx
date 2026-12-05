@@ -6,6 +6,9 @@ import type { DemoAdminMember } from "../demo/contracts";
 import { useDemo } from "../demo/store";
 import { AdminReferenceSettings } from "./AdminReferenceSettings";
 import { AdminOperationsReport } from "../components/AdminOperationsReport";
+import { AdminCohortCloseout, AdminInquiryDesk, AdminMentorInbox, workflowHref } from "../components/AdminWorkflow";
+import { AdminIntegrationStatus } from "../components/AdminIntegrationStatus";
+import { AdminSettingHead, AdminSettingLine } from "../components/AdminSettingColumns";
 
 const settings = {
   profile: ["내 관리자 설정", "내 운영 홈과 알림을 설정해요."],
@@ -14,6 +17,8 @@ const settings = {
   org: ["기업 및 조직 정보", "입사자에게 소개하는 부서와 동료를 확인해요."],
   audit: ["변경 이력", "누가 어떤 업무를 변경했는지 확인해요."],
   report: ["운영 리포트", "기수와 근무지별 준비·교육 현황을 확인해요."],
+  workflow: ["선임 업무", "담당 입사자와 기수별 후속 업무를 확인해요."],
+  integrations: ["외부 연동", "연동 대상과 확인된 상태를 확인해요."],
   demo: ["시연 도구", "합성 입사자와 테스트 권한을 전환하는 도구예요."],
 } as const;
 type Tab = keyof typeof settings;
@@ -21,9 +26,9 @@ function SettingRow({ label, value, editing, toggle, children }: {
   label: string; value: ReactNode; editing: boolean; toggle: () => void; children: ReactNode;
 }) {
   return <div className="admin-setting-row">
-    <div className="admin-setting-line"><strong>{label}</strong><span>{value || "미설정"}</span>
+    <AdminSettingLine label={label} value={value || "미설정"} action={
       <button type="button" className="admin-text-action" aria-label={label + (editing ? " 편집 닫기" : " 변경")}
-        aria-expanded={editing} onClick={toggle}>{editing ? "닫기" : "변경"}</button></div>
+        aria-expanded={editing} onClick={toggle}>{editing ? "닫기" : "변경"}</button>} />
     {editing && <div className="admin-setting-editor">{children}</div>}
   </div>;
 }
@@ -32,20 +37,24 @@ export function AdminSettingsView() {
   const [params] = useSearchParams();
   const requested = params.get("tab");
   const tab: Tab = requested && Object.hasOwn(settings, requested) ? requested as Tab : "org";
-  return <div className={"admin-settings admin-settings-flat" + (tab === "report" ? " is-report" : "")}>
+  return <div className={"admin-settings admin-settings-flat" + (tab === "report" ? " is-report" : tab === "workflow" ? " is-workflow" : " is-single admin-settings-aligned")}>
     <header className="v4-pagehead"><div><h1>{settings[tab][0]}</h1><p className="v4-pagehead-sub">{settings[tab][1]}</p></div></header>
-    {tab !== "report" && <nav className="admin-setting-tabs" aria-label="설정 메뉴">
-      {(["profile", "service", "access", "org", "audit"] as const).map((item) => <Link key={item}
-        to={"/admin/settings?tab=" + item} aria-current={tab === item ? "page" : undefined}
-        >{settings[item][0]}</Link>)}
-    </nav>}
     <div className="admin-settings-body">
     {tab === "profile" && <AdminProfile />}
     {tab === "service" && <SiteSettings />}
     {tab === "access" && <AdminAccess />}
     {(tab === "org" || tab === "demo") && <AdminReferenceSettings demo={tab === "demo"} />}
     {tab === "audit" && <AdminAudit />}
-    {tab === "report" && <AdminOperationsReport />}
+    {tab === "report" && <><div className="admin-flow-actions"><Link to={workflowHref + "&view=inquiries"}>반복 문의와 교육 개선 ›</Link></div><AdminOperationsReport /></>}
+    {tab === "integrations" && <AdminIntegrationStatus />}
+    {tab === "workflow" && <>
+      <nav className="admin-setting-tabs" aria-label="선임·기수 관리">
+        <Link to={workflowHref} aria-current={!params.get("view") ? "page" : undefined}>선임 업무함</Link>
+        <Link to={workflowHref + "&view=closeout"} aria-current={params.get("view") === "closeout" ? "page" : undefined}>기수 마감</Link>
+        <Link to={workflowHref + "&view=inquiries"} aria-current={params.get("view") === "inquiries" ? "page" : undefined}>반복 문의</Link>
+      </nav>
+      {params.get("view") === "closeout" ? <AdminCohortCloseout /> : params.get("view") === "inquiries" ? <AdminInquiryDesk /> : <AdminMentorInbox />}
+    </>}
     {tab === "access" && <details className="admin-advanced"><summary>시연 관리</summary><Link to="/admin/settings?tab=demo">시연 도구 열기</Link></details>}
     </div>
   </div>;
@@ -72,10 +81,14 @@ function AdminProfile() {
   }
   return <form className="biz-stack" onSubmit={(event) => void save(event)}>
     <section className="admin-flat-section admin-readable-form">
-      <div className="admin-section-head"><h2>프로필과 기본 화면</h2><button type="button" className="admin-text-action" onClick={() => setEditProfile(!editProfile)}>{editProfile ? "편집 닫기" : "프로필 변경"}</button></div>
-      {!editProfile && <dl className="admin-change-list"><div><dt>표시 이름</dt><dd>{profile.name}</dd></div>
-        <div><dt>연락처</dt><dd>{profile.contact || "미설정"}</dd></div>
-        <div><dt>기본 화면</dt><dd>{state.cohorts.find((item) => item.id === profile.defaultCohort)?.name || "전체 기수"} · {adminSite(state).worksites.find((item) => item.id === profile.defaultSite)?.name || "전체 근무지"}</dd></div></dl>}
+      <h2>프로필과 기본 화면</h2>
+      <div className="admin-setting-matrix"><AdminSettingHead />
+        <AdminSettingLine label="표시 이름" value={profile.name} action={<button type="button" className="admin-text-action" aria-expanded={editProfile}
+          onClick={() => setEditProfile(!editProfile)}>{editProfile ? "닫기" : "프로필 변경"}</button>} />
+        <AdminSettingLine label="연락처" value={profile.contact || "미설정"} />
+        <AdminSettingLine label="기본 화면" value={(state.cohorts.find((item) => item.id === profile.defaultCohort)?.name || "전체 기수") + " · " +
+          (adminSite(state).worksites.find((item) => item.id === profile.defaultSite)?.name || "전체 근무지")} />
+      </div>
       {editProfile && <div className="admin-form-grid">
         <label className="field">표시 이름<input required value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} /></label>
         <label className="field">연락처<input value={profile.contact} onChange={(event) => setProfile({ ...profile, contact: event.target.value })} /></label>
@@ -86,12 +99,16 @@ function AdminProfile() {
           <option value="">전체 근무지</option>{adminSite(state).worksites.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
       </div>}
-      {profile.pinnedFilters && <button type="button" className="btn btn-secondary" onClick={() => setProfile({ ...profile, pinnedFilters: "" })}>저장한 홈 필터 해제</button>}
+      {profile.pinnedFilters && <AdminSettingLine label="운영 홈 필터" value="저장한 필터 사용 중"
+        action={<button type="button" className="admin-text-action" onClick={() => setProfile({ ...profile, pinnedFilters: "" })}>필터 해제</button>} />}
     </section>
     <section className="admin-flat-section admin-readable-form">
-      <div className="admin-section-head"><h2>업무 알림</h2><button type="button" className="admin-text-action" onClick={() => setEditAlerts(!editAlerts)}>{editAlerts ? "편집 닫기" : "알림 변경"}</button></div>
-      {!editAlerts && <dl className="admin-change-list"><div><dt>표시할 업무</dt><dd>{[profile.documents && "서류 검수 대기", profile.attendance && "출석 확인 대기"].filter(Boolean).join(" · ") || "표시 안 함"}</dd></div>
-        <div><dt>알림 희망 시각</dt><dd>{profile.digestTime || "미설정"}</dd></div></dl>}
+      <h2>업무 알림</h2>
+      <div className="admin-setting-matrix"><AdminSettingHead />
+        <AdminSettingLine label="표시할 업무" value={[profile.documents && "서류 검수 대기", profile.attendance && "출석 확인 대기"].filter(Boolean).join(" · ") || "표시 안 함"}
+          action={<button type="button" className="admin-text-action" aria-expanded={editAlerts} onClick={() => setEditAlerts(!editAlerts)}>{editAlerts ? "닫기" : "알림 변경"}</button>} />
+        <AdminSettingLine label="알림 희망 시각" value={profile.digestTime || "미설정"} />
+      </div>
       {editAlerts && <div className="admin-form-grid">
         <label className="admin-toggle"><input type="checkbox" checked={profile.documents} onChange={(event) => setProfile({ ...profile, documents: event.target.checked })} /> 서류 검수 대기 표시</label>
         <label className="admin-toggle"><input type="checkbox" checked={profile.attendance} onChange={(event) => setProfile({ ...profile, attendance: event.target.checked })} /> 출석 확인 대기 표시</label>
@@ -184,7 +201,8 @@ function SiteSettings() {
     setResult(""); setEditKey(""); setPreview(true);
   }}>
     <section className="admin-flat-section">
-      <h2>회사와 공통 안내</h2>
+      <h2>회사 공통 기본값</h2>
+      <AdminSettingHead />
       {companyFields.map(([key, label]) => <SettingRow key={key} label={label} value={valueFor(key, site[key])}
         editing={editKey === key} toggle={() => toggle(key)}>
         {key === "defaultProgram" ? <select aria-label={label} value={site[key]} onChange={(event) => updateSite(key, event.target.value)}>
@@ -201,6 +219,7 @@ function SiteSettings() {
           const id = crypto.randomUUID(); setPreview(false); setEditKey(id);
           setSite({ ...site, worksites: [...site.worksites, { id, name: "", location: "", time: "", contact: "" }] });
         }}>+ 근무지 추가</button></div>
+      <AdminSettingHead labels={["근무지", "첫 출근 안내", "변경"]} />
       {site.worksites.map((place) => <SettingRow key={place.id} label={place.name || "새 근무지"}
         value={[place.location, place.time, place.contact].filter(Boolean).join(" · ") || "공통 안내 사용"}
         editing={editKey === place.id} toggle={() => toggle(place.id)}>
@@ -231,7 +250,8 @@ function SiteSettings() {
       <h2>바뀐 항목</h2><AdminChangeList rows={diff} />
       <h3>변경 적용 범위</h3><p>표시 정보나 출근 안내가 바뀌는 입사자 <strong>{affected.length}명</strong> · 첫 출근 안내 단계 확인 {affected.filter((hire) => hire.preboardingCompletedSteps.includes(4)).length}명</p>
       {affected.length > 0 && <ul>{affected.map((hire) => <li key={hire.id}>{hire.name} · {hireArrival(applyPreview, hire).siteName}</li>)}</ul>}
-      <p>출근 정보 변경은 해당 입사자의 안내 대기 목록에 추가돼요.</p>
+      <p>적용 기수 · {state.cohorts.filter((group) => affected.some((hire) => group.hireIds.includes(hire.id))).map((group) => group.name).join(", ") || "연결 기수 없음"}</p>
+      <p>출근 정보 변경은 해당 입사자의 안내 대기 목록에 추가돼요. 직접 지정한 값은 입사자 상세에서 확인할 수 있어요.</p>
       <div className="admin-form-footer"><button type="button" className="btn btn-secondary" onClick={() => setPreview(false)}>계속 편집</button>
         <button type="button" className="btn btn-primary" disabled={busy || !validLogo || !!logoError || !changed} onClick={() => void save()}>사이트 설정 저장</button></div>
     </section>}
@@ -270,11 +290,12 @@ function AdminAccess() {
     <div className="admin-section-head"><div><h2>관리자 목록</h2><p className="muted">합성 계정용 역할·담당 범위예요. 초대 요청은 화면에 기록돼요.</p></div>
       <button className="btn btn-primary" type="button" onClick={() => { setResult(""); setEdit({ id: crypto.randomUUID(), name: "", email: "",
         role: "HR", scope: "", backup: "", status: "invited" }); }}>관리자 초대</button></div>
-    <div className="table-scroll" tabIndex={0} aria-label="관리자 목록"><table className="v4-table admin-readable-table"><thead><tr>
-      <th>관리자</th><th>역할</th><th>담당 범위</th><th>대체 담당자</th><th>상태</th><th>관리</th>
-    </tr></thead><tbody>{members.map((member) => <tr key={member.id}><td>{member.name}</td><td>{member.role}</td><td>{member.scope || "전체"}</td>
-      <td>{members.find((item) => item.id === member.backup)?.name || "미지정"}</td><td>{member.status === "active" ? "사용 중" : "초대 요청"}</td>
-      <td><button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdit(member)}>편집</button></td></tr>)}</tbody></table></div>
+    <div className="admin-setting-matrix" aria-label="관리자 목록"><AdminSettingHead labels={["관리자", "현재 역할과 범위", "변경"]} />
+      {members.map((member) => <AdminSettingLine key={member.id} label={member.name}
+        value={<>{member.role} · {member.scope || "전체"} · {member.status === "active" ? "사용 중" : "초대 요청"}
+          <small>대체 담당자 · {members.find((item) => item.id === member.backup)?.name || "미지정"}</small></>}
+        action={<button type="button" className="admin-text-action" aria-label={member.name + " 편집"} onClick={() => setEdit(member)}>편집</button>} />)}
+    </div>
     {edit && <form className="admin-readable-form admin-review-panel" onSubmit={(event) => void save(event)}>
       <h3>{members.some((member) => member.id === edit.id) ? "관리자 편집" : "관리자 초대 요청"}</h3>
       <div className="admin-form-grid">
@@ -287,6 +308,14 @@ function AdminAccess() {
         <label className="field">대체 담당자<select value={edit.backup} onChange={(event) => setEdit({ ...edit, backup: event.target.value })}>
           <option value="">미지정</option>{members.filter((member) => member.id !== edit.id).map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
       </div>
+      <section className="admin-access-preview" aria-label="권한 설정 미리보기">
+        <h4>권한 설정 미리보기</h4>
+        <p><strong>적용 범위</strong> · {edit.scope || "전체"}</p>
+        <p><strong>역할</strong> · {edit.role}{
+          edit.role === "관리자" || edit.role === "HR" || edit.role === "서류 검수자"
+            ? " · 서류 검수 담당으로 지정할 수 있음" : " · 서류 검수 담당 역할 아님"}</p>
+        <p>이 화면에서는 합성 관리자 설정을 확인해요. 실제 화면 접근은 운영 계정과 권한 확인이 필요해요.</p>
+      </section>
       <div className="admin-form-footer"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEdit(null)}>취소</button><button className="btn btn-primary" disabled={busy}>저장</button></div>
     </form>}
     {result && <p role="status">{result}</p>}
@@ -297,15 +326,33 @@ function AdminAudit() {
   const { state } = useDemo();
   const [query, setQuery] = useState("");
   const [action, setAction] = useState("");
+  const [cohort, setCohort] = useState("");
+  const [hire, setHire] = useState("");
+  const cohortHires = state.cohorts.find((item) => item.id === cohort)?.hireIds;
   const rows = state.auditLogs.filter((item) => (!action || item.action === action) &&
+    (!hire || item.adminContext?.hireId === hire) &&
+    (!cohortHires || cohortHires.includes(item.adminContext?.hireId ?? "")) &&
     (item.actorName + " " + item.detail).toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="admin-flat-section admin-readable-form">
     <div className="admin-form-grid"><label className="field">담당자·내용 검색<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <label className="field">변경 종류<select value={action} onChange={(event) => setAction(event.target.value)}>
-        <option value="">전체</option>{[...new Set(state.auditLogs.map((item) => item.action))].map((item) => <option key={item}>{item}</option>)}</select></label></div>
+        <option value="">전체</option>{[...new Set(state.auditLogs.map((item) => item.action))].map((item) => <option key={item}>{item}</option>)}</select></label>
+      <label className="field">기수<select value={cohort} onChange={(event) => { setCohort(event.target.value); setHire(""); }}>
+        <option value="">전체 기수</option>{state.cohorts.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+      <label className="field">입사자<select value={hire} onChange={(event) => setHire(event.target.value)}>
+        <option value="">전체 입사자</option>{state.hires.filter((person) => !cohortHires || cohortHires.includes(person.id))
+          .map((person) => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label>
+    </div>
     {rows.length ? <div className="table-scroll" tabIndex={0} aria-label="변경 내역"><table className="v4-table admin-readable-table"><thead><tr>
-      <th>일시</th><th>담당자</th><th>업무</th><th>변경 내용</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}>
-      <td>{item.timestamp}</td><td>{item.actorName}</td><td>{item.action}</td><td>{item.detail}</td>
+      <th>업무</th><th>변경 내용</th><th>나중에 확인할 기록</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}>
+      <td><strong>{item.action}</strong><small className="admin-setting-meta">{item.actorName} · {item.adminContext?.occurredAt ? new Date(item.adminContext.occurredAt).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }) : item.timestamp}</small></td>
+      <td>{item.adminContext ? <details>
+        <summary>{item.detail}</summary>
+        {item.adminContext.before && item.adminContext.after && <p>변경 전후 · {item.adminContext.before} → {item.adminContext.after}</p>}
+        {item.adminContext.hireId && <p>기수 · {state.cohorts.filter((group) => group.hireIds.includes(item.adminContext?.hireId ?? "")).map((group) => group.name).join(", ") || "개별 입사자"}</p>}
+      </details> : item.detail}</td><td>{item.adminContext?.documentId
+        ? <Link to={"/admin/documents?" + new URLSearchParams({ document: item.adminContext.documentId, status: "all" })}>서류 열기 ›</Link>
+        : item.adminContext?.href ? <Link to={item.adminContext.href}>업무 열기 ›</Link> : "—"}</td>
     </tr>)}</tbody></table></div> : <p>조건에 맞는 변경 기록이 없어요.</p>}
   </section>;
 }

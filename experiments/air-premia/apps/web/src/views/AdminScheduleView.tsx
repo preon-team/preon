@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { findAdminScheduleConflicts } from "../demo/adminReadiness";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { AdminSessionChange } from "../components/AdminSessionChange";
 import { AdminMakeupAttendance } from "../components/AdminMakeupAttendance";
@@ -30,6 +31,25 @@ import { useDemo } from "../demo/store";
 
 type ScheduleItem = OperationalScheduleItem;
 
+type CalendarScale = "year" | "month" | "week";
+
+const scaleLabels = { year: "연간", month: "월간", week: "주간" } as const;
+const moveLabels = { year: "해", month: "달", week: "주" } as const;
+const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
+
+function monthStart(date: string, offset = 0) {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+}
+
+function periodFor(date: string, scale: CalendarScale): [string, string] {
+  if (scale === "year") return [date.slice(0, 4) + "-01-01", date.slice(0, 4) + "-12-31"];
+  if (scale === "month") return [monthStart(date), addDaysToIsoDate(monthStart(date, 1), -1)];
+  const monday = getWeekStartMonday(date);
+  return [monday, addDaysToIsoDate(monday, 6)];
+}
+
 function renderToneIcon(type: ActivityType) {
   if (type === "auditorium") return <IconAuditorium size={13} />;
   if (type === "office_explore") return <IconOffice size={13} />;
@@ -47,10 +67,12 @@ export function AdminScheduleView() {
   const returnSearch = (useLocation().state as { adminReturn?: { search: string; scroll: number } } | null)?.adminReturn;
   const target = params.get("item");
   const targetHire = params.get("hire");
-  const [sourceMode, setSourceMode] = useState<"live" | "draft">("live");
-  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
+  const [sourceMode, setSourceMode] = useState<"live" | "draft">(params.get("mode") === "draft" ? "draft" : "live");
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("calendar");
+  const [scale, setScale] = useState<CalendarScale>("week");
+  const [focusDate, setFocusDate] = useState<string | null>(null);
   const [cohortId, setCohortId] = useState<string>(
-    target ? "all" : state.cohorts[0]?.id ?? "all",
+    target ? "all" : params.get("cohort") || (targetHire ? state.cohorts.find((group) => group.hireIds.includes(targetHire))?.id : undefined) || state.cohorts[0]?.id || "all",
   );
   const [typeFilter, setTypeFilter] = useState<
     "all" | "online" | "offline" | "ojt"
@@ -59,7 +81,6 @@ export function AdminScheduleView() {
   const [checked, setChecked] = useState<{ item: string; ids: string[] }>({ item: "", ids: [] });
   const [batchStatus, setBatchStatus] = useState("");
   const [savingBatch, setSavingBatch] = useState(false);
-  const [weekOffset, setWeekOffset] = useState<number>(0);
 
   const selectedCohort = useMemo(
     () => state.cohorts.find((c) => c.id === cohortId) ?? null,
@@ -134,31 +155,38 @@ export function AdminScheduleView() {
     });
   }, [scheduleItems, typeFilter]);
 
-  useEffect(() => {
-    if (target) return;
-    if (!filteredItems.some((item) => item.id === selectedItemId)) {
-      // Prefer selecting an offline attendance item by default if available (matches Codex schedule.png)
-      const firstOffline = filteredItems.find((i) =>
-        isAdminConfirmedPolicy(i.meta.completionPolicy),
-      );
-      setSelectedItemId(firstOffline?.id ?? filteredItems[0]?.id ?? "");
-    }
-  }, [filteredItems, selectedItemId, target]);
+  const requestedItem = filteredItems.find((item) =>
+    item.id === (target ?? selectedItemId) &&
+    (!target || !targetHire || item.attendees.some(({ hire }) => hire.id === targetHire)),
+  ) ?? null;
+  const linkedDate = target ? scheduleItems.find(({ id }) => id === target)?.dateIso : undefined;
+  const currentDate = focusDate ?? linkedDate ?? baseAnchorDate;
+  const [periodStart, periodEnd] = periodFor(currentDate, scale);
+  const periodItems = filteredItems.filter(({ dateIso }) => dateIso >= periodStart && dateIso <= periodEnd);
+  const selectedItem = requestedItem && periodItems.some(({ id }) => id === requestedItem.id) ? requestedItem : null;
+  const weekStartLabel = formatKoreanDate(periodStart);
+  const weekEndLabel = formatKoreanDate(periodEnd);
+  const periodTitle = scale === "year" ? currentDate.slice(0, 4) + "년"
+    : scale === "month" ? currentDate.slice(0, 4) + "년 " + Number(currentDate.slice(5, 7)) + "월"
+    : (periodStart.slice(0, 4) !== periodEnd.slice(0, 4)
+      ? periodStart.slice(0, 4) + "년 " + weekStartLabel + " – " + periodEnd.slice(0, 4) + "년 "
+      : periodStart.slice(0, 4) + "년 " + weekStartLabel + " – ") + weekEndLabel;
 
-  const selectedItem =
-    target ? filteredItems.find((item) => item.id === target && (!targetHire || item.attendees.some((person) => person.hire.id === targetHire))) ?? null : filteredItems.find((item) => item.id === selectedItemId) ?? filteredItems[0] ?? null;
+  function movePeriod(direction: -1 | 1) {
+    if (scale === "week") setFocusDate(addDaysToIsoDate(currentDate, direction * 7));
+    else setFocusDate(monthStart(currentDate, direction * (scale === "year" ? 12 : 1)));
+  }
+
+  function openPeriod(date: string, nextScale: CalendarScale) {
+    setFocusDate(date);
+    setScale(nextScale);
+    setViewMode("calendar");
+  }
+
   const attendanceTotals = { attended: 0, absent: 0, pending: 0, makeupPending: 0, makeupComplete: 0 };
-  const intervalStart = (time: string) => {
-    const [hour = 0, minute = 0] = time.split(":").map(Number);
-    return hour * 60 + minute;
-  };
-  const collisions = selectedItem?.meta.completionPolicy === "admin_attendance" ? filteredItems.filter((item) => {
-    if (item.id === selectedItem.id || item.dateIso !== selectedItem.dateIso || item.meta.deliveryMode !== "offline" ||
-      (!item.meta.locationLabel || item.meta.locationLabel !== selectedItem.meta.locationLabel)) return false;
-    const a = intervalStart(item.meta.startTime);
-    const b = intervalStart(selectedItem.meta.startTime);
-    return a < b + selectedItem.meta.durationMinutes && b < a + item.meta.durationMinutes;
-  }) : [];
+  const allOperationalItems = useMemo(() => buildOperationalScheduleItems(state, null), [state]);
+  const collisions = sourceMode === "live" && selectedItem
+    ? findAdminScheduleConflicts(allOperationalItems, selectedItem) : [];
   if (selectedItem?.meta.completionPolicy === "admin_attendance") {
     for (const { hire, activity } of selectedItem.attendees) {
       const version = hire.assignedJourneyVersion;
@@ -173,9 +201,13 @@ export function AdminScheduleView() {
       else attendanceTotals.pending++;
     }
   }
-  function chooseItem(id: string) {
+  function chooseItem(item: ScheduleItem) {
+    setFocusDate(item.dateIso);
+    setBatchStatus("");
     if (target) setParams({}, { preventScrollReset: true });
-    setSelectedItemId(id);
+    setSelectedItemId(item.id);
+    if (window.matchMedia("(max-width: 1320px)").matches) requestAnimationFrame(() =>
+      document.getElementById("admin-schedule-detail")?.scrollIntoView({ block: "start" }));
   }
 
   const selectedIds = checked.item === selectedItem?.id ? checked.ids : [];
@@ -219,49 +251,43 @@ export function AdminScheduleView() {
     }
   }
 
-  // Weekly calendar dates computed strictly relative to baseAnchorDate + weekOffset * 7
-  const weekStartMonday = useMemo(
-    () => addDaysToIsoDate(getWeekStartMonday(baseAnchorDate), weekOffset * 7),
-    [baseAnchorDate, weekOffset],
-  );
-  const weekDays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const iso = addDaysToIsoDate(weekStartMonday, i);
-        return {
-          iso,
-          label: formatKoreanDate(iso),
-          items: filteredItems.filter((it) => it.dateIso === iso),
-        };
-      }),
-    [filteredItems, weekStartMonday],
-  );
-
-  // Group filtered items by date/stage for List View
-  const listGroups = useMemo(() => {
-    const map = new Map<
-      string,
-      { key: string; title: string; dateIso: string; items: ScheduleItem[] }
-    >();
-    for (const item of filteredItems) {
-      const k = `${item.dateIso}::${item.stageTitle}`;
-      const cur = map.get(k);
-      if (cur) {
-        cur.items.push(item);
-      } else {
-        map.set(k, {
-          key: k,
-          title: item.stageTitle,
-          dateIso: item.dateIso,
-          items: [item],
-        });
-      }
+  const byDate = new Map<string, ScheduleItem[]>();
+  const monthCounts = Array<number>(12).fill(0);
+  const listGroups = new Map<string, { dateIso: string; title: string; items: ScheduleItem[] }>();
+  for (const item of periodItems) {
+    const day = byDate.get(item.dateIso) ?? [];
+    day.push(item);
+    byDate.set(item.dateIso, day);
+    const monthIndex = Number(item.dateIso.slice(5, 7)) - 1;
+    monthCounts[monthIndex] = (monthCounts[monthIndex] ?? 0) + 1;
+    const key = item.dateIso + "::" + item.stageTitle;
+    const group = listGroups.get(key) ?? { dateIso: item.dateIso, title: item.stageTitle, items: [] };
+    group.items.push(item);
+    listGroups.set(key, group);
+  }
+  const calendarStart = getWeekStartMonday(periodStart);
+  const calendarEnd = addDaysToIsoDate(getWeekStartMonday(periodEnd), 6);
+  const calendarDays: string[] = [];
+  if (scale !== "year" && viewMode === "calendar") {
+    for (let date = calendarStart; date <= calendarEnd; date = addDaysToIsoDate(date, 1)) {
+      calendarDays.push(date);
     }
-    return [...map.values()].sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-  }, [filteredItems]);
+  }
+
+  function renderCalendarEvent(item: ScheduleItem) {
+    const active = selectedItem?.id === item.id;
+    return <button key={item.id} type="button" data-schedule-item-id={item.id}
+      className={"v4-cal-chip v4-cal-chip-" + item.meta.categoryTone + (active ? " v4-cal-chip-selected" : "")}
+      aria-pressed={active} title={item.meta.startTime + " " + item.activity.title}
+      onClick={() => chooseItem(item)}>
+      <span className="admin-calendar-event-time">{renderToneIcon(item.meta.activityType)} {item.meta.startTime}</span>
+      <span className="admin-calendar-event-title">{item.activity.title}</span>
+    </button>;
+  }
 
   return (
-    <div className="admin-secondary-flat admin-schedule">
+    <div className="admin-secondary-flat admin-schedule" data-calendar={viewMode === "calendar"} data-period={scale} data-selected={Boolean(selectedItem)}
+      data-guide-schedule={selectedItem?.id}>
       {/* Page Header matching Codex schedule.png */}
       <div className="v4-pagehead">
         <div>
@@ -290,7 +316,7 @@ export function AdminScheduleView() {
               className={`v4-seg-btn ${sourceMode === "live" ? "v4-seg-btn-active" : ""}`}
               onClick={() => setSourceMode("live")}
             >
-              운영 일정 (배정 기준)
+              운영 일정
             </button>
             <button
               type="button"
@@ -299,28 +325,7 @@ export function AdminScheduleView() {
               className={`v4-seg-btn ${sourceMode === "draft" ? "v4-seg-btn-active" : ""}`}
               onClick={() => setSourceMode("draft")}
             >
-              초안 미리보기
-            </button>
-          </div>
-
-          <div className="v4-seg" role="tablist" aria-label="보기 방식 전환">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "list"}
-              className={`v4-seg-btn ${viewMode === "list" ? "v4-seg-btn-active" : ""}`}
-              onClick={() => setViewMode("list")}
-            >
-              목록 보기
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "calendar"}
-              className={`v4-seg-btn ${viewMode === "calendar" ? "v4-seg-btn-active" : ""}`}
-              onClick={() => setViewMode("calendar")}
-            >
-              주간 캘린더
+              편집 초안
             </button>
           </div>
 
@@ -333,65 +338,35 @@ export function AdminScheduleView() {
         </div>
       </div>
 
-      {/* Main Split: Schedule Timeline/Calendar + Right Activity Details & Attendance Roster */}
-      <div className="v4-ops-grid">
-        <section className="v4-panel" aria-label="온보딩 교육 일정">
-          <header
-            className="v4-panelhead"
-            style={{ flexWrap: "wrap", gap: 12 }}
-          >
-            <div>
-              <h2>
-                {viewMode === "list" ? "단계별 교육 일정" : "주간 교육 캘린더"}
-              </h2>
+      <section className="admin-calendar-controls" aria-label="일정 보기 설정">
+        <div className="admin-calendar-toolbar">
+          <div className="admin-calendar-navigation">
+            <button type="button" className="v4-btn" aria-label={"이전 " + moveLabels[scale]} onClick={() => movePeriod(-1)}>‹</button>
+            <h2 aria-live="polite">{periodTitle}</h2>
+            <button type="button" className="v4-btn" aria-label={"다음 " + moveLabels[scale]} onClick={() => movePeriod(1)}>›</button>
+            <button type="button" className="v4-btn" onClick={() => setFocusDate(null)}>{linkedDate ? "선택 일정" : "입사일 기준"}</button>
+          </div>
+          <div className="admin-calendar-options">
+            <select aria-label="기수 필터" className="v4-select" value={cohortId}
+              onChange={(event) => {
+                if (target) setParams({}, { preventScrollReset: true });
+                setCohortId(event.target.value);
+                setFocusDate(null);
+                setSelectedItemId("");
+              }}>
+              <option value="all">전체 기수·입사자</option>
+              {state.cohorts.map((cohort) => <option key={cohort.id} value={cohort.id}>{cohort.name}</option>)}
+            </select>
+            <div className="v4-seg" role="group" aria-label="보기 방식 전환">
+              {(Object.entries(scaleLabels) as [CalendarScale, string][]).map(([value, label]) =>
+                <button key={value} type="button" className={"v4-seg-btn" + (viewMode === "calendar" && scale === value ? " v4-seg-btn-active" : "")}
+                  aria-pressed={viewMode === "calendar" && scale === value}
+                  onClick={() => { setScale(value); setViewMode("calendar"); }}>{label}</button>)}
+              <button type="button" className={"v4-seg-btn" + (viewMode === "list" ? " v4-seg-btn-active" : "")}
+                aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>목록</button>
             </div>
-
-            <div className="v4-actions-bar">
-              <select
-                aria-label="기수 필터"
-                className="v4-select"
-                style={{ width: 205 }}
-                value={cohortId}
-                onChange={(e) => {
-                  if (target) setParams({}, { preventScrollReset: true });
-                  setCohortId(e.target.value);
-                  setWeekOffset(0);
-                }}
-              >
-                <option value="all">전체 기수·입사자</option>
-                {state.cohorts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.startDate})
-                  </option>
-                ))}
-              </select>
-
-              {viewMode === "calendar" && (
-                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                  <button
-                    type="button"
-                    className="v4-btn v4-btn-compact"
-                    onClick={() => setWeekOffset((w) => w - 1)}
-                  >
-                    ← 이전 주
-                  </button>
-                  <button
-                    type="button"
-                    className="v4-btn v4-btn-compact"
-                    onClick={() => setWeekOffset(0)}
-                  >
-                    입사 1주차
-                  </button>
-                  <button
-                    type="button"
-                    className="v4-btn v4-btn-compact"
-                    onClick={() => setWeekOffset((w) => w + 1)}
-                  >
-                    다음 주 →
-                  </button>
-                </div>
-              )}
-            </div>
+          </div>
+        </div>
 
             {/* Type Filter Chips (Color + Icon + Text — never color-only!) */}
             <div
@@ -417,6 +392,7 @@ export function AdminScheduleView() {
                   className={`v4-btn v4-btn-compact ${
                     typeFilter === key ? "v4-btn-primary" : ""
                   }`}
+                  aria-pressed={typeFilter === key}
                   onClick={() => setTypeFilter(key)}
                 >
                   {tone && (
@@ -437,17 +413,19 @@ export function AdminScheduleView() {
                 </button>
               ))}
             </div>
-          </header>
+      </section>
 
+      <div className="v4-ops-grid">
+        <section className="v4-panel" aria-label={viewMode === "list" ? "단계별 교육 일정" : scaleLabels[scale] + " 교육 캘린더"}>
           {viewMode === "list" ? (
             <div className="v4-pad">
-              {listGroups.length === 0 ? (
+              {listGroups.size === 0 ? (
                 <p className="muted" style={{ fontSize: 13.5 }}>
                   선택한 조건에 해당하는 교육 일정이 없습니다.
                 </p>
               ) : (
-                listGroups.map((group) => (
-                  <div key={group.key} style={{ marginBottom: 16 }}>
+                [...listGroups].sort(([, a], [, b]) => a.dateIso.localeCompare(b.dateIso)).map(([key, group]) => (
+                  <div key={key} style={{ marginBottom: 16 }}>
                     <div
                       style={{
                         fontSize: 13,
@@ -470,7 +448,7 @@ export function AdminScheduleView() {
                           type="button"
                           data-schedule-item-id={item.id}
                           className={`v4-timeline-event ${isSel ? "v4-timeline-event-selected" : ""}`}
-                          onClick={() => chooseItem(item.id)}
+                          onClick={() => chooseItem(item)}
                           aria-pressed={isSel}
                         >
                           <strong
@@ -533,78 +511,55 @@ export function AdminScheduleView() {
                 ))
               )}
             </div>
+          ) : scale === "year" ? (
+            <div className="admin-calendar-year">
+              {monthCounts.map((count, index) => {
+                const month = currentDate.slice(0, 4) + "-" + String(index + 1).padStart(2, "0");
+                return <button key={month} type="button" data-calendar-month={month}
+                  aria-current={month === currentDate.slice(0, 7) ? "date" : undefined}
+                  onClick={() => openPeriod(month === currentDate.slice(0, 7) ? currentDate : month + "-01", "month")}>
+                  <strong>{index + 1}월</strong>
+                  <span>{count ? "일정 " + count + "건" : "일정 없음"}</span>
+                </button>;
+              })}
+            </div>
+          ) : scale === "month" ? (
+            <div className="admin-calendar-month">
+              {weekdays.map((day) => <span className="admin-calendar-weekday" key={day}>{day}</span>)}
+              {calendarDays.map((date) => {
+                const inMonth = date >= periodStart && date <= periodEnd;
+                const items = byDate.get(date) ?? [];
+                return <div className="admin-calendar-day" key={date} data-outside={!inMonth}>
+                  {inMonth ? <>
+                    <button type="button" className="admin-calendar-date" aria-label={formatKoreanDate(date) + " 주간 보기"}
+                      aria-current={date === currentDate ? "date" : undefined} onClick={() => openPeriod(date, "week")}>
+                      {Number(date.slice(8))}
+                    </button>
+                    <div className="admin-calendar-month-events">{items.slice(0, 2).map(renderCalendarEvent)}</div>
+                    {items.length > 0 && <button type="button" className="admin-calendar-more" data-overflow={items.length > 2}
+                      onClick={() => openPeriod(date, "week")}>
+                      <span className="admin-count-total">일정 {items.length}건</span>
+                      {items.length > 2 && <span className="admin-count-overflow">+{items.length - 2}건</span>}
+                    </button>}
+                  </> : <span className="admin-calendar-date" aria-hidden="true">{Number(date.slice(8))}</span>}
+                </div>;
+              })}
+            </div>
           ) : (
-            <div>
-              <div
-                style={{
-                  padding: "10px 16px 0",
-                  fontSize: 12.5,
-                  color: "#4b647b",
-                  fontWeight: 650,
-                }}
-              >
-                주간 기간: {formatKoreanDate(weekStartMonday)} ~{" "}
-                {formatKoreanDate(addDaysToIsoDate(weekStartMonday, 6))}
-              </div>
-              <div className="v4-week-grid">
-                {weekDays.map((day) => (
-                  <div key={day.iso} className="v4-week-col">
-                    <div className="v4-week-col-head">{day.label}</div>
-                    <div className="v4-week-col-body">
-                      {day.items.length === 0 ? (
-                        <span
-                          style={{
-                            fontSize: 11.5,
-                            color: "#8ca0b3",
-                            padding: 4,
-                          }}
-                        >
-                          일정 없음
-                        </span>
-                      ) : (
-                        day.items.map((item) => {
-                          const isSel = selectedItem?.id === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              className={`v4-cal-chip v4-cal-chip-${item.meta.categoryTone} ${
-                                isSel ? "v4-cal-chip-selected" : ""
-                              }`}
-                              onClick={() => chooseItem(item.id)}
-                            >
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {renderToneIcon(item.meta.activityType)}
-                                <span>{item.meta.startTime}</span>
-                              </div>
-                              <div style={{ fontWeight: 650, marginTop: 2 }}>
-                                {item.activity.title}
-                              </div>
-                              <div style={{ fontSize: 10.5, opacity: 0.85 }}>
-                                {deliveryModeLabel(item.meta.deliveryMode)} ·{" "}
-                                {item.meta.durationMinutes}분
-                              </div>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="v4-week-grid">
+              {calendarDays.map((date) => (
+                <div key={date} className="v4-week-col">
+                  <div className="v4-week-col-head">{formatKoreanDate(date)}</div>
+                  <div className="v4-week-col-body">{byDate.get(date)?.map(renderCalendarEvent)}</div>
+                </div>
+              ))}
             </div>
           )}
+        {viewMode === "calendar" && !periodItems.length && <p className="admin-calendar-empty muted">이 기간에 해당하는 교육 일정이 없어요.</p>}
         </section>
 
         {/* RIGHT PANE: ACTIVITY DETAILS & ADMIN ATTENDANCE / REVIEW CONFIRMATION */}
-        <aside className="v4-panel" aria-label="교육 상세 및 출석 확인">
+        <aside id="admin-schedule-detail" className="v4-panel" aria-label="교육 상세 및 출석 확인">
           <header className="v4-panelhead">
             <div>
               <h2>
@@ -681,7 +636,21 @@ export function AdminScheduleView() {
                     setSelectedItemId("");
                     setBatchStatus("교육 일정을 저장했어요. 운영 홈에서 변경 안내를 확인해 주세요.");
                   }} />}
-                {collisions.length > 0 && <p className="v4-hint-box" role="status">같은 장소에서 시간이 겹치는 교육 {collisions.length}건 · {collisions.map((item) => item.activity.title).join(", ")}</p>}
+                {!selectedItem.isDraftOnly && !selectedItem.activity.ojtCode && <ul className="admin-schedule-notice-list">
+                  {selectedItem.attendees.flatMap(({ hire }) => {
+                    const notice = state.adminOperations?.hires?.[hire.id]?.notice;
+                    if (!notice?.text.includes(selectedItem.activity.title)) return [];
+                    const status = notice.status === "pending" ? "게시 대기" : notice.acknowledgedAt ? "입사자 확인" : "게시 완료";
+                    return [<li key={hire.id}><Link to={"/admin/hires?" + new URLSearchParams({ hire: hire.id, task: "notice" })}>{hire.name} · {status} ›</Link></li>];
+                  })}
+                </ul>}
+                {collisions.length > 0 && <details className="admin-record-details">
+                  <summary>겹치는 일정 {collisions.length}건</summary>
+                  <ul>{collisions.map(({ item, reasons }) => <li key={item.id}>
+                    <span>{item.activity.title} · {reasons.join("·")} 중복</span>
+                    <Link className="admin-text-action" to={"/admin/schedule?" + new URLSearchParams({ item: item.id })} onClick={() => setFocusDate(null)}>일정 열기 ›</Link>
+                  </li>)}</ul>
+                </details>}
                 {selectedItem.isDraftOnly ? (
                   <div className="v4-hint-box">
                     현재 보고 있는 일정은 <strong>편집 초안 미리보기</strong>
@@ -689,16 +658,8 @@ export function AdminScheduleView() {
                     탭에서 실제 참석자 목록과 출석 확인을 관리할 수 있습니다.
                   </div>
                 ) : (
-                  <div style={{ marginTop: 16 }}>
-                    <div className="hero-actions" hidden={!!target}><button type="button" className="btn btn-secondary btn-sm" disabled={!candidates.length || savingBatch} onClick={() => void confirmSelected()}>선택한 {candidates.length}명 출석 확인</button></div><p role="status">{batchStatus}</p>
-                  <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        marginBottom: 8,
-                      }}
-                    >
+                  <div className="admin-attendance-detail">
+                  <div className="admin-attendance-heading">
                       <strong style={{ fontSize: 14 }}>
                         대상 입사자 ({selectedItem.attendees.length}명)
                       </strong>
@@ -714,6 +675,14 @@ export function AdminScheduleView() {
                         </span>
                       )}
                     </div>
+                    {!target && selectedItem.meta.completionPolicy === "admin_attendance" &&
+                      <div className="admin-attendance-batch">
+                        <button type="button" className="v4-btn admin-attendance-button"
+                          disabled={!candidates.length || savingBatch} onClick={() => void confirmSelected()}>
+                          {candidates.length ? "선택한 " + candidates.length + "명 출석 확인" : "선택 인원 출석 확인"}
+                        </button>
+                      </div>}
+                    {batchStatus && <p role="status">{batchStatus}</p>}
 
                     {selectedItem.meta.completionPolicy === "admin_attendance" && <dl className="admin-workflow-status admin-attendance-totals" aria-label="일정 전체 출석 집계">
                       <div><dt>참석</dt><dd>{attendanceTotals.attended}명</dd></div>
@@ -867,24 +836,18 @@ export function AdminScheduleView() {
                             )}
 
                             {isAdminPolicy && (
-                              <div
-                                style={{
-                                  marginTop: 8,
-                                  display: "flex",
-                                  gap: 6,
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                {!target && !isReviewPolicy && !completion && <label>
+                              <div className="admin-attendee-actions">
+                                {!target && !isReviewPolicy && !completion && <label className="admin-attendee-select">
                                   <input type="checkbox" checked={selectedIds.includes(hire.id)} disabled={savingBatch}
                                     onChange={(event) => setChecked({ item: selectedItem.id, ids: event.target.checked
-                                      ? [...selectedIds, hire.id] : selectedIds.filter((id) => id !== hire.id) })} /> 출석 확인 대상 선택
+                                      ? [...selectedIds, hire.id] : selectedIds.filter((id) => id !== hire.id) })} /> 일괄 확인 대상
                                 </label>}
+                                <div className="admin-attendee-buttons">
                                 {!completion ? (
                                   <>
                                     <button
                                       type="button"
-                                      className="v4-btn v4-btn-compact v4-btn-primary"
+                                      className="v4-btn admin-attendance-button v4-btn-primary"
                                       disabled={!canConfirmReview}
                                       data-confirm-action={
                                         isReviewPolicy ? "review" : "attendance"
@@ -909,7 +872,7 @@ export function AdminScheduleView() {
                                     {!isReviewPolicy && (
                                       <button
                                         type="button"
-                                        className="v4-btn v4-btn-compact"
+                                        className="v4-btn admin-attendance-button"
                                         onClick={() =>
                                           void confirmAttendee({
                                             hireId: hire.id,
@@ -928,7 +891,7 @@ export function AdminScheduleView() {
                                 ) : (
                                   <button
                                     type="button"
-                                    className="v4-btn v4-btn-compact"
+                                    className="v4-btn admin-attendance-button"
                                     onClick={() =>
                                       void confirmAttendee({
                                         hireId: hire.id,
@@ -941,6 +904,7 @@ export function AdminScheduleView() {
                                     확인 대기로 되돌리기
                                   </button>
                                 )}
+                                </div>
                               </div>
                             )}
                           </div>
@@ -962,7 +926,7 @@ export function AdminScheduleView() {
               </>
             ) : (
               <p className="muted" style={{ fontSize: 13 }}>
-                {target ? "선택한 일정을 찾을 수 없어요. 일정 목록에서 다시 선택해 주세요." : "일정을 선택해 참석자 현황을 확인하세요."}
+                {target && !linkedDate ? "선택한 일정을 찾을 수 없어요. 일정 목록에서 다시 선택해 주세요." : "일정을 선택해 참석자 현황을 확인하세요."}
               </p>
             )}
           </div>

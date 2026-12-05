@@ -375,6 +375,8 @@ export interface AuditEvent {
   actorName: string;
   action: string;
   detail: string;
+  adminContext?: { hireId?: string; documentId?: string; occurredAt: string; version?: number;
+    before?: string; after?: string; href?: string } | undefined;
 }
 
 export type DemoAdminRole = "관리자" | "HR" | "서류 검수자" | "교육 담당자" | "현업 팀장";
@@ -400,11 +402,25 @@ export interface DemoHireOperations {
   documentDue: string;
   scheduleAnchor: string;
   scheduleDates: Record<string, string>;
-  sessionOverrides?: Record<string, { owner: string; location: string }>;
+  sessionOverrides?: Record<string, { owner: string; location: string; time?: string }>;
   arrivalOverride?: { location: string; time: string; contact: string };
-  notice?: { text: string; status: "pending" | "delivered"; recordedAt?: string };
+  notice?: { text: string; status: "pending" | "delivered"; recordedAt?: string; acknowledgedAt?: string };
 }
 export interface DemoAdminOperations {
+  workflow?: {
+    hires?: Record<string, {
+      mentor: string;
+      accessReady: boolean;
+      teamBriefed: boolean;
+      firstWork: string;
+      readyAt?: string;
+      minutes: Partial<Record<"preparation" | "guidance" | "questions" | "feedback", number>>;
+    }>;
+    inquiries?: { id: string; question: string; topic: string; contentId: string; status: "open" | "planned" | "updated"; createdAt: string; cohortId?: string; publishedVersion?: number }[];
+    cohortReviews?: Record<string, { owner: string; due: string; notes: string; recordedAt: string }>;
+    dependencies?: Record<string, { title: string; owner: string; daysBefore: number }[]>;
+  };
+  contentReviews?: Record<string, { owner: string; reviewedAt: string; nextReview: string }>;
   profile?: { name: string; contact: string; defaultCohort: string; defaultSite: string; digestTime: string; documents: boolean; attendance: boolean; pinnedFilters?: string };
   site?: { displayName: string; logoPath: string; contact: string; defaultProgram: string; noticeTemplate: string; worksites: DemoWorksite[] };
   members?: DemoAdminMember[];

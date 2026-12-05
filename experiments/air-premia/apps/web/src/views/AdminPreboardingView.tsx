@@ -14,6 +14,7 @@ export function AdminPreboardingView() {
   const [locations, setLocations] = useState(cfg.firstDayLocationsByDepartment ?? []);
   const [previewDepartment, setPreviewDepartment] = useState("");
   const [previewHireId, setPreviewHireId] = useState("");
+  const [editingStep, setEditingStep] = useState<"welcome" | "offer" | "arrival">("welcome");
   const departments = [...new Set(state.hires.map((hire) => hire.department))];
   const [firstDayTime, setFirstDayTime] = useState(cfg.firstDayTime);
   const [firstDayLocation, setFirstDayLocation] = useState(
@@ -203,11 +204,8 @@ export function AdminPreboardingView() {
     setSchedule((prev) => prev.filter((item) => item.id !== id));
   }
 
-  const acceptedCount = state.hires.filter((h) => h.offerAccepted).length;
-  const finishedCount = state.hires.filter((h) => h.preboardingFinished).length;
-
   return (
-    <div className="biz-stack admin-secondary-flat">
+    <div className="biz-stack admin-secondary-flat admin-preboarding-page">
       <div className="biz-page-head preon-admin-intro">
         <div>
           <h1>프리보딩 안내 설정</h1>
@@ -239,6 +237,8 @@ export function AdminPreboardingView() {
               <strong>{department}</strong> · {affectedHires.filter((hire) => hire.department === department).length}명 · {locationFor(nextConfig, department) || "장소 미입력"}
             </li>)}
           </ul> : <p className="muted">현재 등록된 입사자 중 안내가 바뀌는 사람은 없어요.</p>}
+          <p><strong>적용 기수</strong> · {state.cohorts.filter((group) => affectedHires.some((hire) => group.hireIds.includes(hire.id))).map((group) => group.name).join(", ") || "해당 기수 없음"}</p>
+          <p><strong>이전 첫 출근 안내 확인</strong> · {affectedHires.filter((hire) => hire.preboardingCompletedSteps.includes(4)).length}명</p>
           <dl className="admin-workflow-status">
             <div><dt>출근 시각</dt><dd>{firstDayTime || "미입력"}</dd></div>
             <div><dt>공통 출근 장소</dt><dd>{firstDayLocation || "미입력"}</dd></div>
@@ -279,37 +279,18 @@ export function AdminPreboardingView() {
         </div>
       )}
 
-      {/* Summary KPIs */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <span className="kpi-label">입사 제안 수락</span>
-          <strong className="kpi-value">
-            {acceptedCount}/{state.hires.length}명
-          </strong>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">프리보딩 완료</span>
-          <strong className="kpi-value">
-            {finishedCount}/{state.hires.length}명
-          </strong>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">첫 출근 일정</span>
-          <strong className="kpi-value">{schedule.length}건</strong>
-          <span className="kpi-sub">{firstDayTime} 시작</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">환영 선물</span>
-          <strong className="kpi-value">
-            {welcomeKitEnabled ? "사용 중" : "숨김"}
-          </strong>
-        </div>
-      </div>
+      <nav className="admin-preboarding-sections" aria-label="프리보딩 편집 항목">
+        <button type="button" aria-pressed={editingStep === "welcome"} onClick={() => setEditingStep("welcome")}>합격 안내</button>
+        <button type="button" aria-pressed={editingStep === "offer"} onClick={() => setEditingStep("offer")}>입사 제안·환영 선물</button>
+        <Link to="/admin/journey">회사·팀 소개 및 OT ›</Link>
+        <Link to="/admin/documents">입사 서류 ›</Link>
+        <button type="button" aria-pressed={editingStep === "arrival"} onClick={() => setEditingStep("arrival")}>첫 출근 안내</button>
+      </nav>
 
       <div className="two-col-grid">
         {/* Left: Configuration Forms */}
-        <div className="biz-stack">
-          <section className="biz-card">
+        <div className="biz-stack admin-preboarding-workspace">
+          <section className="biz-card" id="welcome-message" hidden={editingStep !== "welcome"}>
             <h2>합격 환영 문구</h2>
             <div className="form-stack">
               <div>
@@ -338,7 +319,43 @@ export function AdminPreboardingView() {
             </div>
           </section>
 
-          <section className="biz-card">
+          <section className="biz-card" id="welcome-kit" hidden={editingStep !== "offer"}>
+            <h2>입사 제안 · 환영 선물</h2>
+            <div className="form-stack" style={{ marginTop: 12 }}>
+              <label className="pb-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={welcomeKitEnabled}
+                  onChange={(e) => setWelcomeKitEnabled(e.target.checked)}
+                />
+                <span>입사 제안에 환영 선물과 수령 방법 표시</span>
+              </label>
+              <div>
+                <label className="field-label" htmlFor="cfg-kit-title">
+                  웰컴 키트 제목
+                </label>
+                <input
+                  id="cfg-kit-title"
+                  className="input"
+                  value={welcomeKitTitle}
+                  onChange={(e) => setWelcomeKitTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="cfg-kit-desc">
+                  웰컴 키트 구성 설명
+                </label>
+                <textarea
+                  id="cfg-kit-desc"
+                  className="textarea"
+                  rows={2}
+                  value={welcomeKitDescription}
+                  onChange={(e) => setWelcomeKitDescription(e.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+          <section className="biz-card" id="arrival-settings" hidden={editingStep !== "arrival"}>
             <h2>첫 출근 장소와 준비물</h2>
             <div className="form-stack" style={{ marginTop: 12 }}>
               <div>
@@ -377,42 +394,6 @@ export function AdminPreboardingView() {
             </div>
           </section>
 
-          <section className="biz-card">
-            <h2>웰컴 키트</h2>
-            <div className="form-stack" style={{ marginTop: 12 }}>
-              <label className="pb-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={welcomeKitEnabled}
-                  onChange={(e) => setWelcomeKitEnabled(e.target.checked)}
-                />
-                <span>입사자 6단계 화면에 환영 선물(웰컴 키트) 섹션 표시</span>
-              </label>
-              <div>
-                <label className="field-label" htmlFor="cfg-kit-title">
-                  웰컴 키트 제목
-                </label>
-                <input
-                  id="cfg-kit-title"
-                  className="input"
-                  value={welcomeKitTitle}
-                  onChange={(e) => setWelcomeKitTitle(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="field-label" htmlFor="cfg-kit-desc">
-                  웰컴 키트 구성 설명
-                </label>
-                <textarea
-                  id="cfg-kit-desc"
-                  className="textarea"
-                  rows={2}
-                  value={welcomeKitDescription}
-                  onChange={(e) => setWelcomeKitDescription(e.target.value)}
-                />
-              </div>
-            </div>
-          </section>
         </div>
 
         {/* Right: Live Preview + First-Day Schedule Editor */}
@@ -431,7 +412,7 @@ export function AdminPreboardingView() {
             <input value={locations.find((item) => item.department === previewDepartment)?.location ?? ""} placeholder={firstDayLocation}
               onChange={(event) => setLocations([...locations.filter((item) => item.department !== previewDepartment), { department: previewDepartment, location: event.target.value }])} />
           </label>}
-                <p className="muted">소속별 장소를 비워 두면 공통 안내에 적힌 장소가 적용돼요.</p><Link to="/employee/preboarding">입사자 페이지 열기</Link>
+                <p className="muted">소속별 장소를 비워 두면 공통 안내에 적힌 장소가 적용돼요.</p><Link to="/employee/preboarding">현재 시연 입사자 화면 열기</Link>
               </div>
             </div>
 
@@ -439,21 +420,21 @@ export function AdminPreboardingView() {
               <span className="biz-preview-kicker">
                 {adminSite(state).displayName} · 입사 전 안내
               </span>
-              <h3>{previewHire?.name ?? "지우"}님, {welcomeHeadline || "이제 함께 일해요."}</h3>
-              <p>{welcomeSubcopy}</p>
-              <div className="biz-preview-meta">
+              {editingStep === "welcome" && <><h3>{previewHire?.name ?? "지우"}님, {welcomeHeadline || "이제 함께 일해요."}</h3><p>{welcomeSubcopy}</p></>}
+              {editingStep === "offer" && <><h3>입사 제안과 근로조건</h3><p>{previewHire?.offerSummary ?? "입사자를 선택하면 근로조건 안내를 확인할 수 있어요."}</p>
+                {welcomeKitEnabled && <p><strong>{welcomeKitTitle}</strong> · {welcomeKitDescription}</p>}</>}
+              {editingStep === "arrival" && <><h3>첫 출근 안내</h3><div className="biz-preview-meta">
                 <span>출근 시각 · {selectedArrival?.time || firstDayTime}</span>
                 <span>출근 장소 · {selectedArrival?.location || locationFor(nextConfig, previewDepartment)}</span>
                 {selectedArrival && <span>현장 연락처 · {selectedArrival.contact}</span>}
-                {previewHire && <span>입사일 · {previewHire.startDate}</span>}
+                {previewHire && <><span>입사일 · {previewHire.startDate}</span><span>근무지 · {selectedArrival?.siteName ?? "공통 안내"}</span></>}
                 <span>첫 일정 · {firstEvent ? firstEvent.time + " · " + firstEvent.title : "일정 없음"}</span>
-                <span>웰컴 키트: {welcomeKitEnabled ? "표시" : "숨김"}</span>
-              </div>
+              </div></>}
             </div>
           </section>
 
-          <section className="biz-card">
-            <h2>첫 출근 일정 편집</h2>
+          <section className="biz-card" hidden={editingStep !== "arrival"}>
+            <h2>첫 출근 안내 일정</h2>
             <div className="biz-schedule-list">
               {schedule.map((ev) => (
                 <div key={ev.id} className="biz-schedule-row">
@@ -511,14 +492,6 @@ export function AdminPreboardingView() {
                   onClick={handleAddSchedule}
                 >
                   일정 목록에 추가
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={!isDirty}
-                  onClick={() => openSaveReview("standard")}
-                >
-                  저장 전 확인
                 </button>
               </div>
             </div>

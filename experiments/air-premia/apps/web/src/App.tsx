@@ -16,6 +16,7 @@ import { AdminScheduleView } from "./views/AdminScheduleView";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminSpacesView } from "./views/AdminSpacesView";
 import { AdminStudioView } from "./views/AdminStudioView";
+import { AdminMentorInbox } from "./components/AdminWorkflow";
 import { AirCommonTrainingView } from "./views/AirCommonTrainingView";
 import { AirWorkbookView } from "./views/AirWorkbookView";
 import { EmployeeAuditoriumView } from "./views/EmployeeAuditoriumView";
@@ -75,6 +76,7 @@ export function App() {
 
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboardView />} />
+            <Route path="mentor" element={<AdminMentorInbox standalone />} />
             <Route path="preboarding" element={<AdminPreboardingView />} />
             <Route path="hires" element={<AdminHiresView />} />
             <Route path="documents" element={<AdminDocumentsView />} />

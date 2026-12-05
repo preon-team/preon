@@ -1,7 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { contextTopic, guideTopics, matchGuide, type GuideId, type GuideTopic } from "./adminGuideTopics";
+import { useDemo } from "../demo/store";
+import { hireReadiness } from "../demo/adminReadiness";
+import { adminToday } from "../demo/adminOperations";
+import { buildOperationalScheduleItems, attendanceKey } from "../demo/helpers";
 import "./AdminGuide.css";
+
+function AirGuideRobot() {
+  return <span className="admin-guide-robot" aria-hidden="true">
+    <span className="admin-guide-robot-wings" />
+    <span className="admin-guide-robot-body">
+      <span className="admin-guide-robot-face" />
+    </span>
+  </span>;
+}
 
 type Exchange = {
   id: number;
@@ -13,6 +26,8 @@ type Exchange = {
   observedState?: string | undefined;
   pending?: boolean | undefined;
   fallback?: boolean | undefined;
+  readiness?: { label: string; url: string; rows: { name: string; status: string; href: string }[] } | undefined;
+  fact?: { message: string; source: string; href: string; action: string };
 };
 
 const starterTopics: GuideId[] = ["home", "documents", "assignment", "attendance"];
@@ -22,6 +37,7 @@ type GuideDrag = { pointerId: number; start: Position; anchor: Position; moved: 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
 
 export function AdminGuide({ pageLabel }: { pageLabel: string }) {
+  const { state } = useDemo();
   const location = useLocation();
   const page = location.pathname + location.search;
   const context = contextTopic(location.pathname, location.search);
@@ -37,6 +53,8 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
   const [mode, setMode] = useState<"chat" | "walkthrough">("chat");
   const [walkthrough, setWalkthrough] = useState<{ id: GuideId; step: number } | null>(null);
   const [walkMessage, setWalkMessage] = useState("");
+  const [observedDocument, setObservedDocument] = useState<{ id: string; initialStatus: string } | null>(null);
+  const [documentHint, setDocumentHint] = useState("");
   const [position, setPosition] = useState<Position | null>(null);
   const [panelBounds, setPanelBounds] = useState({ left: 12, top: 60, maxHeight: 540 });
   const [draft, setDraft] = useState("");
@@ -52,8 +70,43 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
   const walkingPath = walkingLocation?.path ?? walkingTopic?.path;
   const [walkingPathname, walkingSearch] = walkingPath?.split("?") ?? [];
   const currentParams = new URLSearchParams(location.search);
+  const contextualQuestion = location.pathname === "/admin" ? "오늘 어떤 업무부터 보면 돼요?"
+    : location.pathname === "/admin/hires" && currentParams.has("hire") ? "이 입사자는 첫 출근 전에 뭐가 남았어요?"
+    : location.pathname === "/admin/schedule" ? "이 일정을 바꾸면 누구에게 다시 알려야 해요?"
+    : currentParams.get("tab") === "report" ? "이번 기수에서 가장 오래 기다린 단계가 어디예요?" : "";
   const onWalkingPage = location.pathname === walkingPathname &&
     [...new URLSearchParams(walkingSearch).entries()].every(([key, value]) => currentParams.get(key) === value);
+  const watchingDocument = open && mode === "walkthrough" && walkthrough?.id === "documents" &&
+    walkingIndex === 2 && location.pathname === "/admin/documents";
+
+  useEffect(() => {
+    if (!watchingDocument) return;
+    const target = document.querySelector<HTMLElement>("[data-guide-document-id]");
+    const id = target?.dataset.guideDocumentId;
+    const current = state.documents.find((doc) => doc.id === id);
+    if (!target || !id || !current) return;
+    setObservedDocument({ id, initialStatus: current.reviewStatus });
+    function readButtons() {
+      const canReview = target?.dataset.guideReviewable === "true";
+      const hasReason = target?.dataset.guideReason === "true";
+      setDocumentHint(canReview && hasReason ? "보완 사유가 입력됐어요. 보완 요청 버튼을 확인해 주세요." :
+        canReview ? "보완 요청을 보내려면 먼저 사유를 입력해 주세요." : "최신 제출본의 검수 가능 여부를 확인해 주세요.");
+    }
+    const observer = new MutationObserver(readButtons);
+    observer.observe(target, { attributes: true, attributeFilter: ["data-guide-reason", "data-guide-reviewable"] });
+    readButtons();
+    return () => observer.disconnect();
+  }, [watchingDocument]);
+
+  useEffect(() => {
+    if (!watchingDocument || !observedDocument || observedDocument.initialStatus !== "pending_review") return;
+    const saved = state.documents.find((doc) => doc.id === observedDocument.id);
+    if (saved?.reviewStatus !== "changes_requested" && saved?.reviewStatus !== "approved") return;
+    setDocumentHint(saved.reviewStatus === "changes_requested"
+      ? "보완 요청이 저장됐어요. 이 서류는 입사자 재제출 대기로 바뀌었어요."
+      : "서류 승인 완료가 저장됐어요.");
+    setWalkthrough({ id: "documents", step: 3 });
+  }, [observedDocument, state.documents, watchingDocument]);
 
   useEffect(() => {
     if (open && mode === "chat") field.current?.focus({ preventScroll: true });
@@ -188,6 +241,72 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
     const previous = exchanges.findLast((exchange) => exchange.page === page && exchange.topic)?.topic;
     const match = selected ? { topic: selected, troubleshooting } : matchGuide(text, context, previous ?? walkthrough?.id);
     const id = ++nextId.current;
+    if (!selected && text === contextualQuestion) {
+      const hire = state.hires.find((item) => item.id === currentParams.get("hire"));
+      const selectedSchedule = document.querySelector<HTMLElement>("[data-guide-schedule]")?.dataset.guideSchedule;
+      const schedule = selectedSchedule ? buildOperationalScheduleItems(state, null).find((item) => item.id === selectedSchedule) : undefined;
+      let fact: Exchange["fact"];
+      if (hire) {
+        const blockers = hireReadiness(state, hire).filter((item) => !item.done);
+        fact = { message: blockers.map((item) => item.status).join(" · ") || "첫 출근 전 준비를 마쳤어요.",
+          source: hire.name + " 입사 준비 기록", href: blockers[0]?.href || "/admin/hires?" + new URLSearchParams({ hire: hire.id }), action: blockers[0] ? "남은 업무 열기" : "입사자 상세" };
+      } else if (location.pathname === "/admin/schedule") {
+        const targets = schedule?.attendees.filter(({ hire, activity }) => {
+          const version = schedule.assignedJourneyVersion;
+          const attendance = version === null ? undefined : state.attendanceRecords[attendanceKey(hire.id, version, activity.id)];
+          return schedule.meta.completionPolicy === "admin_attendance" && !activity.ojtCode && !hire.completions[activity.id] &&
+            (!attendance || attendance.status === "pending") && state.adminOperations?.hires?.[hire.id]?.status !== "cancelled";
+        }) ?? [];
+        fact = { message: schedule ? targets.length ? "변경 안내 대상 " + targets.length + "명 · " + targets.map(({ hire }) => hire.name).join(", ")
+            : "이 일정에는 변경 안내를 보낼 미확인 참석자가 없어요." : "주간 캘린더에서 운영 일정을 선택해 주세요.",
+          source: "운영 일정과 참석 기록", href: schedule ? "/admin/schedule?" + new URLSearchParams({ item: schedule.id }) : page, action: "일정과 대상 확인" };
+      } else if (currentParams.get("tab") === "report") {
+        const longest = [...document.querySelectorAll(".admin-report-delays li")].flatMap((row) => {
+          const match = row.querySelector("span")?.textContent?.match(/([\d.,]+)분/);
+          return match ? [{ minutes: Number(match[1]?.replaceAll(",", "")), label: row.querySelector("button")?.textContent?.trim() }] : [];
+        }).sort((a, b) => b.minutes - a.minutes)[0];
+        fact = { message: longest ? longest.label + " · 평균 " + longest.minutes + "분" : "시작과 완료 시각이 모두 기록된 단계가 아직 없어요.",
+          source: "현재 필터의 단계별 소요시간", href: page + "#report-delay-heading", action: "기록 확인" };
+      } else {
+        const first = document.querySelector(".admin-today-brief li");
+        fact = { message: first ? [...first.querySelectorAll("strong, small")].map((element) => element.textContent?.trim()).join(" · ")
+            : "현재 보기에서 처리할 업무를 확인해 주세요.",
+          source: "운영 홈의 오늘의 브리핑", href: "/admin#admin-work-heading", action: "업무 목록으로" };
+      }
+      setExchanges((current) => [...current, { id, question: text, page, fact }]);
+      setDraft("");
+      return;
+    }
+    if (!selected && /기수|첫\s*출근|입사\s*전/.test(text) && /준비|막힌|처리|미완료/.test(text)) {
+      const cohort = state.cohorts.find((group) => group.id === currentParams.get("cohort"));
+      const department = currentParams.get("department");
+      const site = currentParams.get("site");
+      const from = currentParams.get("from") ?? currentParams.get("start");
+      const to = currentParams.get("to") ?? currentParams.get("start");
+      const today = adminToday();
+      const rows = state.hires.filter((hire) => hire.startDate >= today &&
+        (state.adminOperations?.hires?.[hire.id]?.status ?? "scheduled") === "scheduled" &&
+        (!cohort || cohort.hireIds.includes(hire.id)) && (!department || hire.department === department) &&
+        (!site || state.adminOperations?.hires?.[hire.id]?.siteId === site) &&
+        (!from || hire.startDate >= from) && (!to || hire.startDate <= to))
+        .flatMap((hire) => {
+          const blocked = hireReadiness(state, hire).filter((item) => !item.done);
+          return blocked.length ? [{
+            name: hire.name,
+            status: blocked.map((item) => item.label + " · " + item.status).join(" / "),
+            href: "/admin/hires?" + new URLSearchParams({ hire: hire.id }),
+          }] : [];
+        });
+      const filters = new URLSearchParams();
+      for (const key of ["cohort", "department", "site", "from", "to", "start"]) {
+        const value = currentParams.get(key);
+        if (value) filters.set(key, value);
+      }
+      setExchanges((current) => [...current, { id, question: text, page,
+        readiness: { label: cohort ? cohort.name + " · 입사 예정자" : "현재 필터의 입사 예정자", url: "/admin" + (filters.size ? "?" + filters : ""), rows } }]);
+      setDraft("");
+      return;
+    }
     setExchanges((current) => [...current, { id, question: text, page, ...match, pending: Boolean(match) }]);
     setDraft("");
     field.current?.focus({ preventScroll: true });
@@ -201,6 +320,8 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
 
   function startWalkthrough(id: GuideId) {
     switchMode("walkthrough");
+    setObservedDocument(null);
+    setDocumentHint("");
     setWalkthrough({ id, step: 0 });
   }
 
@@ -271,8 +392,7 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
           if (open) close();
           else setOpen(true);
         }}>
-        <span className="admin-guide-window" aria-hidden="true" />
-        <span>에어 챗봇</span>
+        <AirGuideRobot />
       </button>
       {open && (
         <section className="admin-guide-panel" id={panelId} aria-label="에어 챗봇 대화"
@@ -285,7 +405,7 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
           }}>
           <header className="admin-guide-head">
             <div className="admin-guide-grip" {...dragHandlers}>
-              <span className="admin-guide-window" aria-hidden="true" />
+              <AirGuideRobot />
               <div>
                 <h2>에어 챗봇</h2>
                 <p>현재 화면 · {pageLabel}</p>
@@ -319,6 +439,7 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
                     onClick={() => markControl(walkingTarget)}>화면에서 위치 찾기</button>}
                 </div>
                 {walkMessage && <p className="admin-guide-step-status" role="status">{walkMessage}</p>}
+                {watchingDocument && documentHint && <p className="admin-guide-step-status" role="status">{documentHint}</p>}
                 <div className="admin-guide-step-actions admin-guide-step-footer">
                   <button type="button" className="admin-guide-text-button" onClick={() => {
                     switchMode("chat");
@@ -331,7 +452,9 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
                       setWalkthrough({ ...walkthrough, step: walkingIndex + 1 });
                     }}>{walkingIndex + 1 === walkingTopic.steps.length ? "가이드 마치기" : "다음 단계"}</button>
                 </div>
-              </> : <p role="status">안내를 마쳤어요. 업무가 저장됐는지는 해당 화면에서 확인할 수 있어요.</p>}
+              </> : <p role="status">{walkthrough.id === "documents" && documentHint
+                ? documentHint + " 목록에 다른 검수 건이 있으면 해당 항목을 확인해 주세요."
+                : "안내를 마쳤어요. 업무가 저장됐는지는 해당 화면에서 확인할 수 있어요."}</p>}
             </> : <>
               <h3>함께 할 일을 골라주세요</h3>
               <ul className="admin-guide-walk-list">{walkthroughTopics.map((id) => <li key={id}>
@@ -343,7 +466,8 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
             {!exchanges.length && <div className="admin-guide-welcome">
               <p>어떤 일을 하려는지 물어보세요. 순서와 눌러야 할 메뉴를 안내해 드릴게요.</p>
               <div className="admin-guide-prompts">
-                {contextSuggestions.map((id) => <button key={id} type="button"
+                {contextualQuestion && <button type="button" onClick={() => ask(contextualQuestion)}>{contextualQuestion}<span aria-hidden="true">↗</span></button>}
+                {contextSuggestions.slice(0, contextualQuestion ? 2 : 3).map((id) => <button key={id} type="button"
                   onClick={() => ask(guideTopics[id].question, id)}>{guideTopics[id].question}<span aria-hidden="true">↗</span></button>)}
               </div>
             </div>}
@@ -352,7 +476,18 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
               return <div className="admin-guide-exchange" key={exchange.id}>
                 <p className="admin-guide-question">{exchange.question}</p>
                 <div className="admin-guide-answer">
-                  {topic ? <>
+                  {exchange.fact ? <>
+                    <p><strong>{exchange.fact.message}</strong></p>
+                    <p>근거 · {exchange.fact.source}</p>
+                    <Link to={exchange.fact.href} onClick={() => close(false)}>{exchange.fact.action} ›</Link>
+                  </> : exchange.readiness ? <>
+                    <h3>첫 출근 전 준비 상태</h3>
+                    <p>{exchange.readiness.label} · 확인 필요 {exchange.readiness.rows.length}명</p>
+                    <ul>{exchange.readiness.rows.slice(0, 4).map((row) => <li key={row.href}>
+                      <Link to={row.href} onClick={() => close(false)}>{row.name}</Link> · {row.status}
+                    </li>)}</ul>
+                    <Link to={exchange.readiness.url} onClick={() => close(false)}>운영 홈에서 확인 ›</Link>
+                  </> : topic ? <>
                     <h3>{topic.label}</h3>
                     {exchange.pending ? <p role="status">현재 화면과 가이드 단계를 확인 중이에요.</p>
                       : exchange.answer ? <>
@@ -374,6 +509,7 @@ export function AdminGuide({ pageLabel }: { pageLabel: string }) {
                       }}>{walkthrough?.id === exchange.topic ? "진행하던 단계로 돌아가기" : "함께 따라하기"}</button>}
                   </> : <>
                     <p>어느 업무에 관한 질문인지 확인하기 어려워요. 하려는 일이나 막힌 버튼 이름을 알려주세요.</p>
+                    <Link to="/admin/settings?tab=workflow&view=inquiries" state={{ question: exchange.question }} onClick={() => close(false)}>교육 개선 문의로 옮기기 ›</Link>
                     <div className="admin-guide-prompts">
                       {contextSuggestions.map((id) => <button key={id} type="button"
                         onClick={() => ask(guideTopics[id].question, id)}>{guideTopics[id].question}</button>)}
