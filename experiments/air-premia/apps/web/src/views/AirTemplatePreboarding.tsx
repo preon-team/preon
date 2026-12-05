@@ -18,6 +18,7 @@ import { AirWelcomeConfetti } from "../components/AirWelcomeConfetti";
 import { AirWelcomeGift } from "../components/AirWelcomeGift";
 import { summarizePreboardingDocs } from "../demo/helpers";
 import { useDemo } from "../demo/store";
+import { adminSite, hireArrival } from "../demo/adminOperations";
 
 const nextGuide = [
   "환영 영상을 봤다면 입사 제안서를 함께 확인해요.",
@@ -39,7 +40,11 @@ export function EmployeePreboardingView() {
   const navigate = useNavigate();
   const { setMinimized, setExpanded } = useGuide();
 
-  const config = state.preboardingConfig;
+  const arrival = hireArrival(state, activeHire);
+  const config = { ...state.preboardingConfig, firstDayLocation: arrival.location, firstDayTime: arrival.time };
+  const firstDayLocation = arrival.location;
+  const branding = adminSite(state);
+  const notice = state.adminOperations?.hires?.[activeHire.id]?.notice;
   const availableStep =
     activeHire.onboardingPhase === "onboarding"
       ? 5
@@ -215,11 +220,18 @@ export function EmployeePreboardingView() {
         </section>
       )}
 
+      {(branding.logoPath || branding.displayName !== state.companyName) && <div className="pb-editorial-section gc-admin-brand">
+        {branding.logoPath && <img src={branding.logoPath} alt="" width={100} />}<strong>{branding.displayName}</strong>
+      </div>}
+      {notice?.status === "delivered" && <section className="pb-editorial-section gc-admin-notice" aria-label="입사 변경 안내">
+        <strong>입사 변경 안내</strong><p>{notice.text}</p>
+      </section>}
+
       {currentStep === 3 && (
         <section className="pb-editorial-section gc-documents-step">
           <AirPreboardingDocuments
             documents={hireDocs}
-            firstDayLocation={config.firstDayLocation}
+            firstDayLocation={firstDayLocation}
             firstDayPrepItems={config.firstDayPrepItems}
           />
         </section>
@@ -230,11 +242,12 @@ export function EmployeePreboardingView() {
           <AirCampusGuide
             startDate={activeHire.startDate}
             config={config}
+            contact={arrival.contact}
           />
           <AirOnboardingSchedule
             startDate={activeHire.startDate}
             firstDaySchedule={config.firstDaySchedule}
-            firstDayLocation={config.firstDayLocation}
+            firstDayLocation={firstDayLocation}
           />
         </section>
       )}

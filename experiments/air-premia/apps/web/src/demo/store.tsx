@@ -102,6 +102,7 @@ export interface ActionFeedback {
 }
 
 export interface DemoContextValue {
+  commitAdminOperations: (build: (current: DemoState) => { ok: boolean; next?: DemoState; message: string }) => Promise<ActionFeedback>;
   state: DemoState;
   activeHire: SyntheticHire;
   lastNotice: ActionFeedback | null;
@@ -1418,6 +1419,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     <DemoContext.Provider
       value={{
         state,
+        commitAdminOperations: (build) => runCommit(build),
         activeHire,
         lastNotice,
         corruptedPendingRecovery,

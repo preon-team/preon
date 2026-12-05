@@ -1,3 +1,4 @@
+import { useAdminDialogFocus } from "../components/useAdminDialogFocus";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
@@ -16,6 +17,9 @@ import {
 } from "../components/Icons";
 import { isAdminConfirmedPolicy, resolveActivityMeta } from "../demo/helpers";
 import { useDemo } from "../demo/store";
+import "../styles-admin-operations.css";
+import "../styles-admin-dividers.css";
+import { defaultAdminProfile } from "../demo/adminOperations";
 import { AirOjtLogo } from "../ojt/AirOjtBrand";
 
 interface NavItemDef {
@@ -37,7 +41,7 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
         id: "dashboard",
         to: "/admin",
         matchPath: "/admin",
-        label: "운영 대시보드",
+        label: "온보딩 운영",
         group: "홈",
         exact: true,
         Icon: IconHome,
@@ -45,22 +49,37 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
     ],
   },
   {
-    group: "설계 및 제작",
+    group: "입사자·기수",
+    items: [
+      { id: "hires", to: "/admin/hires", matchPath: "/admin/hires", label: "입사자·기수", group: "입사자·기수", Icon: IconUsers },
+      { id: "documents", to: "/admin/documents", matchPath: "/admin/documents", label: "입사 서류 검수", group: "입사자·기수", Icon: IconDocument },
+    ],
+  },
+  {
+    group: "교육 운영",
+    items: [
+      { id: "schedule", to: "/admin/schedule", matchPath: "/admin/schedule", label: "교육 일정·출석", group: "교육 운영", Icon: IconCalendar },
+      { id: "ojt", to: "/admin/ojt", matchPath: "/admin/ojt", label: "공통 OJT 운영", group: "교육 운영", Icon: IconBook },
+      { id: "role-ojt", to: "/admin/role-ojt", matchPath: "/admin/role-ojt", label: "직무별 OJT", group: "교육 운영", Icon: IconChecklist },
+    ],
+  },
+  {
+    group: "교육 설계",
     items: [
       {
         id: "journey",
         to: "/admin/journey",
         matchPath: "/admin/journey",
         label: "온보딩 프로그램",
-        group: "설계 및 제작",
+        group: "교육 설계",
         Icon: IconBuilder,
       },
       {
         id: "studio",
         to: "/admin/studio",
         matchPath: "/admin/studio",
-        label: "교육 스튜디오",
-        group: "설계 및 제작",
+        label: "일반 교육 콘텐츠",
+        group: "교육 설계",
         Icon: IconSpark,
       },
       {
@@ -68,7 +87,7 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
         to: "/admin/preboarding",
         matchPath: "/admin/preboarding",
         label: "프리보딩 설정",
-        group: "설계 및 제작",
+        group: "교육 설계",
         Icon: IconChecklist,
       },
       {
@@ -76,58 +95,8 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
         to: "/admin/spaces",
         matchPath: "/admin/spaces",
         label: "가상 공간 관리",
-        group: "설계 및 제작",
+        group: "교육 설계",
         Icon: IconOffice,
-      },
-    ],
-  },
-  {
-    group: "온보딩 운영",
-    items: [
-      {
-        id: "hires",
-        to: "/admin/hires",
-        matchPath: "/admin/hires",
-        label: "입사자 및 기수 관리",
-        group: "온보딩 운영",
-        Icon: IconUsers,
-      },
-      {
-        id: "schedule",
-        to: "/admin/schedule",
-        matchPath: "/admin/schedule",
-        label: "교육 일정 및 출석",
-        group: "온보딩 운영",
-        Icon: IconCalendar,
-      },
-      {
-        id: "documents",
-        to: "/admin/documents",
-        matchPath: "/admin/documents",
-        label: "입사 서류 관리",
-        group: "온보딩 운영",
-        Icon: IconDocument,
-      },
-    ],
-  },
-  {
-    group: "성과 관리",
-    items: [
-      {
-        id: "ojt",
-        to: "/admin/ojt",
-        matchPath: "/admin/ojt",
-        label: "공통 OJT",
-        group: "성과 관리",
-        Icon: IconBook,
-      },
-      {
-        id: "role-ojt",
-        to: "/admin/role-ojt",
-        matchPath: "/admin/role-ojt",
-        label: "직무별 OJT",
-        group: "성과 관리",
-        Icon: IconChecklist,
       },
     ],
   },
@@ -148,10 +117,12 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
         to: "/admin/settings?tab=service",
         matchPath: "/admin/settings",
         matchTab: "service",
-        label: "서비스 설정",
+        label: "사이트 설정",
         group: "설정",
         Icon: IconSettings,
       },
+      { id: "access-settings", to: "/admin/settings?tab=access", matchPath: "/admin/settings", matchTab: "access", label: "관리자·권한", group: "설정", Icon: IconUsers },
+      { id: "audit-settings", to: "/admin/settings?tab=audit", matchPath: "/admin/settings", matchTab: "audit", label: "변경 이력", group: "설정", Icon: IconDocument },
     ],
   },
 ];
@@ -159,6 +130,7 @@ const ADMIN_NAV_GROUPS: { group: string; items: NavItemDef[] }[] = [
 const FLAT_NAV = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
 
 export function AdminLayout() {
+  useAdminDialogFocus();
   const {
     state,
     lastNotice,
@@ -182,8 +154,10 @@ export function AdminLayout() {
       prevPathRef.current = location.pathname;
       setSidebarOverride(null);
       clearNotice();
+      const returnState = location.state as { restoreScroll?: number } | null;
+      if (typeof returnState?.restoreScroll !== "number") window.scrollTo(0, 0);
     }
-  }, [location.pathname, clearNotice]);
+  }, [location.pathname, location.state, clearNotice]);
 
   const searchTab = new URLSearchParams(location.search).get("tab");
 
@@ -198,6 +172,10 @@ export function AdminLayout() {
   };
 
   const currentNav = FLAT_NAV.find(isItemActive) ?? FLAT_NAV[0]!;
+  const profile = { ...defaultAdminProfile, ...state.adminOperations?.profile };
+  const quickLinkParams = new URLSearchParams(profile.pinnedFilters);
+  if (!quickLinkParams.has("cohort") && profile.defaultCohort) quickLinkParams.set("cohort", profile.defaultCohort);
+  if (!quickLinkParams.has("site") && profile.defaultSite) quickLinkParams.set("site", profile.defaultSite);
 
   const pendingReviewCount = state.documents.filter(
     (d) =>
@@ -247,13 +225,7 @@ export function AdminLayout() {
           <span className="v4-topbar-version">
             운영 프로그램 v{state.publishedJourneys[0]?.version ?? 1}
           </span>
-          <div
-            className="v4-topbar-avatar"
-            title="정민호 매니저 · 피플팀"
-            aria-label="HR 관리자 프로필"
-          >
-            HR
-          </div>
+          <Link to="/admin/settings?tab=profile" className="v4-topbar-avatar admin-profile-link" title={profile.name} aria-label="내 관리자 설정">HR</Link>
         </div>
       </header>
 
@@ -267,15 +239,15 @@ export function AdminLayout() {
                   const active = isItemActive(item);
                   const IconComp = item.Icon;
                   const badgeCount =
-                    item.id === "documents"
+                    item.id === "documents" && profile.documents
                       ? pendingReviewCount
-                      : item.id === "schedule"
+                      : item.id === "schedule" && profile.attendance
                         ? pendingAttendanceCount
                         : 0;
                   return (
                     <Link
                       key={item.id}
-                      to={item.to}
+                      to={item.to === "/admin" && quickLinkParams.size ? "/admin?" + quickLinkParams : item.to}
                       title={item.label}
                       aria-label={item.label}
                       aria-current={active ? "page" : undefined}
@@ -300,19 +272,21 @@ export function AdminLayout() {
               className="v4-operator-img"
             />
             <div className="v4-operator-meta">
-              <strong>정민호 매니저</strong>
+              <strong>{profile.name}</strong>
               <span>워크스페이스 관리자</span>
             </div>
           </div>
         </aside>
 
-        <main className="v4-page">
+        <main className="v4-page admin-operations">
           <div className="v4-breadcrumb" aria-label="현재 경로">
             <span>에어프레미아</span>
             <span aria-hidden="true">/</span>
             <span>{currentNav.group}</span>
             <span aria-hidden="true">/</span>
-            <strong>{currentNav.label}</strong>
+            <strong>{location.pathname === "/admin/settings" ?
+              (({ profile: "내 관리자 설정", report: "운영 리포트", demo: "시연 도구" } as Record<string, string>)[searchTab ?? ""] ?? currentNav.label) :
+              currentNav.label}</strong>
           </div>
 
           {corruptedPendingRecovery && (

@@ -233,6 +233,9 @@ function isValidPreboardingConfig(value: unknown): value is PreboardingConfig {
     value.teamMembers.length > 0 &&
     value.teamMembers.every(isValidTeamMember) &&
     isString(value.firstDayLocation) &&
+    (value.firstDayLocationsByDepartment === undefined ||
+      (Array.isArray(value.firstDayLocationsByDepartment) &&
+        value.firstDayLocationsByDepartment.every((item) => isRecord(item) && isNonEmptyString(item.department) && isNonEmptyString(item.location)))) &&
     isString(value.firstDayTime) &&
     Array.isArray(value.firstDayDirections) &&
     value.firstDayDirections.every(isString) &&
@@ -724,6 +727,31 @@ function isValidSynchronousSeats(value: unknown): boolean {
   return true;
 }
 
+function isAdminOperations(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const strings = (item: unknown, keys: string[]) => isRecord(item) && keys.every((key) => typeof item[key] === "string");
+  const { profile, site, members, hires, makeup } = value;
+  if (profile !== undefined && (!isRecord(profile) || !strings(profile, ["name", "contact", "defaultCohort", "defaultSite", "digestTime"]) ||
+    typeof profile.documents !== "boolean" || typeof profile.attendance !== "boolean" ||
+    (profile.pinnedFilters !== undefined && typeof profile.pinnedFilters !== "string"))) return false;
+  if (site !== undefined && (!isRecord(site) || !strings(site, ["displayName", "logoPath", "contact", "defaultProgram", "noticeTemplate"]) ||
+    !Array.isArray(site.worksites) || !site.worksites.every((item) => strings(item, ["id", "name", "location", "time", "contact"])))) return false;
+  if (members !== undefined && (!Array.isArray(members) || !members.every((member) => isRecord(member) &&
+    strings(member, ["id", "name", "email", "role", "scope", "backup"]) && ["active", "invited"].includes(String(member.status)) &&
+    ["관리자", "HR", "서류 검수자", "교육 담당자", "현업 팀장"].includes(String(member.role))))) return false;
+  if (hires !== undefined && (!isRecord(hires) || !Object.values(hires).every((hire) => isRecord(hire) &&
+    strings(hire, ["siteId", "documentDue", "scheduleAnchor"]) && ["scheduled", "postponed", "cancelled"].includes(String(hire.status)) &&
+    isRecord(hire.scheduleDates) && Object.values(hire.scheduleDates).every((date) => typeof date === "string") &&
+    (hire.arrivalOverride === undefined || strings(hire.arrivalOverride, ["location", "time", "contact"])) &&
+    (hire.sessionOverrides === undefined || (isRecord(hire.sessionOverrides) &&
+      Object.values(hire.sessionOverrides).every((item) => strings(item, ["owner", "location"])))) &&
+    (hire.notice === undefined || (isRecord(hire.notice) && typeof hire.notice.text === "string" &&
+      ["pending", "delivered"].includes(String(hire.notice.status)) &&
+      (hire.notice.recordedAt === undefined || typeof hire.notice.recordedAt === "string")))))) return false;
+  return makeup === undefined || (isRecord(makeup) && Object.values(makeup).every((item) =>
+    isRecord(item) && strings(item, ["date", "owner"]) && typeof item.completed === "boolean"));
+}
+
 export function isValidDemoState(value: unknown): value is DemoState {
   if (!isRecord(value)) return false;
   if (
@@ -738,6 +766,8 @@ export function isValidDemoState(value: unknown): value is DemoState {
   ) {
     return false;
   }
+
+  if (value.adminOperations !== undefined && !isAdminOperations(value.adminOperations)) return false;
 
   if (!isValidPreboardingConfig(value.preboardingConfig)) {
     return false;

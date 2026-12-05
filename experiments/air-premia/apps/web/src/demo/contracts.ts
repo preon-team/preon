@@ -329,6 +329,7 @@ export interface PreboardingConfig {
   floors: BuildingFloor[];
   teamMembers: TeamMemberProfile[];
   firstDayLocation: string;
+  firstDayLocationsByDepartment?: { department: string; location: string }[];
   firstDayTime: string;
   firstDayDirections: string[];
   firstDayPrepItems: string;
@@ -376,7 +377,42 @@ export interface AuditEvent {
   detail: string;
 }
 
+export type DemoAdminRole = "관리자" | "HR" | "서류 검수자" | "교육 담당자" | "현업 팀장";
+export interface DemoAdminMember {
+  id: string;
+  name: string;
+  email: string;
+  role: DemoAdminRole;
+  scope: string;
+  backup: string;
+  status: "active" | "invited";
+}
+export interface DemoWorksite {
+  id: string;
+  name: string;
+  location: string;
+  time: string;
+  contact: string;
+}
+export interface DemoHireOperations {
+  siteId: string;
+  status: "scheduled" | "postponed" | "cancelled";
+  documentDue: string;
+  scheduleAnchor: string;
+  scheduleDates: Record<string, string>;
+  sessionOverrides?: Record<string, { owner: string; location: string }>;
+  arrivalOverride?: { location: string; time: string; contact: string };
+  notice?: { text: string; status: "pending" | "delivered"; recordedAt?: string };
+}
+export interface DemoAdminOperations {
+  profile?: { name: string; contact: string; defaultCohort: string; defaultSite: string; digestTime: string; documents: boolean; attendance: boolean; pinnedFilters?: string };
+  site?: { displayName: string; logoPath: string; contact: string; defaultProgram: string; noticeTemplate: string; worksites: DemoWorksite[] };
+  members?: DemoAdminMember[];
+  hires?: Record<string, DemoHireOperations>;
+  makeup?: Record<string, { date: string; owner: string; completed: boolean }>;
+}
 export interface DemoState {
+  adminOperations?: DemoAdminOperations;
   version: number;
   revision: number;
   writeId: string;

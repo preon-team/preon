@@ -84,21 +84,18 @@ export function AdminStudioView() {
   }, [editingId, editingEditRevision, state.contents]);
 
   return (
-    <div className="biz-stack">
+    <div className="biz-stack admin-secondary-flat">
       <section className="biz-page-header">
         <div>
           <h1>교육 콘텐츠 스튜디오</h1>
-          <p className="muted">
-            승인된 사내 교육자료를 기반으로 AI 초안을 생성하고, 검수 → 승인 →
-            별도 게시 단계를 거쳐 여정에 연결합니다.
-          </p>
+          <p className="muted">검토하고 게시한 콘텐츠를 온보딩 프로그램에 추가할 수 있어요.</p>
         </div>
         <div className="hero-actions">
           <Link className="btn btn-secondary" to="/admin/ojt">
             OJT 카탈로그 보기
           </Link>
           <Link className="btn btn-primary" to="/admin/journey">
-            여정 편집기로 이동 →
+            온보딩 프로그램 열기
           </Link>
         </div>
       </section>
@@ -208,7 +205,7 @@ export function AdminStudioView() {
         </section>
 
         <section className="biz-card">
-          <h2>콘텐츠 목록 · 검수 및 게시 ({state.contents.length}종)</h2>
+          <h2>콘텐츠 검수와 게시 ({state.contents.length}종)</h2>
           <ul className="content-card-list">
             {state.contents.map((c) => {
               const isPreviewOpen = previewId === c.id;

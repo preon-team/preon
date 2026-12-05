@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { AdminSessionChange } from "../components/AdminSessionChange";
+import { AdminMakeupAttendance } from "../components/AdminMakeupAttendance";
 import {
   IconAuditorium,
   IconBook,
@@ -41,15 +43,21 @@ function renderToneIcon(type: ActivityType) {
 export function AdminScheduleView() {
   const { state, confirmActivityAttendance } = useDemo();
 
+  const [params, setParams] = useSearchParams();
+  const target = params.get("item");
+  const targetHire = params.get("hire");
   const [sourceMode, setSourceMode] = useState<"live" | "draft">("live");
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [cohortId, setCohortId] = useState<string>(
-    state.cohorts[0]?.id ?? "all",
+    target ? "all" : state.cohorts[0]?.id ?? "all",
   );
   const [typeFilter, setTypeFilter] = useState<
     "all" | "online" | "offline" | "ojt"
   >("all");
   const [selectedItemId, setSelectedItemId] = useState<string>("");
+  const [checked, setChecked] = useState<{ item: string; ids: string[] }>({ item: "", ids: [] });
+  const [batchStatus, setBatchStatus] = useState("");
+  const [savingBatch, setSavingBatch] = useState(false);
   const [weekOffset, setWeekOffset] = useState<number>(0);
 
   const selectedCohort = useMemo(
@@ -126,6 +134,7 @@ export function AdminScheduleView() {
   }, [scheduleItems, typeFilter]);
 
   useEffect(() => {
+    if (target) return;
     if (!filteredItems.some((item) => item.id === selectedItemId)) {
       // Prefer selecting an offline attendance item by default if available (matches Codex schedule.png)
       const firstOffline = filteredItems.find((i) =>
@@ -133,12 +142,81 @@ export function AdminScheduleView() {
       );
       setSelectedItemId(firstOffline?.id ?? filteredItems[0]?.id ?? "");
     }
-  }, [filteredItems, selectedItemId]);
+  }, [filteredItems, selectedItemId, target]);
 
   const selectedItem =
-    filteredItems.find((i) => i.id === selectedItemId) ??
-    filteredItems[0] ??
-    null;
+    target ? filteredItems.find((item) => item.id === target && (!targetHire || item.attendees.some((person) => person.hire.id === targetHire))) ?? null : filteredItems.find((item) => item.id === selectedItemId) ?? filteredItems[0] ?? null;
+  const attendanceTotals = { attended: 0, absent: 0, pending: 0, makeupPending: 0, makeupComplete: 0 };
+  const intervalStart = (time: string) => {
+    const [hour = 0, minute = 0] = time.split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  const collisions = selectedItem?.meta.completionPolicy === "admin_attendance" ? filteredItems.filter((item) => {
+    if (item.id === selectedItem.id || item.dateIso !== selectedItem.dateIso || item.meta.deliveryMode !== "offline" ||
+      (!item.meta.locationLabel || item.meta.locationLabel !== selectedItem.meta.locationLabel)) return false;
+    const a = intervalStart(item.meta.startTime);
+    const b = intervalStart(selectedItem.meta.startTime);
+    return a < b + selectedItem.meta.durationMinutes && b < a + item.meta.durationMinutes;
+  }) : [];
+  if (selectedItem?.meta.completionPolicy === "admin_attendance") {
+    for (const { hire, activity } of selectedItem.attendees) {
+      const version = hire.assignedJourneyVersion;
+      const record = version === null ? undefined : state.attendanceRecords[attendanceKey(hire.id, version, activity.id)];
+      if (record?.status === "absent") {
+        attendanceTotals.absent++;
+        const makeup = version === null ? undefined : state.adminOperations?.makeup?.[attendanceKey(hire.id, version, activity.id) + ":" + record.confirmedAt];
+        if (makeup?.completed) attendanceTotals.makeupComplete++;
+        else attendanceTotals.makeupPending++;
+      }
+      else if (record?.status === "attended" || hire.completions[activity.id]) attendanceTotals.attended++;
+      else attendanceTotals.pending++;
+    }
+  }
+  function chooseItem(id: string) {
+    if (target) setParams({}, { preventScrollReset: true });
+    setSelectedItemId(id);
+  }
+
+  const selectedIds = checked.item === selectedItem?.id ? checked.ids : [];
+  const candidates = selectedItem?.attendees.filter(({ hire, activity, meta }) =>
+    isAdminConfirmedPolicy(meta.completionPolicy) && meta.completionPolicy !== "admin_review" &&
+    !hire.completions[activity.id] && selectedIds.includes(hire.id)) ?? [];
+  async function confirmSelected() {
+    if (!selectedItem || savingBatch || !candidates.length) return;
+    setSavingBatch(true);
+    const failed: string[] = [];
+    try {
+      for (const person of candidates) {
+        try {
+          const result = await confirmActivityAttendance({ hireId: person.hire.id, activityId: person.activity.id,
+            status: "attended", confirmedBy: person.meta.ownerName || "정민호 (HR)" });
+          if (!result.ok) failed.push(person.hire.id);
+        } catch {
+          failed.push(person.hire.id);
+        }
+      }
+      setChecked({ item: selectedItem.id, ids: failed });
+      setBatchStatus((candidates.length - failed.length) + "명 출석 확인" + (failed.length ? " · 실패 " + failed.length + "명, 다시 확인해 주세요." : " 완료"));
+    } finally {
+      setSavingBatch(false);
+    }
+  }
+
+  async function confirmAttendee(payload: Parameters<typeof confirmActivityAttendance>[0]) {
+    try {
+      const result = await confirmActivityAttendance(payload);
+      setBatchStatus(result.message);
+      if (!result.ok || !target || !selectedItem || payload.status !== "attended") return;
+      const next = selectedItem.attendees.find(({ hire, activity }) => hire.id !== payload.hireId && !hire.completions[activity.id]);
+      if (next) {
+        const query = new URLSearchParams(params);
+        query.set("hire", next.hire.id);
+        setParams(query, { replace: true, preventScrollReset: true });
+      }
+    } catch {
+      setBatchStatus("처리 결과를 확인하지 못했어요. 다시 시도해 주세요.");
+    }
+  }
 
   // Weekly calendar dates computed strictly relative to baseAnchorDate + weekOffset * 7
   const weekStartMonday = useMemo(
@@ -182,7 +260,7 @@ export function AdminScheduleView() {
   }, [filteredItems]);
 
   return (
-    <div>
+    <div className="admin-secondary-flat">
       {/* Page Header matching Codex schedule.png */}
       <div className="v4-pagehead">
         <div>
@@ -259,7 +337,6 @@ export function AdminScheduleView() {
             style={{ flexWrap: "wrap", gap: 12 }}
           >
             <div>
-              <div className="v4-eyebrow">Program Schedule</div>
               <h2>
                 {viewMode === "list" ? "단계별 교육 일정" : "주간 교육 캘린더"}
               </h2>
@@ -272,6 +349,7 @@ export function AdminScheduleView() {
                 style={{ width: 205 }}
                 value={cohortId}
                 onChange={(e) => {
+                  if (target) setParams({}, { preventScrollReset: true });
                   setCohortId(e.target.value);
                   setWeekOffset(0);
                 }}
@@ -388,7 +466,7 @@ export function AdminScheduleView() {
                           type="button"
                           data-schedule-item-id={item.id}
                           className={`v4-timeline-event ${isSel ? "v4-timeline-event-selected" : ""}`}
-                          onClick={() => setSelectedItemId(item.id)}
+                          onClick={() => chooseItem(item.id)}
                           aria-pressed={isSel}
                         >
                           <strong
@@ -489,7 +567,7 @@ export function AdminScheduleView() {
                               className={`v4-cal-chip v4-cal-chip-${item.meta.categoryTone} ${
                                 isSel ? "v4-cal-chip-selected" : ""
                               }`}
-                              onClick={() => setSelectedItemId(item.id)}
+                              onClick={() => chooseItem(item.id)}
                             >
                               <div
                                 style={{
@@ -525,7 +603,6 @@ export function AdminScheduleView() {
         <aside className="v4-panel" aria-label="교육 상세 및 출석 확인">
           <header className="v4-panelhead">
             <div>
-              <div className="v4-eyebrow">Activity Details</div>
               <h2>
                 {selectedItem ? selectedItem.activity.title : "일정 상세"}
               </h2>
@@ -594,6 +671,13 @@ export function AdminScheduleView() {
                   </strong>
                 </div>
 
+                {!selectedItem.isDraftOnly && !selectedItem.activity.ojtCode && selectedItem.meta.completionPolicy === "admin_attendance" &&
+                  <AdminSessionChange key={selectedItem.id} item={selectedItem} onSaved={() => {
+                    if (target) setParams({}, { replace: true, preventScrollReset: true });
+                    setSelectedItemId("");
+                    setBatchStatus("교육 일정을 저장했어요. 운영 홈에서 변경 안내를 확인해 주세요.");
+                  }} />}
+                {collisions.length > 0 && <p className="v4-hint-box" role="status">같은 장소에서 시간이 겹치는 교육 {collisions.length}건 · {collisions.map((item) => item.activity.title).join(", ")}</p>}
                 {selectedItem.isDraftOnly ? (
                   <div className="v4-hint-box">
                     현재 보고 있는 일정은 <strong>편집 초안 미리보기</strong>
@@ -602,7 +686,8 @@ export function AdminScheduleView() {
                   </div>
                 ) : (
                   <div style={{ marginTop: 16 }}>
-                    <div
+                    <div className="hero-actions" hidden={!!target}><button type="button" className="btn btn-secondary btn-sm" disabled={!candidates.length || savingBatch} onClick={() => void confirmSelected()}>선택한 {candidates.length}명 출석 확인</button></div><p role="status">{batchStatus}</p>
+                  <div
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -626,7 +711,15 @@ export function AdminScheduleView() {
                       )}
                     </div>
 
-                    {selectedItem.attendees.map(
+                    {selectedItem.meta.completionPolicy === "admin_attendance" && <dl className="admin-workflow-status admin-attendance-totals" aria-label="일정 전체 출석 집계">
+                      <div><dt>참석</dt><dd>{attendanceTotals.attended}명</dd></div>
+                      <div><dt>결석</dt><dd>{attendanceTotals.absent}명</dd></div>
+                      <div><dt>미확인</dt><dd>{attendanceTotals.pending}명</dd></div>
+                      <div><dt>보충교육 대기</dt><dd>{attendanceTotals.makeupPending}명</dd></div>
+                      <div><dt>보충교육 완료</dt><dd>{attendanceTotals.makeupComplete}명</dd></div>
+                    </dl>}
+
+                    {selectedItem.attendees.filter((person) => !targetHire || !target || person.hire.id === targetHire).map(
                       ({ hire, activity, meta: attendeeMeta }) => {
                         const completion = hire.completions[activity.id];
                         const attKey =
@@ -759,6 +852,16 @@ export function AdminScheduleView() {
                               </div>
                             )}
 
+                            {attendeeMeta.completionPolicy === "admin_attendance" && attRec?.status === "absent" && (
+                              <AdminMakeupAttendance
+                                key={state.resetEpoch + ":" + attKey + ":" + attRec.confirmedAt}
+                                confirmedAt={attRec.confirmedAt}
+                                recordKey={attKey + ":" + attRec.confirmedAt}
+                                earliestDate={selectedItem.dateIso}
+                                defaultOwner={attendeeMeta.ownerName}
+                              />
+                            )}
+
                             {isAdminPolicy && (
                               <div
                                 style={{
@@ -768,6 +871,11 @@ export function AdminScheduleView() {
                                   flexWrap: "wrap",
                                 }}
                               >
+                                {!target && !isReviewPolicy && !completion && <label>
+                                  <input type="checkbox" checked={selectedIds.includes(hire.id)} disabled={savingBatch}
+                                    onChange={(event) => setChecked({ item: selectedItem.id, ids: event.target.checked
+                                      ? [...selectedIds, hire.id] : selectedIds.filter((id) => id !== hire.id) })} /> 출석 확인 대상 선택
+                                </label>}
                                 {!completion ? (
                                   <>
                                     <button
@@ -778,7 +886,7 @@ export function AdminScheduleView() {
                                         isReviewPolicy ? "review" : "attendance"
                                       }
                                       onClick={() =>
-                                        void confirmActivityAttendance({
+                                        void confirmAttendee({
                                           hireId: hire.id,
                                           activityId: activity.id,
                                           status: isReviewPolicy
@@ -799,7 +907,7 @@ export function AdminScheduleView() {
                                         type="button"
                                         className="v4-btn v4-btn-compact"
                                         onClick={() =>
-                                          void confirmActivityAttendance({
+                                          void confirmAttendee({
                                             hireId: hire.id,
                                             activityId: activity.id,
                                             status: "absent",
@@ -818,7 +926,7 @@ export function AdminScheduleView() {
                                     type="button"
                                     className="v4-btn v4-btn-compact"
                                     onClick={() =>
-                                      void confirmActivityAttendance({
+                                      void confirmAttendee({
                                         hireId: hire.id,
                                         activityId: activity.id,
                                         status: "pending",
@@ -850,8 +958,7 @@ export function AdminScheduleView() {
               </>
             ) : (
               <p className="muted" style={{ fontSize: 13 }}>
-                좌측 일정에서 활동을 선택해 상세 정보와 참석자 현황을
-                확인하세요.
+                {target ? "선택한 일정을 찾을 수 없어요. 일정 목록에서 다시 선택해 주세요." : "일정을 선택해 참석자 현황을 확인하세요."}
               </p>
             )}
           </div>

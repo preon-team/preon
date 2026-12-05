@@ -219,7 +219,7 @@ export function AdminSpacesView() {
   }
 
   return (
-    <div>
+    <div className="admin-secondary-flat">
       {/* Header matching Codex space.png */}
       <div className="v4-pagehead">
         <div>
@@ -268,7 +268,7 @@ export function AdminSpacesView() {
                 if (saved.ok) await publishVirtualSpaces();
               }}
             >
-              설정 저장 및 게시
+              가상 공간 설정 게시
             </button>
           )}
         </div>
@@ -310,15 +310,14 @@ export function AdminSpacesView() {
           <section className="v4-panel" aria-label="가상 오피스 공간 선택">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Space Template</div>
-                <h2>{state.companyName} 2.5D 가상 오피스</h2>
+                <h2>{state.companyName} 가상 오피스</h2>
               </div>
             </header>
 
             <div className="v4-office-stage">
               <img
                 src="/media/air-spaces/hq.png"
-                alt="에어프레미아 반실사 2.5D 가상 오피스 전체 도면"
+                alt="에어프레미아 반실사 가상 오피스 전체 도면"
                 className="v4-office-img"
                 draggable={false}
               />
@@ -379,7 +378,6 @@ export function AdminSpacesView() {
           <aside className="v4-panel" aria-label="공간 상세 설정">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Room Inspector</div>
                 <h2>{roomLabel || currentRoomDraft?.label}</h2>
               </div>
               <span className="v4-badge v4-badge-blue">{selectedRoomId}</span>
@@ -479,7 +477,6 @@ export function AdminSpacesView() {
           >
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Auditorium Studio</div>
                 <h2>가상 대강의장 ({AUDITORIUM_SEAT_CAPACITY}석)</h2>
               </div>
             </header>
@@ -733,7 +730,6 @@ export function AdminSpacesView() {
           <aside className="v4-panel" aria-label="대강의장 세션 상세 편집">
             <header className="v4-panelhead">
               <div>
-                <div className="v4-eyebrow">Session Editor</div>
                 <h2>{activeSession.code} 상세 편집</h2>
               </div>
               <span className="v4-badge v4-badge-blue">
@@ -923,7 +919,7 @@ export function AdminSpacesView() {
               />
 
               <label className="v4-field-label" htmlFor="sess-content">
-                연결 교육 콘텐츠 (게시 완료본)
+                연결할 게시 콘텐츠
               </label>
               <select
                 id="sess-content"
@@ -998,7 +994,7 @@ export function AdminSpacesView() {
               </div>
 
               <div className="v4-hint-box">
-                저장한 대강의장 세션은 온보딩 프로그램을 새로 게시·배정할 때
+                대강의장 변경은 새 프로그램 버전을 배정할 때
                 해당 버전의 스냅샷으로 고정되어 입사자 가상 교육장 LED 스크린에
                 그대로 반영됩니다.
               </div>
@@ -1039,7 +1035,7 @@ export function AdminSpacesView() {
               onChange={(e) => setNewCourseTitle(e.target.value)}
             />
             <label className="v4-field-label" htmlFor="new-aud-content">
-              대표 교육 콘텐츠 (게시 완료본)
+              대표 게시 콘텐츠
             </label>
             <select
               id="new-aud-content"

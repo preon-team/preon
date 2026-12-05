@@ -8,9 +8,11 @@ const AirHeadquartersMap = lazy(() => import("./AirHeadquartersMap"));
 export function AirCampusGuide({
   startDate,
   config,
+  contact,
 }: {
   startDate: string;
   config: PreboardingConfig;
+  contact?: string;
 }) {
   const [workplace, ...addressParts] = config.firstDayLocation.split(" · ");
   const isHeadquarters = config.firstDayLocation.includes("공항대로 248");
@@ -31,11 +33,12 @@ export function AirCampusGuide({
               {addressParts.length > 0 && <address>{addressParts.join(" · ")}</address>}
             </dd>
           </div>
+          {contact && <div><dt>현장 연락처</dt><dd>{contact}</dd></div>}
           {config.firstDayPrepItems && (
             <div><dt>준비물</dt><dd>{config.firstDayPrepItems}</dd></div>
           )}
         </dl>
-        <p className="air-arrival-note">실제 집결 시간과 위치는 피플팀에서 받은 입사 안내를 확인해 주세요.</p>
+
       </div>
       <div className="air-arrival-map-card" aria-label="첫 출근 위치 지도">
         <div className="air-arrival-map-heading">
