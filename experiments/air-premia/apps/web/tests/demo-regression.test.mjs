@@ -56,6 +56,8 @@ before(async () => {
     "airportMap.ts",
     "auditoriumMap.ts",
     "preboarding-status.ts",
+    "onboarding-plan.ts",
+    "onboarding-route.ts",
   ];
   for (const file of files) {
     const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
@@ -2980,5 +2982,97 @@ describe("SEP-OJT Complete OJT separation from PreOn Onboarding", () => {
     // Preserves non-OJT onboarding completion ("act-1")
     assert.ok(migrated.state.hires[1].completions["act-1"]);
     assert.equal(migrated.state.virtualSpaces.publishedRooms["ops-board"].linkedContentId, null);
+  });
+});
+
+describe("AIR-ONB sky route map v1.1 (OJT-separated)", () => {
+  const prepDone = [
+    { id: "prep", title: "입사 준비", summary: "", done: true },
+    { id: "documents", title: "서류 제출", summary: "", done: true },
+    { id: "first-day", title: "첫 출근", summary: "", done: true },
+  ];
+  const load = async () => ({
+    plan: await import(pathToFileURL(path.join(tempDir, "onboarding-plan.js")).href),
+    route: await import(pathToFileURL(path.join(tempDir, "onboarding-route.js")).href),
+  });
+  const activeHire = (state) => state.hires.find((h) => h.id === state.activeHireId);
+  const complete = (hire, ids) => ({
+    ...hire,
+    completions: {
+      ...hire.completions,
+      ...Object.fromEntries(
+        ids.map((id) => [
+          id,
+          { activityId: id, completedAt: "2026-12-07T01:00:00Z", channel: "journey", attempts: 1 },
+        ]),
+      ),
+    },
+  });
+
+  it("AIR-ONB-07: a hire who finished preparation flies from PRE to D1 across 5 pure onboarding waypoints", async () => {
+    const { plan, route } = await load();
+    const state = seedMod.createInitialDemoState();
+    const r = route.buildOnboardingRoute(plan.buildOnboardingPlan(state, activeHire(state)), prepDone);
+    assert.deepEqual(
+      r.waypoints.map((w) => w.id),
+      ["pre", "day1", "week1", "month1", "finish"],
+    );
+    assert.equal(r.currentId, "day1");
+    assert.equal(r.waypoints[0].status, "done");
+    assert.equal(r.waypoints[1].status, "current");
+    assert.equal(r.waypoints[4].status, "upcoming");
+  });
+
+  it("AIR-ONB-08: completing act-1 finishes D1 (optional admin item may still be waiting) and moves to W1", async () => {
+    const { plan, route } = await load();
+    const state = seedMod.createInitialDemoState();
+    const hire = complete(activeHire(state), ["act-1"]);
+    const r = route.buildOnboardingRoute(plan.buildOnboardingPlan(state, hire), prepDone);
+    assert.equal(r.waypoints.find((w) => w.id === "day1").status, "done");
+    assert.equal(r.currentId, "week1");
+  });
+
+  it("AIR-ONB-09: HQ visits do not move the plane or complete a waypoint", async () => {
+    const { plan, route } = await load();
+    const state = seedMod.createInitialDemoState();
+    const hire = activeHire(state);
+    const before = route.buildOnboardingRoute(plan.buildOnboardingPlan(state, hire), prepDone);
+    const visited = {
+      ...hire,
+      discoveredSpaces: [
+        "lobby",
+        "hr-office",
+        "team-library",
+        "ops-board",
+        "break-lounge",
+        "handoff-lounge",
+      ],
+    };
+    const after = route.buildOnboardingRoute(plan.buildOnboardingPlan(state, visited), prepDone);
+    assert.equal(after.currentId, before.currentId);
+    assert.deepEqual(
+      after.waypoints.map((w) => w.status),
+      before.waypoints.map((w) => w.status),
+    );
+  });
+
+  it("AIR-ONB-10: unfinished preparation is marked open behind the plane (or holds it without a next action); empty legs are omitted", async () => {
+    const { plan, route } = await load();
+    const state = seedMod.createInitialDemoState();
+    const p = plan.buildOnboardingPlan(state, activeHire(state));
+    const pending = prepDone.map((s, i) => (i === 1 ? { ...s, done: false } : s));
+    const behind = route.buildOnboardingRoute(p, pending);
+    assert.equal(behind.currentId, p.next.legId, "the plane follows the NOW BOARDING action");
+    assert.equal(behind.waypoints[0].status, "open");
+    assert.equal(behind.waypoints[0].doneCount, 2);
+    assert.equal(route.buildOnboardingRoute({ ...p, next: null }, pending).currentId, "pre");
+    const noMonth1 = {
+      ...p,
+      legs: p.legs.map((l) => (l.id === "month1" ? { ...l, items: [] } : l)),
+    };
+    assert.deepEqual(
+      route.buildOnboardingRoute(noMonth1, prepDone).waypoints.map((w) => w.id),
+      ["pre", "day1", "week1", "finish"],
+    );
   });
 });

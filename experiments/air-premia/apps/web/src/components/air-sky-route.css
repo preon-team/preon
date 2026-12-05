@@ -1,0 +1,902 @@
+/* ==========================================================================
+   Onboarding sky route — cinematic journey map (Claude experiment v1.1).
+   Scoped to .asr-*; uses the --aob-* brand tokens from air-onboarding.css.
+   ========================================================================== */
+
+.asr {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 22px;
+  color: var(--aob-ink);
+}
+
+/* ---------------- Sky ---------------- */
+
+.asr-sky {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 16 / 7;
+  min-height: 460px;
+  max-height: 620px;
+  border-radius: 28px;
+  color: #fff;
+  background: linear-gradient(180deg, #14213f 0%, #2b3566 36%, #7d4669 64%, #df6f47 86%, #f4ae76 100%);
+  box-shadow: 0 2px 4px rgb(24 39 73 / 10%), 0 24px 60px rgb(24 39 73 / 22%);
+}
+
+.asr-phase-twilight {
+  background: linear-gradient(180deg, #0e1834 0%, #222d5c 46%, #5e3c6c 74%, #b9533f 94%, #d9774a 100%);
+}
+
+.asr-phase-night {
+  background: linear-gradient(180deg, #060b1e 0%, #101a3d 52%, #252b58 80%, #47395f 100%);
+}
+
+.asr-phase-dawn {
+  background: linear-gradient(180deg, #1c2b57 0%, #45599a 40%, #c98576 72%, #f6a56c 88%, #ffd9a6 100%);
+}
+
+.asr-stars {
+  position: absolute;
+  inset: 0 0 35% 0;
+  z-index: -1;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 17% 42%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 26% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 47% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 36%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 63% 16%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 71% 44%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 79% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 93% 14%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 52%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 58%, #fff 50%, transparent 51%);
+  animation: asr-twinkle 6s ease-in-out infinite alternate;
+}
+
+.asr-phase-twilight .asr-stars {
+  opacity: 0.75;
+}
+
+.asr-phase-night .asr-stars {
+  opacity: 1;
+  inset: 0 0 15% 0;
+}
+
+.asr-phase-dawn .asr-stars {
+  opacity: 0.25;
+}
+
+.asr-horizon {
+  position: absolute;
+  inset: auto -10% -38% -10%;
+  height: 70%;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 100%, rgb(255 190 130 / 55%) 0%, rgb(255 140 90 / 18%) 38%, transparent 66%);
+}
+
+.asr-phase-night .asr-horizon {
+  background: radial-gradient(ellipse at 50% 100%, rgb(120 120 220 / 28%) 0%, transparent 60%);
+}
+
+/* Soft cloud bands, drifting at different speeds (parallax). */
+.asr-clouds {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background-repeat: repeat-x;
+}
+
+.asr-clouds-far {
+  bottom: 30%;
+  height: 90px;
+  z-index: 0;
+  opacity: 0.22;
+  background-size: 900px 90px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='90'%3E%3Cg fill='%23fff'%3E%3Cellipse cx='90' cy='60' rx='80' ry='16'/%3E%3Cellipse cx='130' cy='50' rx='46' ry='18'/%3E%3Cellipse cx='420' cy='66' rx='110' ry='14'/%3E%3Cellipse cx='460' cy='56' rx='52' ry='16'/%3E%3Cellipse cx='740' cy='62' rx='90' ry='15'/%3E%3Cellipse cx='705' cy='52' rx='40' ry='14'/%3E%3C/g%3E%3C/svg%3E");
+  animation: asr-drift 140s linear infinite;
+}
+
+.asr-clouds-mid {
+  bottom: 12%;
+  height: 120px;
+  z-index: 0;
+  opacity: 0.32;
+  background-size: 1200px 120px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='120'%3E%3Cg fill='%23fff'%3E%3Cellipse cx='160' cy='86' rx='150' ry='24'/%3E%3Cellipse cx='210' cy='70' rx='70' ry='28'/%3E%3Cellipse cx='120' cy='74' rx='54' ry='22'/%3E%3Cellipse cx='700' cy='90' rx='180' ry='22'/%3E%3Cellipse cx='760' cy='72' rx='80' ry='28'/%3E%3Cellipse cx='1050' cy='88' rx='120' ry='20'/%3E%3C/g%3E%3C/svg%3E");
+  animation: asr-drift 90s linear infinite;
+}
+
+.asr-clouds-near {
+  bottom: -18px;
+  height: 120px;
+  z-index: 3;
+  opacity: 0.55;
+  background-size: 1500px 120px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1500' height='120'%3E%3Cg fill='%23fff'%3E%3Cellipse cx='200' cy='110' rx='240' ry='40'/%3E%3Cellipse cx='300' cy='86' rx='110' ry='44'/%3E%3Cellipse cx='150' cy='92' rx='80' ry='34'/%3E%3Cellipse cx='900' cy='112' rx='300' ry='38'/%3E%3Cellipse cx='980' cy='84' rx='120' ry='46'/%3E%3Cellipse cx='1360' cy='108' rx='200' ry='34'/%3E%3C/g%3E%3C/svg%3E");
+  animation: asr-drift 60s linear infinite;
+}
+
+/* ---------------- NOW BOARDING card ---------------- */
+
+.asr-now {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 4;
+  width: min(305px, 29%);
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgb(10 18 42 / 56%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 22%);
+}
+
+.asr-now-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffd2b5;
+}
+
+.asr-now-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aob-orange);
+  box-shadow: 0 0 0 0 rgb(227 64 39 / 70%);
+  animation: asr-pulse-dot 1.8s ease-out infinite;
+}
+
+.asr-now h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #fff;
+}
+
+.asr-now-meta {
+  margin: 5px 0 12px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 78%);
+}
+
+.asr-now-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--aob-orange);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.88rem;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgb(227 64 39 / 40%);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.asr-now-cta:hover {
+  background: var(--aob-orange-ink);
+  transform: translateY(-1px);
+}
+
+.asr-now-cta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* ---------------- Stage, route and contrail ---------------- */
+
+.asr-stage {
+  position: absolute;
+  inset: 28px 0 0 0;
+  z-index: 2;
+}
+
+.asr-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.asr-route path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.asr-track {
+  stroke: rgb(255 255 255 / 42%);
+  stroke-width: 2;
+  stroke-dasharray: 2 10;
+}
+
+.asr-trail-glow {
+  stroke: #ffc59c;
+  stroke-width: 12;
+  opacity: 0.32;
+  filter: blur(5px);
+}
+
+.asr-trail-core {
+  stroke-width: 3.5;
+}
+
+.asr-trail-spark {
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-dasharray: 16 260;
+  opacity: 0.95;
+  animation: asr-spark 2.6s linear infinite;
+}
+
+/* ---------------- Beacons ---------------- */
+
+.asr-beacons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.asr-beacon {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.asr-beacon button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.asr-beacon-ring {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 70%);
+  background: rgb(10 18 42 / 40%);
+  backdrop-filter: blur(4px);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.asr-beacon-core {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 85%);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.asr-beacon-done .asr-beacon-core {
+  border-color: transparent;
+  background: var(--aob-orange);
+  color: #fff;
+}
+
+.asr-beacon-current .asr-beacon-ring {
+  border-color: #ffb48a;
+  animation: asr-pulse-ring 2.2s ease-out infinite;
+}
+
+.asr-beacon-current .asr-beacon-core {
+  border-color: transparent;
+  background: #fff;
+  box-shadow: 0 0 14px rgb(255 214 180 / 95%);
+}
+
+.asr-beacon-upcoming .asr-beacon-core {
+  background: transparent;
+}
+
+.asr-beacon-open .asr-beacon-core {
+  border-color: #ffc56b;
+  background: #fff3dc;
+  color: #a35a00;
+}
+
+.asr-beacon.is-selected .asr-beacon-ring {
+  transform: scale(1.18);
+  border-color: #fff;
+}
+
+.asr-beacon button:hover .asr-beacon-ring {
+  transform: scale(1.12);
+}
+
+.asr-beacon button:focus-visible {
+  outline: none;
+}
+
+.asr-beacon button:focus-visible .asr-beacon-ring {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.asr-beacon-label {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 55%);
+}
+
+.asr-beacon-label b {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ffd2b5;
+}
+
+.asr-beacon-label span {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.asr-beacon.is-selected .asr-beacon-label span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* ---------------- Plane ---------------- */
+
+.asr-plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 84px;
+  height: 31px;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 35%)) drop-shadow(0 0 12px rgb(255 220 190 / 45%));
+  will-change: transform;
+}
+
+.asr-plane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.asr-plane-body {
+  fill: #fdfdfd;
+}
+
+.asr-plane-tail {
+  fill: var(--aob-navy);
+}
+
+.asr-plane-stab,
+.asr-plane-wing {
+  fill: #e7ebf2;
+}
+
+.asr-plane-wing-far {
+  fill: #c7cfdc;
+}
+
+.asr-plane-engine {
+  fill: var(--aob-navy-2);
+}
+
+.asr-plane-stripe {
+  stroke: var(--aob-orange);
+  stroke-width: 1.6;
+}
+
+.asr-plane-windows circle {
+  fill: #2c3e66;
+}
+
+.asr-plane.is-flying {
+  animation: asr-bob 0.9s ease-in-out infinite alternate;
+}
+
+.asr-sky-hint {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  z-index: 4;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(24 39 73 / 55%);
+  backdrop-filter: blur(6px);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* ---------------- Records strip ---------------- */
+
+.asr-records .aob-records {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+
+.asr-records .aob-record-main {
+  grid-column: auto;
+}
+
+.asr-records .aob-records-note {
+  grid-column: 1 / -1;
+}
+
+/* ---------------- Boarding pass ---------------- */
+
+.asr-pass {
+  position: relative;
+  border-radius: 22px;
+  background: #fff;
+  border: 1px solid var(--aob-line);
+  box-shadow: var(--aob-shadow);
+  overflow: hidden;
+  animation: asr-pass-in 0.35s ease-out;
+}
+
+.asr-pass-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 18px 24px;
+  background: linear-gradient(120deg, var(--aob-navy) 0%, var(--aob-navy-2) 100%);
+  color: #fff;
+}
+
+/* Perforation between stub and body. */
+.asr-pass-head::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -1px;
+  border-bottom: 2px dashed rgb(255 255 255 / 0%);
+}
+
+.asr-pass-body {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px 22px;
+  border-top: 2px dashed var(--aob-line);
+}
+
+.asr-pass-body::before,
+.asr-pass-body::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--aob-ivory, #fff9f3);
+  border: 1px solid var(--aob-line);
+}
+
+.asr-pass-body::before {
+  left: -11px;
+}
+
+.asr-pass-body::after {
+  right: -11px;
+}
+
+.asr-pass-brand {
+  display: grid;
+  gap: 2px;
+}
+
+.asr-pass-brand span,
+.asr-pass-route small,
+.asr-pass-seat small {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffd2b5;
+}
+
+.asr-pass-brand strong {
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.asr-pass-route {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.asr-pass-route div {
+  display: grid;
+  gap: 1px;
+}
+
+.asr-pass-route b {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.asr-pass-arrow {
+  font-size: 1.1rem;
+  color: #ffb48a;
+}
+
+.asr-pass-title h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.asr-pass-title p {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: rgb(255 255 255 / 75%);
+}
+
+.asr-pass-seat {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.asr-pass-seat b {
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+
+.asr-pass-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgb(255 255 255 / 16%);
+}
+
+.asr-pass-status-current {
+  background: var(--aob-orange);
+}
+
+.asr-pass-status-done {
+  background: #1f8a5c;
+}
+
+.asr-pass-status-open {
+  background: #b86a00;
+}
+
+.asr-pass-items,
+.asr-pass-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.asr-pass-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--aob-line);
+  background: #fffdfb;
+}
+
+.asr-pass-steps strong {
+  font-size: 0.95rem;
+  color: var(--aob-ink);
+}
+
+.asr-pass-steps p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--aob-muted);
+}
+
+.asr-step-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--aob-line);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.asr-pass-steps li.is-done .asr-step-mark {
+  border-color: transparent;
+  background: var(--aob-done-bg);
+  color: var(--aob-done);
+}
+
+.asr-pass-finish {
+  display: grid;
+  gap: 12px;
+}
+
+.asr-pass-finish p {
+  margin: 0;
+  color: var(--aob-muted);
+}
+
+.asr-pass-finish div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asr-pass-extras {
+  display: grid;
+  gap: 8px;
+}
+
+.asr-workbooks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+
+.asr-workbooks .air-stop-workbook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px dashed #e4d8cc;
+  border-radius: 14px;
+  background: var(--aob-ivory);
+}
+
+.asr-workbooks .air-stop-workbook strong {
+  color: var(--aob-navy);
+}
+
+/* ---------------- Animations ---------------- */
+
+@keyframes asr-drift {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: -1500px;
+  }
+}
+
+@keyframes asr-twinkle {
+  from {
+    filter: brightness(0.85);
+  }
+  to {
+    filter: brightness(1.25);
+  }
+}
+
+@keyframes asr-spark {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -276;
+  }
+}
+
+@keyframes asr-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 180 138 / 60%);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 16px rgb(255 180 138 / 0%);
+  }
+}
+
+@keyframes asr-pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgb(227 64 39 / 70%);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 8px rgb(227 64 39 / 0%);
+  }
+}
+
+@keyframes asr-bob {
+  from {
+    margin-top: -2px;
+  }
+  to {
+    margin-top: 2px;
+  }
+}
+
+@keyframes asr-pass-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------- Responsive ---------------- */
+
+@media (max-width: 1100px) {
+  .asr-now {
+    width: min(320px, 40%);
+  }
+}
+
+@media (max-width: 900px) {
+  .asr-sky {
+    aspect-ratio: auto;
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+  }
+
+  .asr-now {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: auto;
+    margin: 14px 14px 0;
+  }
+
+  .asr-stage {
+    position: relative;
+    inset: auto;
+    height: 250px;
+    margin-bottom: 26px;
+  }
+
+  .asr-sky-hint {
+    display: none;
+  }
+
+  .asr-records .aob-records {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .asr-records .aob-record-main {
+    grid-column: 1 / -1;
+  }
+
+  .asr-pass-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 14px;
+  }
+
+  .asr-pass-title {
+    grid-column: 1 / -1;
+    order: 4;
+  }
+}
+
+@media (max-width: 560px) {
+  .asr-now {
+    padding: 14px 16px;
+  }
+
+  .asr-now h2 {
+    font-size: 1.12rem;
+  }
+
+  .asr-stage {
+    height: 220px;
+  }
+
+  .asr-beacon-ring {
+    width: 32px;
+    height: 32px;
+  }
+
+  .asr-beacon-core {
+    width: 16px;
+    height: 16px;
+    font-size: 0.6rem;
+  }
+
+  .asr-beacon-label span {
+    display: none;
+  }
+
+  .asr-beacon.is-selected .asr-beacon-label span,
+  .asr-beacon-current .asr-beacon-label span {
+    display: block;
+    font-size: 0.78rem;
+  }
+
+  .asr-plane {
+    width: 56px;
+    height: 21px;
+  }
+
+  .asr-pass-head {
+    padding: 14px 16px;
+  }
+
+  .asr-pass-route b {
+    font-size: 1.15rem;
+  }
+
+  .asr-pass-body {
+    padding: 16px;
+  }
+
+  .asr-pass-items,
+  .asr-pass-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .asr-pass-steps li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+
+  .asr-pass-steps li > :last-child:not(div) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asr-clouds,
+  .asr-stars,
+  .asr-trail-spark,
+  .asr-now-dot,
+  .asr-beacon-current .asr-beacon-ring,
+  .asr-plane.is-flying,
+  .asr-pass {
+    animation: none;
+  }
+
+  .asr-trail-spark {
+    display: none;
+  }
+}

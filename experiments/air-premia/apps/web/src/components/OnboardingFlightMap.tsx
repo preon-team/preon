@@ -182,7 +182,7 @@ export function OnboardingFlightMap({
   );
 }
 
-function WorkbookLink({ station }: { station: AirWorkbookId }) {
+export function WorkbookLink({ station }: { station: AirWorkbookId }) {
   const workbook = airWorkbooks[station];
   const { state, activeHire } = useDemo();
   const saved = readWorkbookDraft(
