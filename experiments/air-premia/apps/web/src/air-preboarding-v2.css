@@ -381,10 +381,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px 14px;
+  gap: 8px;
+  padding: 12px 16px 14px;
   border-top: 2px dashed var(--apb-line);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--apb-muted);
 }
 .apb-pass-foot::before,
@@ -402,12 +402,13 @@
 .apb-pass-route {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--apb-navy);
+  white-space: nowrap;
 }
 .apb-pass-route i {
   position: relative;
-  width: 44px;
+  width: 30px;
   height: 0;
   border-top: 2px dotted var(--apb-orange);
 }
@@ -423,6 +424,7 @@
 .apb-pass-place {
   font-weight: 700;
   text-align: right;
+  white-space: nowrap;
 }
 .apb-pass-hero {
   max-width: 460px;
@@ -528,9 +530,10 @@
   display: grid;
   grid-template-columns: 296px minmax(0, 1fr);
   gap: clamp(24px, 3vw, 40px);
-  max-width: 1340px;
-  margin: 0 auto;
-  padding: 28px clamp(16px, 3vw, 32px) 40px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 24px clamp(16px, 3vw, 32px) 40px;
 }
 .apb-shell-embedded .apb-layout {
   padding-top: 20px;
@@ -551,6 +554,8 @@
 }
 .apb-main {
   min-width: 0;
+  width: 100%;
+  max-width: 1200px;
   display: grid;
   gap: 24px;
   align-content: start;
