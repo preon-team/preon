@@ -1412,9 +1412,10 @@
     grid-template-columns: 36px minmax(0, 1fr);
     padding: 12px 14px;
   }
-  .apb-next img {
-    width: 36px;
-    height: 36px;
+  .apb-next img,
+  .apb-next .guide-avatar-badge {
+    width: 36px !important;
+    height: 36px !important;
   }
   .apb-next .apb-btn {
     grid-column: 1 / -1;

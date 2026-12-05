@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GuideCharacter } from "./GuideCharacter";
 import { Link } from "react-router-dom";
 import { AirBrand } from "./AirBrand";
 
@@ -97,12 +98,7 @@ export function AirGuideNext({
 }) {
   return (
     <div className="gc-moohan-next" aria-label="프리온 안내">
-      <img
-        src="/media/guide-avatar.jpg"
-        alt="에어프레미아 온보딩 가이드"
-        width={65}
-        height={65}
-      />
+      <GuideCharacter size={56} mood="guiding" />
       <div className="gc-moohan-copy">
         <strong>프리온</strong>
         <p>{children}</p>

@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import { AirGuideRobot } from "./GuideCharacter";
 import type {
   JourneyActivity,
   SyntheticHire,
@@ -442,7 +443,7 @@ export const SpaceMap = forwardRef<SpaceMapHandle, SpaceMapProps>(
             >
               <span className="vo-token-shadow" aria-hidden="true" />
               <span className="vo-guide-disc">
-                <img src="/media/guide-avatar.jpg" alt="PreOn Guide" />
+                <AirGuideRobot />
                 <span className="vo-guide-beacon" aria-hidden="true" />
               </span>
               <span className="vo-actor-caption vo-actor-caption-guide">

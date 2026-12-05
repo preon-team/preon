@@ -1220,8 +1220,8 @@
 /* Smart Guide clearance on Journey Map & Fullscreen Virtual Office */
 @media (min-width: 1041px) {
   .guide-dock-on-journey {
-    right: 434px;
-    bottom: 22px;
+    right: 24px;
+    bottom: 24px;
   }
 
   .em-shell:has([data-drawer-open="true"]) .guide-dock-on-space {

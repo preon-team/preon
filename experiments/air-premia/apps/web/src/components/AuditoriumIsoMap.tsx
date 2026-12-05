@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import { AirGuideRobot } from "./GuideCharacter";
 import {
   AUDITORIUM_EXAMPLE_NPCS,
   AUDITORIUM_HOTSPOTS,
@@ -391,7 +392,7 @@ export const AuditoriumIsoMap = forwardRef<
           >
             <span className="vo-token-shadow" aria-hidden="true" />
             <span className="vo-guide-disc">
-              <img src="/media/guide-avatar.jpg" alt="PreOn Guide" />
+              <AirGuideRobot />
               <span className="vo-guide-beacon" aria-hidden="true" />
             </span>
             <span className="vo-actor-caption vo-actor-caption-guide">

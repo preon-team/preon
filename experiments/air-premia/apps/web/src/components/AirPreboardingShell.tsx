@@ -7,6 +7,7 @@ import {
   type PreboardingTone,
 } from "../demo/preboarding-status";
 import { AirBrand } from "./AirBrand";
+import { GuideCharacter } from "./GuideCharacter";
 
 const toneText: Record<PreboardingTone, string> = {
   done: "완료",
@@ -205,7 +206,7 @@ export function AirNextAction({
       className={`apb-next${here ? " is-here" : ""}`}
       aria-label="프리온 가이드 · 지금 할 일"
     >
-      <img src="/media/guide-avatar.jpg" alt="" width={44} height={44} />
+      <GuideCharacter size={44} mood="guiding" />
       <div>
         <span className="apb-next-eyebrow">
           프리온 가이드 · {here ? "이 화면에서 할 일" : "지금 할 일"}
