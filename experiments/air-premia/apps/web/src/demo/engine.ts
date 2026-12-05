@@ -195,8 +195,11 @@ export function nowHHMM(): string {
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }
 
+/** Calendar date of the synthetic workspace; every engine timestamp uses it. */
+export const DEMO_TODAY_ISO = "2026-11-29";
+
 export function nowFull(): string {
-  return `2026-11-29 ${nowHHMM()}`;
+  return `${DEMO_TODAY_ISO} ${nowHHMM()}`;
 }
 
 export function appendAudit(
@@ -1229,14 +1232,14 @@ export function buildSelectWelcomeKit(
         hire.name,
         "환영 선물 수령 선택",
         choice === "office_pickup"
-          ? `${hire.name} 님이 첫 출근 당일 로비 현장 수령을 선택했습니다.`
+          ? `${hire.name} 님이 첫 출근 당일 직접 수령을 선택했습니다.`
           : `${hire.name} 님이 사전 발송 안내 체험을 선택했습니다 (실제 주소 미수집).`,
       ),
     },
     message:
       choice === "office_pickup"
-        ? "첫 출근 당일 1층 로비 현장 수령으로 선택했습니다."
-        : "사전 발송 안내 체험을 선택했습니다. 실제 배송지 정보는 수집하지 않습니다.",
+        ? "웰컴 키트를 첫 출근 때 직접 받는 것으로 저장했어요."
+        : "웰컴 키트 배송 받기를 저장했어요. 발송 일정은 피플팀이 안내해요.",
   };
 }
 

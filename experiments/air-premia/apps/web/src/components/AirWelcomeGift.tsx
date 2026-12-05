@@ -105,11 +105,10 @@ export function AirWelcomeGift() {
     <section className="gc-gift-panel air-welcome-kit" aria-labelledby="gc-gift-title">
       <figure>
         <img src={welcomeGiftPhoto} alt={welcomeGiftAlt} />
-        <figcaption>노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 <span>시연 구성</span></figcaption>
+        <figcaption>노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 <span>구성 예시</span></figcaption>
       </figure>
       <div className="gc-gift-content">
-        <img className="air-welcome-kit-brand" src="/ojt-brand/air-premia-logo.png" alt="에어프레미아" />
-        <h2 id="gc-gift-title">
+                <h2 id="gc-gift-title">
           {state.preboardingConfig.welcomeKitTitle ||
             "웰컴 키트를 준비했어요"}
         </h2>
@@ -204,8 +203,8 @@ export function AirWelcomeGift() {
                 />
               </label>
               <p>
-                배송 주소는 이 탭에만 보관됩니다. 프리뷰에서는 실물 발송이
-                진행되지 않습니다.
+                입력한 주소는 이 브라우저 탭에만 임시로 보관돼요. 발송 여부와
+                일정은 피플팀이 따로 안내해요.
               </p>
             </fieldset>
           )}

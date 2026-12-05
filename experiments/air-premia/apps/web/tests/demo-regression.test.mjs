@@ -18,6 +18,7 @@ let helpersMod;
 let spaceMapMod;
 let auditoriumMapMod;
 let modalFocusMod;
+let preboardingStatusMod;
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -52,6 +53,7 @@ before(async () => {
     "spaceMap.ts",
     "airportMap.ts",
     "auditoriumMap.ts",
+    "preboarding-status.ts",
   ];
   for (const file of files) {
     const src = fs.readFileSync(path.join(demoSrcDir, file), "utf8");
@@ -77,6 +79,9 @@ before(async () => {
   );
   spaceMapMod = await import(
     pathToFileURL(path.join(tempDir, "spaceMap.js")).href
+  );
+  preboardingStatusMod = await import(
+    pathToFileURL(path.join(tempDir, "preboarding-status.js")).href
   );
   auditoriumMapMod = await import(
     pathToFileURL(path.join(tempDir, "auditoriumMap.js")).href
@@ -2716,5 +2721,87 @@ describe("PR #72 DEMO72-01~07 regression tests", () => {
           prev = point;
         }
       }
+  });
+});
+
+describe("CLAUDE-APB preboarding status (independent redesign)", () => {
+  function fresh() {
+    const state = seedMod.createInitialDemoState();
+    const hire = state.hires.find((h) => h.id === "hire-jimin");
+    return { state, hire };
+  }
+  function setDoc(state, hireId, mutate) {
+    state.documents = state.documents.map((d) =>
+      d.hireId === hireId ? mutate(d) : d,
+    );
+  }
+
+  it("APB-01: reading every information step never completes documents", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    hire.preboardingCompletedSteps = [0, 1, 2, 3, 4, 5];
+    hire.preboardingStep = 5;
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.employeeDone, false);
+    assert.equal(docs.tone, "todo");
+    assert.equal(status.next.step, 3);
+    assert.ok(status.tasksDone < status.tasksTotal);
+  });
+
+  it("APB-02: submitted-but-unreviewed documents are 'waiting', not 'approved'", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) => ({ ...d, latestReceivedVersion: 1, reviewStatus: "pending_review" }));
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.tone, "waiting");
+    assert.equal(docs.employeeDone, true);
+    assert.equal(status.docs.allCoreApproved, false);
+  });
+
+  it("APB-03: a correction request becomes the next action with the reviewer's reason", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) =>
+      d.category === "core" && d.title.includes("보안")
+        ? { ...d, latestReceivedVersion: 1, reviewStatus: "changes_requested", revisionReason: "서명 누락" }
+        : { ...d, latestReceivedVersion: 1, reviewStatus: "approved", latestApprovedVersion: 1 },
+    );
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    assert.equal(status.steps.find((s) => s.key === "documents").tone, "action");
+    assert.equal(status.next.step, 3);
+    assert.match(status.next.detail, /서명 누락/);
+  });
+
+  it("APB-04: only approval of every core document reads as 승인 완료", () => {
+    const { state, hire } = fresh();
+    hire.offerAccepted = true;
+    setDoc(state, hire.id, (d) => ({ ...d, latestReceivedVersion: 1, latestApprovedVersion: 1, reviewStatus: "approved" }));
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    const docs = status.steps.find((s) => s.key === "documents");
+    assert.equal(docs.tone, "done");
+    assert.equal(docs.state, "승인 완료");
+  });
+
+  it("APB-05: unsigned offer is always the first next action and D-day uses the workspace calendar", () => {
+    const { state, hire } = fresh();
+    const status = preboardingStatusMod.derivePreboardingStatus(state, hire);
+    assert.equal(status.next.step, 1);
+    assert.equal(
+      status.daysUntilStart,
+      preboardingStatusMod.daysUntil(hire.startDate, engineMod.DEMO_TODAY_ISO),
+    );
+    assert.equal(preboardingStatusMod.dDayLabel(2), "D-2");
+    assert.equal(preboardingStatusMod.dDayLabel(0), "D-DAY");
+  });
+
+  it("APB-06: disabling the welcome kit removes it from the employee's task count", () => {
+    const { state, hire } = fresh();
+    const withKit = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    state.preboardingConfig.welcomeKitEnabled = false;
+    const withoutKit = preboardingStatusMod.derivePreboardingStatus(state, hire, "2026-11-29");
+    assert.equal(withoutKit.tasksTotal, withKit.tasksTotal - 1);
+    assert.equal(withoutKit.steps.find((s) => s.key === "gift").label, "준비 완료");
   });
 });

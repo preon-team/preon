@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { HireDocument } from "../demo/contracts";
 import { useDemo } from "../demo/store";
+import { usePresenterTools } from "./presenterTools";
 
 const maxSize = 10 * 1024 * 1024;
 const imageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
@@ -13,6 +14,7 @@ export function AirDocumentSubmission({
   showScanExample?: boolean;
 }) {
   const inputId = useId();
+  const presenter = usePresenterTools();
   const { submitSyntheticDocument } = useDemo();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -90,9 +92,11 @@ export function AirDocumentSubmission({
   }
 
   return (
-    <div className="pb-doc-actions gc-doc-submit">
-      <label htmlFor={inputId}>
-        <span>{doc.title} 파일 첨부</span>
+    <div className="apb-submit">
+      <label htmlFor={inputId} className="apb-submit-file">
+        <span className="apb-submit-label">
+          {submitted ? "새 파일로 다시 제출" : "파일 첨부"}
+        </span>
         <input
           type="file"
           id={inputId}
@@ -106,42 +110,42 @@ export function AirDocumentSubmission({
       <small id={`${inputId}-help`}>
         {isPhoto ? "JPG·PNG·WEBP" : "PDF·JPG·PNG·WEBP"} · 10MB 이하
       </small>
-      {photo && <img src={photo} alt="첨부한 사원증 사진 미리보기" />}
+      {photo && <img src={photo} alt={`${doc.title} 미리보기`} />}
       {error && (
-        <p className="gc-doc-submit-error" role="alert">
+        <p className="apb-submit-error" role="alert">
           {error}
         </p>
       )}
-      <div className="gc-doc-submit-buttons">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          disabled={!file || pending}
-          onClick={() => void submit("attached")}
-        >
-          {submitted ? "첨부 다시 제출" : "첨부 파일 제출"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          disabled={pending}
-          onClick={() => void submit("sample")}
-        >
-          예시로 제출
-        </button>
-      </div>
-      {showScanExample && (
-        <details className="pb-scan-test">
-          <summary>보안 검사 예외 확인</summary>
+      <button
+        type="button"
+        className="apb-btn apb-btn-primary apb-btn-sm"
+        disabled={!file || pending}
+        onClick={() => void submit("attached")}
+      >
+        {pending ? "제출 중…" : submitted ? "다시 제출하기" : "제출하기"}
+      </button>
+      {presenter && (
+        <div className="apb-presenter" aria-label="발표자 도구">
+          <span>발표자 도구</span>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="apb-btn apb-btn-secondary apb-btn-sm"
             disabled={pending}
-            onClick={() => void submit("scan-failure")}
+            onClick={() => void submit("sample")}
           >
-            보안 검사 실패 예시 제출
+            샘플 파일로 제출
           </button>
-        </details>
+          {showScanExample && (
+            <button
+              type="button"
+              className="apb-btn apb-btn-secondary apb-btn-sm"
+              disabled={pending}
+              onClick={() => void submit("scan-failure")}
+            >
+              열 수 없는 파일 사례
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

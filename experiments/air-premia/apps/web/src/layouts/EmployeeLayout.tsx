@@ -195,7 +195,7 @@ function EmployeeShellInner() {
         )}
       </main>
 
-      <nav className="em-bottom-nav" aria-label="모바일 하단 메뉴">
+      {!isPreboardingFocus && <nav className="em-bottom-nav" aria-label="모바일 하단 메뉴">
         {employeeNav.map(({ path, label, exact, Icon }) => {
           const active = exact
             ? location.pathname === path
@@ -211,9 +211,10 @@ function EmployeeShellInner() {
             </Link>
           );
         })}
-      </nav>
+      </nav>}
 
-      {!isAirOjt && location.pathname !== "/employee/space/airport" && (
+      {/* Preboarding hosts its own inline Guide (next action), so the floating dock is not duplicated there. */}
+      {!isAirOjt && location.pathname !== "/employee/space/airport" && pagePath !== "/employee/preboarding" && !isPreboardingFocus && (
         <PreOnGuide />
       )}
     </div>

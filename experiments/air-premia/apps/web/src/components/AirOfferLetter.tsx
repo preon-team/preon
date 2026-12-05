@@ -146,25 +146,28 @@ export function AirOfferLetter({
         aria-labelledby="gc-offer-sign-title"
       >
         <p className="gc-offer-legal">
-          위 근로조건은 예시입니다. 서명 후 문서 확인 내역만 저장되며 법적
-          효력이 없습니다. 실제 입사와 근로계약은 별도 절차로 진행됩니다.
+          이 서명은 입사 제안을 수락한다는 확인이에요. 구체적인 보수와 근무
+          조건은 개별 근로계약에서 정하며, 근로계약은 피플팀 안내에 따라
+          별도로 체결해요.
         </p>
         <div className="gc-offer-sign-block">
           <div className="gc-offer-sign-head">
             <div>
-              <h2 id="gc-offer-sign-title">수신인 확인 서명</h2>
+              <h2 id="gc-offer-sign-title">입사 제안 수락 서명</h2>
               <p>
                 수신인 <strong>{hire.name}</strong>
               </p>
             </div>
             {hire.offerAccepted && (
-              <span className="pill pill-success">확인 완료</span>
+              <span className="pill pill-success">수락 완료</span>
             )}
           </div>
           {hire.offerAccepted ? (
             <div className="gc-offer-saved" role="status">
               <p>
-                확인 일시 <strong>{hire.offerAcceptedAt}</strong>
+                {hire.offerSignatureName ?? hire.name}님이{" "}
+                <strong>{hire.offerAcceptedAt}</strong>에 입사 제안을 수락했어요.
+                이 안내서는 언제든 다시 열어 볼 수 있어요.
               </p>
             </div>
           ) : (
@@ -207,7 +210,7 @@ function SignatureForm({
           checked={acknowledged}
           onChange={(event) => setAcknowledged(event.target.checked)}
         />
-        <span>위 근로조건 안내와 서명의 효력을 확인했습니다.</span>
+        <span>위 입사 제안과 근로조건 안내를 확인했고, 입사 제안을 수락합니다.</span>
       </label>
       {error && (
         <p className="gc-signature-error" role="alert">
@@ -219,7 +222,7 @@ function SignatureForm({
         className="btn btn-primary"
         disabled={!acknowledged || !signature || pending}
       >
-        {pending ? "서명 저장 중…" : "서명 저장하고 계속 →"}
+        {pending ? "저장 중…" : "서명하고 입사 제안 수락"}
       </button>
     </form>
   );

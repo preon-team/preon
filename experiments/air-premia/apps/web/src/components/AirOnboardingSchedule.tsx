@@ -19,7 +19,7 @@ export function AirOnboardingSchedule({
       <header>
         <div>
           <h2 id="gc-onboarding-plan-title">온보딩 일정</h2>
-          <p>출근 등록부터 첫 업무 인계까지 (피플팀 일정 실시간 연동)</p>
+          <p>출근 등록부터 첫 업무 인계까지, 피플팀이 등록한 예정 일정이에요.</p>
         </div>
         <span className="pill pill-neutral">예정 일정</span>
       </header>
