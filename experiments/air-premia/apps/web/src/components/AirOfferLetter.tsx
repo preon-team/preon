@@ -146,8 +146,8 @@ export function AirOfferLetter({
         aria-labelledby="gc-offer-sign-title"
       >
         <p className="gc-offer-legal">
-          위 근로조건은 예시입니다. 서명 후 문서 확인 내역만 저장되며 법적
-          효력이 없습니다. 실제 입사와 근로계약은 별도 절차로 진행됩니다.
+          이 서명은 입사 제안 내용의 확인과 합류 의사를 기록합니다.
+          근로계약 체결은 별도 절차로 진행됩니다.
         </p>
         <div className="gc-offer-sign-block">
           <div className="gc-offer-sign-head">
@@ -158,7 +158,7 @@ export function AirOfferLetter({
               </p>
             </div>
             {hire.offerAccepted && (
-              <span className="pill pill-success">확인 완료</span>
+              <span className="pill pill-success">서명 완료</span>
             )}
           </div>
           {hire.offerAccepted ? (
@@ -173,6 +173,7 @@ export function AirOfferLetter({
               pending={pending}
               error={error}
               onSave={onSave}
+              name={hire.name}
             />
           )}
         </div>
@@ -182,25 +183,40 @@ export function AirOfferLetter({
 }
 
 function SignatureForm({
+  name,
   pending,
   error,
   onSave,
 }: {
+  name: string;
   pending: boolean;
   error: string | null;
   onSave: (signature: string) => Promise<void>;
 }) {
   const [signature, setSignature] = useState<string | null>(null);
+  const [method, setMethod] = useState<"draw" | "name">("draw");
+  const [typedName, setTypedName] = useState("");
+  const validSignature = method === "draw" ? signature : typedName.trim() === name ? `name:${typedName.trim()}` : null;
   const [acknowledged, setAcknowledged] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signature && acknowledged && !pending) void onSave(signature);
+    if (validSignature && acknowledged && !pending) void onSave(validSignature);
   }
 
   return (
     <form className="gc-offer-sign-form" onSubmit={submit}>
-      <OfferSignaturePad onChange={setSignature} />
+      <fieldset className="preboarding-sign-method">
+        <legend>서명 방법</legend>
+        <label><input type="radio" name="signature-method" checked={method === "draw"} onChange={() => setMethod("draw")} /> 직접 서명</label>
+        <label><input type="radio" name="signature-method" checked={method === "name"} onChange={() => setMethod("name")} /> 이름으로 확인</label>
+      </fieldset>
+      {method === "draw" ? <OfferSignaturePad onChange={setSignature} /> : (
+        <label>확인용 이름
+          <input value={typedName} onChange={(event) => setTypedName(event.target.value)} autoComplete="off" aria-describedby="signature-name-help" />
+          <small id="signature-name-help">수신인 이름 ‘{name}’과 동일하게 입력해 주세요.</small>
+        </label>
+      )}
       <label className="gc-offer-acknowledge">
         <input
           type="checkbox"
@@ -217,9 +233,9 @@ function SignatureForm({
       <button
         type="submit"
         className="btn btn-primary"
-        disabled={!acknowledged || !signature || pending}
+        disabled={!acknowledged || !validSignature || pending}
       >
-        {pending ? "서명 저장 중…" : "서명 저장하고 계속 →"}
+        {pending ? "서명 저장 중…" : "서명하고 계속 →"}
       </button>
     </form>
   );

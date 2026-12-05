@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { GuideProvider } from "../components/GuideContext";
+import { GuideProvider, useGuide } from "../components/GuideContext";
 import {
   IconBook,
   IconChecklist,
@@ -42,6 +42,7 @@ const EMPLOYEE_NAV = [
 ];
 
 function EmployeeShellInner() {
+  const { preboardingBridge } = useGuide();
   const {
     state,
     activeHire,
@@ -59,6 +60,12 @@ function EmployeeShellInner() {
       clearNotice();
     }
   }, [location.pathname, clearNotice]);
+
+  useEffect(() => {
+    if (!lastNotice?.ok) return;
+    const timer = window.setTimeout(clearNotice, 3000);
+    return () => window.clearTimeout(timer);
+  }, [lastNotice, clearNotice]);
 
   const pagePath = location.pathname.replace(/\/$/, "");
   const isAirOjt =
@@ -90,7 +97,7 @@ function EmployeeShellInner() {
     (location.pathname === "/employee/preboarding" ||
       (location.pathname === "/employee" &&
         activeHire.onboardingPhase === "preboarding")) &&
-    activeHire.preboardingStep === 0;
+    (preboardingBridge?.step ?? activeHire.preboardingStep) === 0;
   const isFullscreenSpace =
     location.pathname.startsWith("/employee/space") && activeHire.spaceEnabled;
   const isFullBleedRoute =
@@ -173,13 +180,13 @@ function EmployeeShellInner() {
               role="status"
             >
               <span>{lastNotice.message}</span>
-              <button
+              {!lastNotice.ok && <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={clearNotice}
               >
                 닫기
-              </button>
+              </button>}
             </div>
           </div>
         )}

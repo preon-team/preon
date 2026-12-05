@@ -52,7 +52,14 @@ export interface AuditoriumGuideBridge {
   onGoToVirtualOffice: (() => void) | null;
 }
 
+export interface PreboardingGuideBridge {
+  step: number;
+  onNext: () => void;
+}
+
 interface GuideContextValue {
+  preboardingBridge: PreboardingGuideBridge | null;
+  setPreboardingBridge: (bridge: PreboardingGuideBridge | null) => void;
   minimized: boolean;
   expanded: boolean;
   setMinimized: (val: boolean) => void;
@@ -86,6 +93,7 @@ function readInitialMinimized(): boolean {
 }
 
 export function GuideProvider({ children }: { children: ReactNode }) {
+  const [preboardingBridge, setPreboardingBridge] = useState<PreboardingGuideBridge | null>(null);
   const [minimized, setMinimizedState] =
     useState<boolean>(readInitialMinimized);
   const [expanded, setExpanded] = useState(false);
@@ -121,6 +129,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   return (
     <GuideContext.Provider
       value={{
+        preboardingBridge,
+        setPreboardingBridge,
         minimized,
         expanded,
         setMinimized,

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { WelcomeKitChoice } from "../demo/contracts";
+import { giftDescription } from "../demo/preboarding";
 import { useDemo } from "../demo/store";
 import "./air-welcome-kit.css";
 
@@ -105,7 +106,7 @@ export function AirWelcomeGift() {
     <section className="gc-gift-panel air-welcome-kit" aria-labelledby="gc-gift-title">
       <figure>
         <img src={welcomeGiftPhoto} alt={welcomeGiftAlt} />
-        <figcaption>노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 <span>시연 구성</span></figcaption>
+        <figcaption>노트 · 러기지 태그 · 사원증 스트랩 · 환영 카드 </figcaption>
       </figure>
       <div className="gc-gift-content">
         <img className="air-welcome-kit-brand" src="/ojt-brand/air-premia-logo.png" alt="에어프레미아" />
@@ -114,7 +115,7 @@ export function AirWelcomeGift() {
             "웰컴 키트를 준비했어요"}
         </h2>
         <p>
-          {state.preboardingConfig.welcomeKitDescription ||
+          {giftDescription(state.preboardingConfig.welcomeKitDescription) ||
             "첫 출근 때 직접 받거나, 원하는 주소로 배송을 신청할 수 있어요."}
         </p>
         <form onSubmit={(event) => void save(event)}>
@@ -204,8 +205,8 @@ export function AirWelcomeGift() {
                 />
               </label>
               <p>
-                배송 주소는 이 탭에만 보관됩니다. 프리뷰에서는 실물 발송이
-                진행되지 않습니다.
+                배송 주소는 이 탭에만 보관됩니다. 수령 정보 저장은 실물 발송을
+                확정하지 않습니다.
               </p>
             </fieldset>
           )}

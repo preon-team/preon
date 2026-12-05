@@ -1,3 +1,4 @@
+import { preboardingCopy } from "../demo/preboarding";
 import { useDemo } from "../demo/store";
 import type { HireDocument } from "../demo/contracts";
 import {
@@ -22,7 +23,8 @@ function SubmissionRow({ doc }: { doc: HireDocument }) {
     doc.reviewStatus === "scan_failed"
       ? doc.resubmitNotices[String(doc.latestReceivedVersion)]
       : undefined;
-  const title = doc.title;
+  const title = preboardingCopy(doc.title);
+  const latest = doc.submissions.find((item) => item.version === doc.latestReceivedVersion);
 
   return (
     <details
@@ -39,16 +41,16 @@ function SubmissionRow({ doc }: { doc: HireDocument }) {
         <span
           className={`gc-prep-document-action${!received || correction ? " gc-prep-document-action-primary" : ""}`}
         >
-          {correction ? "다시 제출" : received ? "접수 내역" : "제출하기"}
+          {correction ? "보완 후 재제출" : doc.reviewStatus === "approved" ? "승인 결과 확인" : received ? "제출 내역 확인" : "서류 제출"}
           <span aria-hidden="true">⌄</span>
         </span>
       </summary>
       <div className="gc-prep-document-panel">
         <div>
-          <p>{doc.materialGuide}</p>
+          <p>{preboardingCopy(doc.materialGuide)}</p>
           <dl className="gc-prep-doc-meta">
             <div>
-              <dt>담당</dt>
+              <dt>구분</dt><dd>{doc.required && doc.category === "core" ? "필수" : doc.category === "conditional" ? "해당 시 제출" : "선택"}</dd></div><div><dt>담당</dt>
               <dd>{doc.ownerLabel}</dd>
             </div>
             <div>
@@ -69,22 +71,20 @@ function SubmissionRow({ doc }: { doc: HireDocument }) {
           </dl>
           {doc.revisionReason && (
             <p className="pb-doc-alert pb-doc-alert-warn">
-              보완 요청 · {doc.revisionReason}
+              보완 요청 · {preboardingCopy(doc.revisionReason)}
             </p>
           )}
           {doc.reviewStatus === "scan_failed" && (
             <p className="pb-doc-alert pb-doc-alert-danger">
-              최신 접수본이 보안 검사를 통과하지 못했어요. 정상 파일로 다시
+              최신 접수본을 확인할 수 없어요. 파일을 확인한 뒤 다시
               제출해 주세요.
               {latestFailedNotice &&
                 ` · 재제출 안내 ${latestFailedNotice.sentAt}`}
             </p>
           )}
         </div>
-        <AirDocumentSubmission
-          doc={doc}
-          showScanExample={doc.category === "core"}
-        />
+        {latest && <p>제출 일시: <time>{latest.submittedAt}</time> · 접수 v{latest.version}</p>}
+        {doc.reviewStatus !== "approved" && <AirDocumentSubmission doc={doc} />}
       </div>
     </details>
   );
@@ -111,7 +111,7 @@ export function AirPreboardingDocuments({
         <h1>입사 서류 준비</h1>
         <p>
           사전 온라인 제출 서류와 첫 출근 현장 지참 서류를 함께 정리했어요.
-          예시 제출 내역은 피플팀 검수 화면에 표시됩니다.
+          제출 내역과 담당자의 검수 결과를 이곳에서 확인할 수 있어요.
         </p>
       </div>
       <div className="gc-doc-timeline">
@@ -136,7 +136,7 @@ export function AirPreboardingDocuments({
               >
                 {stats.allCoreSubmitted
                   ? "필수 사전 접수 완료"
-                  : `필수 미제출 ${stats.coreTotal - stats.coreSubmitted}건`}
+                  : `필수 처리 필요 ${stats.coreTotal - stats.coreSubmitted}건`}
               </span>
             )}
           </header>
@@ -149,7 +149,7 @@ export function AirPreboardingDocuments({
           </div>
           {orderedDocs.length > 0 && (
             <p className="gc-prep-footnote">
-              테스트용 예시 파일을 첨부할 수 있어요. 실제 개인정보나 실서류 원문은 전송하지 않습니다.
+              필수 서류와 해당 시 제출하는 서류를 구분해 준비해 주세요.
             </p>
           )}
         </section>

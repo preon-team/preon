@@ -124,3 +124,11 @@
     border-radius: 20px;
   }
 }
+
+.preview-role-inner { margin-top: clamp(24px, 5vh, 60px); }
+.preview-role-intro h1 { word-break: keep-all; overflow-wrap: normal; }
+.preview-role-card > span { min-width: 0; }
+@media (min-width: 721px) and (max-height: 760px) {
+  .preview-role-photo { height: 400px; }
+  .preview-role-intro h1 { font-size: 58px; }
+}

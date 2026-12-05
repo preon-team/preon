@@ -26,7 +26,7 @@ export function PreviewRoleView() {
             >
               <IconUser size={22} />
               <span>
-                <strong>이용자</strong>
+                <strong>입사자로 시작하기</strong>
                 <small>입사 안내 확인하고 시작하기</small>
               </span>
               <IconArrowRight size={20} />
@@ -34,7 +34,7 @@ export function PreviewRoleView() {
             <Link to="/admin/preboarding" className="preview-role-card">
               <IconUsers size={22} />
               <span>
-                <strong>관리자</strong>
+                <strong>관리자로 시작하기</strong>
                 <small>입사 안내 설정과 교육 운영</small>
               </span>
               <IconArrowRight size={20} />

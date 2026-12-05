@@ -137,6 +137,8 @@ export function migrateLegacyCompany(state: DemoState): DemoState {
     companyName: "에어프레미아",
     preboardingConfig: {
       ...config,
+      welcomeKitDescription: config.welcomeKitDescription === "교육 예시용 텀블러, 하드커버 노트, 팀의 환영 편지를 담은 웰컴 키트를 준비했어요. 원하는 수령 방식을 선택해 주세요."
+        ? INITIAL_PREBOARDING_CONFIG.welcomeKitDescription : config.welcomeKitDescription,
       departments: legacyOrganization
         ? structuredClone(INITIAL_PREBOARDING_CONFIG.departments)
         : config.departments,

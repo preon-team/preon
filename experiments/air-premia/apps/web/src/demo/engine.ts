@@ -1235,8 +1235,8 @@ export function buildSelectWelcomeKit(
     },
     message:
       choice === "office_pickup"
-        ? "첫 출근 당일 1층 로비 현장 수령으로 선택했습니다."
-        : "사전 발송 안내 체험을 선택했습니다. 실제 배송지 정보는 수집하지 않습니다.",
+        ? "직접 수령 방식을 저장했습니다."
+        : "배송 수령 방식을 저장했습니다.",
   };
 }
 
@@ -1279,7 +1279,7 @@ export function buildFinishPreboarding(prev: DemoState, hireId: string) {
       ),
     },
     message:
-      "입사 전 준비를 마쳤어요! 이제 첫 출근 온보딩 여정으로 바로 이어갈 수 있습니다.",
+      "입사 안내를 모두 확인했습니다. 남은 준비사항은 언제든 다시 확인할 수 있어요.",
   };
 }
 

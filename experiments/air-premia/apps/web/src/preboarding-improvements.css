@@ -1,0 +1,14 @@
+.air-preboarding { overflow-wrap: anywhere; }
+.preboarding-company-intro, .preboarding-readiness { padding: 1.5rem; border: 1px solid var(--preon-line-strong); border-radius: 18px; background: white; margin-bottom: 1.5rem; }
+.preboarding-company-intro h2 { font-size: 1.1rem; }
+.preboarding-readiness .pb-status-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.preboarding-readiness dd { margin: .5rem 0; line-height: 1.7; }
+.preboarding-sign-method { display: flex; flex-wrap: wrap; gap: 1rem; border: 0; padding: 0; }
+.preboarding-sign-method label { display: flex; align-items: center; gap: .4rem; }
+.air-preboarding .gc-pb-slim-count { white-space: nowrap; font-size: .8rem; }
+@media (max-width: 600px) {
+ .preboarding-readiness .pb-status-strip { grid-template-columns: minmax(0,1fr); }
+ .air-preboarding .gc-pb-slim-header { gap: .3rem; }
+ .air-preboarding .gc-pb-slim-left { display: none; }
+ .air-preboarding .gc-pb-slim-center { flex: 1; }
+}

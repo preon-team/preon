@@ -35,7 +35,7 @@ export function AirPreboardingPath({
     >
       <ol>
         {preboardingSteps.map((step, index) => {
-          const label = index === 5 && !giftEnabled ? "준비 완료" : step;
+          const label = index === 5 && !giftEnabled ? "입사 준비 현황" : step;
           const isCurrent = current === index;
           const isDone = completed.includes(index);
           const isLocked = index > available;
@@ -45,7 +45,7 @@ export function AirPreboardingPath({
                 type="button"
                 className={`gc-pb-dot-btn${isCurrent ? " is-current" : ""}${isDone ? " is-done" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
-                aria-label={`${index + 1}단계 ${label}${isDone ? " (완료)" : isCurrent ? " (현재)" : ""}`}
+                aria-label={`${index + 1}단계 ${label}${isDone ? " (확인 완료)" : isCurrent ? " (현재)" : ""}`}
                 title={`${index + 1}. ${label}`}
                 disabled={isLocked}
                 onClick={() => onSelect(index)}
@@ -83,7 +83,7 @@ export function AirPreboardingPath({
       <div className="gc-pb-slim-center">{pillNav}</div>
       <div className="gc-pb-slim-right" aria-live="polite">
         <span className="gc-pb-slim-count">
-          {current + 1} / {preboardingSteps.length}
+          입사 안내 확인 {new Set(completed).size} / {preboardingSteps.length}
         </span>
       </div>
     </header>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { HireDocument } from "../demo/contracts";
+import { preboardingCopy } from "../demo/preboarding";
 import { useDemo } from "../demo/store";
 
 const maxSize = 10 * 1024 * 1024;
@@ -7,10 +8,8 @@ const imageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
 export function AirDocumentSubmission({
   doc,
-  showScanExample = false,
 }: {
   doc: HireDocument;
-  showScanExample?: boolean;
 }) {
   const inputId = useId();
   const { submitSyntheticDocument } = useDemo();
@@ -57,7 +56,7 @@ export function AirDocumentSubmission({
     if (pending || (mode === "attached" && !file)) return;
     setPending(true);
     setError("");
-    const title = doc.title.replace(/\s+/g, "");
+    const title = preboardingCopy(doc.title).replace(/\s+/g, "");
     const extension =
       mode === "scan-failure"
         ? "bin"
@@ -70,7 +69,7 @@ export function AirDocumentSubmission({
       mode === "attached"
         ? "첨부"
         : mode === "sample"
-          ? "예시"
+          ? "제출"
           : "검사실패예시";
     try {
       const result = await submitSyntheticDocument(
@@ -121,28 +120,8 @@ export function AirDocumentSubmission({
         >
           {submitted ? "첨부 다시 제출" : "첨부 파일 제출"}
         </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          disabled={pending}
-          onClick={() => void submit("sample")}
-        >
-          예시로 제출
-        </button>
       </div>
-      {showScanExample && (
-        <details className="pb-scan-test">
-          <summary>보안 검사 예외 확인</summary>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={pending}
-            onClick={() => void submit("scan-failure")}
-          >
-            보안 검사 실패 예시 제출
-          </button>
-        </details>
-      )}
+
     </div>
   );
 }
