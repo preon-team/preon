@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGuide } from "../components/GuideContext";
 import { AirCampusGuide } from "../components/AirCampusGuide";
@@ -37,7 +37,7 @@ export function EmployeePreboardingView() {
     startOnboardingPhase,
   } = useDemo();
   const navigate = useNavigate();
-  const { setMinimized, setExpanded } = useGuide();
+  const { setMinimized, setExpanded, setPreboardingBridge } = useGuide();
 
   const config = state.preboardingConfig;
   const availableStep = preboardingResumeStep(activeHire);
@@ -72,7 +72,7 @@ export function EmployeePreboardingView() {
     setView({ hireId: activeHire.id, step });
   }
 
-  async function advanceFromStep(step: number) {
+  const advanceFromStep = useCallback(async (step: number) => {
     if (transitionPending) return;
     setTransitionPending(true);
     setTransitionError("");
@@ -81,7 +81,12 @@ export function EmployeePreboardingView() {
       if (result.ok) { setView(currentStep < availableStep ? { hireId: activeHire.id, step: Math.min(5, step + 1) } : null); setVideoPlaying(false); }
       else setTransitionError(result.message);
     } finally { setTransitionPending(false); }
-  }
+  }, [activeHire.id, availableStep, currentStep, transitionPending, completePreboardingStep]);
+
+  useEffect(() => {
+    setPreboardingBridge({ step: currentStep, onNext: () => { void advanceFromStep(currentStep); } });
+    return () => setPreboardingBridge(null);
+  }, [currentStep, advanceFromStep, setPreboardingBridge]);
 
   async function handleConfirmOffer() {
     if (acceptingOffer) return;
@@ -129,7 +134,6 @@ export function EmployeePreboardingView() {
         onSelect={goToStep}
       />
 
-      {currentStep < availableStep && <div className="preboarding-resume"><span>이전 안내를 확인하고 있어요.</span><button className="btn btn-secondary" onClick={() => setView(null)}>진행하던 단계로 돌아가기</button></div>}
       {transitionError && <p role="alert">{transitionError}</p>}
       {currentStep === 0 && (
         <section
@@ -146,13 +150,12 @@ export function EmployeePreboardingView() {
           <div className="gc-landing-content">
             <div className="gc-landing-copy">
               <h1>
-                <span>{activeHire.name}님,</span>{" "}
-                에어프레미아의 새로운 시작을 함께해요.
+                <span>{firstName}님,</span>{" "}
+                에어프레미아 입사를 축하합니다.
               </h1>
               <p>
                 {preboardingCopy(config.welcomeSubcopy)}
               </p>
-              <p className="preboarding-hire-facts">{activeHire.department} · {activeHire.roleTitle} · 입사 예정일 {activeHire.startDate}</p>
             </div>
             <section className="gc-landing-video" aria-label="신규 입사자 환영 영상">
               <div className="gc-landing-video-player">
@@ -181,7 +184,7 @@ export function EmployeePreboardingView() {
             </section>
           </div>
           <div className="gc-landing-tools gc-landing-guide-tools">
-            <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`} step={currentStep}
+            <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`}
               action={
                 <button
                   type="button"
@@ -189,11 +192,11 @@ export function EmployeePreboardingView() {
                   disabled={transitionPending}
                   onClick={() => void advanceFromStep(0)}
                 >
-                  입사 준비 시작하기 <span aria-hidden="true">→</span>
+                  입사 제안서 보기 <span aria-hidden="true">→</span>
                 </button>
               }
             >
-              안녕하세요, {activeHire.name}님. 입사 준비부터 첫 업무까지 함께할 가이드입니다. 영상과 관계없이 입사 준비를 시작할 수 있어요.
+              {nextGuide[0]}
             </AirGuideNext>
           </div>
         </section>
@@ -291,7 +294,7 @@ export function EmployeePreboardingView() {
                 {readiness.confirmed === 6 ? "입사 안내를 모두 확인했습니다. 남은 준비사항은 언제든 다시 확인할 수 있습니다." : "입사 안내를 확인한 뒤 온보딩으로 이어가세요. 남은 서류와 수령 방식은 나중에도 확인할 수 있습니다."}
               </p>
             </div>
-            <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`} step={currentStep}
+            <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`}
               action={
                 <button
                   type="button"
@@ -326,7 +329,7 @@ export function EmployeePreboardingView() {
       )}
       {currentStep > 0 && currentStep < 5 && (
         <div className="gc-guided-footer">
-          <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`} step={currentStep}
+          <AirGuideNext key={`${state.resetEpoch}:${activeHire.id}:${currentStep}`}
             action={
               currentStep === 1 && !activeHire.offerAccepted ? (
                 <a className="btn gc-guide-forward" href="#gc-offer-sign-title">

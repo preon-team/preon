@@ -23,6 +23,7 @@ interface QuickFaq {
 export function PreOnGuide() {
   const { state, activeHire, setPreboardingStep } = useDemo();
   const {
+    preboardingBridge,
     minimized,
     expanded,
     setMinimized,
@@ -47,7 +48,7 @@ export function PreOnGuide() {
 
   useEffect(() => {
     setSelectedFaq(null);
-  }, [location.pathname, activeHire.preboardingStep]);
+  }, [location.pathname, activeHire.preboardingStep, preboardingBridge?.step]);
 
   const firstName =
     activeHire.name.length >= 2 ? activeHire.name.slice(1) : activeHire.name;
@@ -77,7 +78,7 @@ export function PreOnGuide() {
   // EMP-007 / EMP-008: When an in-office or in-auditorium mission popup is open,
   // the popup embeds the single unified PreOn Guide companion inside itself —
   // hide the external floating dock so Guide is NEVER duplicated.
-  if (isPreboarding || learningBridge?.inModal) {
+  if (learningBridge?.inModal) {
     return null;
   }
 
@@ -328,7 +329,7 @@ export function PreOnGuide() {
       },
     ];
   } else if (isPreboarding) {
-    const step = activeHire.preboardingStep;
+    const step = preboardingBridge?.step ?? activeHire.preboardingStep;
     if (step === 0) {
       greetingLine = `안녕하세요, ${firstName}님. 합격을 축하드려요! 앞으로 제가 입사 준비부터 회사 적응까지 함께할게요.`;
       promptLine = "먼저 입사 제안을 확인해 볼까요?";
@@ -338,7 +339,8 @@ export function PreOnGuide() {
       ctaLabel = "입사 제안 확인하기 →";
       ctaAction = () => {
         setExpanded(false);
-        setPreboardingStep(activeHire.id, 1);
+        if (preboardingBridge) preboardingBridge.onNext();
+        else void setPreboardingStep(activeHire.id, 1);
       };
     } else if (step === 1) {
       greetingLine = activeHire.offerAccepted
@@ -355,7 +357,8 @@ export function PreOnGuide() {
         ctaLabel = "회사 · 팀 소개 보기 →";
         ctaAction = () => {
           setExpanded(false);
-          setPreboardingStep(activeHire.id, 2);
+          if (preboardingBridge) preboardingBridge.onNext();
+        else void setPreboardingStep(activeHire.id, 2);
         };
       }
     } else if (step === 2) {
@@ -370,7 +373,8 @@ export function PreOnGuide() {
       ctaLabel = "입사 서류 준비로 이동 →";
       ctaAction = () => {
         setExpanded(false);
-        setPreboardingStep(activeHire.id, 3);
+        if (preboardingBridge) preboardingBridge.onNext();
+        else void setPreboardingStep(activeHire.id, 3);
       };
     } else if (step === 3) {
       if (scanFailedDoc) {
@@ -395,7 +399,8 @@ export function PreOnGuide() {
       ctaLabel = "첫 출근 안내 보기 →";
       ctaAction = () => {
         setExpanded(false);
-        setPreboardingStep(activeHire.id, 4);
+        if (preboardingBridge) preboardingBridge.onNext();
+        else void setPreboardingStep(activeHire.id, 4);
       };
     } else if (step === 4) {
       greetingLine = `첫 출근은 ${state.preboardingConfig.firstDayTime}, ‘${state.preboardingConfig.firstDayLocation}’에서 시작해요.`;
@@ -406,7 +411,8 @@ export function PreOnGuide() {
       ctaLabel = "환영 선물·완료로 이동 →";
       ctaAction = () => {
         setExpanded(false);
-        setPreboardingStep(activeHire.id, 5);
+        if (preboardingBridge) preboardingBridge.onNext();
+        else void setPreboardingStep(activeHire.id, 5);
       };
     } else {
       mood = activeHire.preboardingFinished ? "celebrating" : "guiding";
