@@ -32,17 +32,19 @@ export function AirCollegePeople({
         </ul>
       )}
 
-      <section className="air-team-work" aria-labelledby="air-team-work-title">
-        <h3 id="air-team-work-title">우리 팀의 주요 업무</h3>
-        <ul>
-          {config.teamDuties.map((duty) => (
-            <li key={duty.title}>
-              <strong>{duty.title}</strong>
-              <p>{duty.detail}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {!isHrTeam && config.teamDuties.length > 0 && (
+        <section className="air-team-work" aria-labelledby="air-team-work-title">
+          <h3 id="air-team-work-title">우리 팀의 주요 업무</h3>
+          <ul>
+            {config.teamDuties.map((duty) => (
+              <li key={duty.title}>
+                <strong>{duty.title}</strong>
+                <p>{duty.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h3 className="air-people-grid-title">첫 출근에 만나는 동료</h3>
       <div className="air-people-grid">
@@ -81,26 +83,28 @@ export function AirCollegePeople({
       </div>
 
       {isHrTeam && (
-        <section
-          className="apb-card apb-collab-matrix"
-          aria-labelledby="apb-collab-title"
-        >
-          <header>
-            <h3 id="apb-collab-title">주요 협업 관계 안내</h3>
-            <p>입사 후 업무 상황에 따라 주로 소통하게 되는 협업 역할입니다.</p>
-          </header>
+        <details className="apb-card apb-collab-matrix apb-collab-details">
+          <summary className="apb-collab-summary">
+            <div>
+              <strong id="apb-collab-title">주요 협업 관계 안내</strong>
+              <span>업무 상황별 협업 부서 · {AIR_PREMIA_HR_TEAM_PROFILE.collaborators.length}개 역할</span>
+            </div>
+            <span className="apb-collab-toggle" aria-hidden="true">
+              펼쳐 보기 ⌄
+            </span>
+          </summary>
           <dl className="apb-collab-list">
             {AIR_PREMIA_HR_TEAM_PROFILE.collaborators.map((item) => (
               <div key={item.target}>
                 <dt>{item.target}</dt>
                 <dd>
                   <strong>{item.role}</strong>
-                  <span>문의 상황 · {item.when}</span>
+                  <span>{item.when}</span>
                 </dd>
               </div>
             ))}
           </dl>
-        </section>
+        </details>
       )}
     </section>
   );

@@ -24,8 +24,7 @@ export function AirOnboardingSchedule({
           <div>
             <h2 id="gc-onboarding-plan-title">첫 출근 예정 일정</h2>
             <p>
-              본사 입사 첫날과 초기 적응 흐름을 미리 살펴볼 수 있는 예정 일정입니다.
-              실제 세부 일정은 소속팀 및 인사 담당자의 안내에 따라 달라질 수 있습니다.
+              본사 입사 첫날과 초기 적응 흐름입니다. 세부 일정은 담당자 안내에 따라 조정될 수 있습니다.
             </p>
           </div>
           <span className="pill pill-neutral">예정 일정</span>
@@ -40,7 +39,7 @@ export function AirOnboardingSchedule({
                 ? firstDaySchedule.map((ev) => ({
                     key: ev.id,
                     time: ev.time,
-                    name: `${ev.title} — ${ev.tasks[0] ?? ev.place}`,
+                    name: ev.title,
                   }))
                 : phase.events.map((ev) => ({
                     key: `${ev.time}-${ev.name}`,

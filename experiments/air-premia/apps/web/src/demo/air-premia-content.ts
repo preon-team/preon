@@ -41,8 +41,7 @@ export const AIR_PREMIA_CULTURE_VIDEO = {
   watchUrl: "https://www.youtube.com/watch?v=FKQSLafwY8E",
   embedUrl:
     "https://www.youtube-nocookie.com/embed/FKQSLafwY8E?autoplay=1&rel=0&playsinline=1",
-  description:
-    "에어프레미아 구성원들이 직접 소개하는 우리의 문화와 함께 일하는 방식을 만나보세요.",
+  description: "현직자가 직접 소개하는 에어프레미아의 문화와 일하는 방식",
   meta: {
     status: "OFFICIAL",
     sources: ["https://www.youtube.com/watch?v=FKQSLafwY8E"],
@@ -55,30 +54,30 @@ export const AIR_PREMIA_JOB_PROFILES = {
     department: "인사팀",
     jobTitle: "HR Operations 담당자",
     intro:
-      "에어프레미아의 구성원이 원활하게 업무에 집중하고 성장할 수 있도록 인사 운영과 구성원 경험을 지원하는 역할입니다. 인사 데이터의 정확성을 높이고, 입사부터 퇴사까지의 구성원 경험을 개선하며, 다양한 HR 프로젝트를 통해 조직의 성장과 업무 효율화에 기여합니다.",
+      "구성원이 업무에 몰입하고 성장할 수 있도록 인사 운영과 구성원 경험을 지원하는 역할입니다.",
     dutyGroups: [
       {
-        title: "HR 데이터 및 시스템 운영",
+        title: "HR 데이터 · 시스템",
         items: [
-          "인사정보 입력, 검증 및 최신 상태 관리",
-          "인사 데이터 분석 및 보고자료 작성",
+          "인사정보 입력·검증 및 최신화",
+          "인사 데이터 분석 및 보고",
           "HR 대시보드 관리",
         ],
       },
       {
-        title: "구성원 라이프사이클 관리",
+        title: "구성원 라이프사이클",
         items: [
-          "신규 입사자 및 퇴사자 관련 프로세스 운영",
+          "입·퇴사 프로세스 운영",
           "구성원 경험 개선",
-          "평가, 교육, 조직문화 제도의 운영 지원",
+          "평가·교육·조직문화 운영 지원",
         ],
       },
       {
         title: "HR 프로젝트",
         items: [
-          "전사 인사 프로젝트의 기획 및 실행 지원",
-          "반복 업무의 자동화 기회 탐색",
-          "인사 운영 프로세스의 효율성 개선",
+          "전사 HR 프로젝트 기획·실행 지원",
+          "반복 업무 자동화 발굴",
+          "인사 운영 프로세스 효율화",
         ],
       },
     ],
@@ -95,33 +94,14 @@ export const AIR_PREMIA_JOB_PROFILES = {
 
 export const AIR_PREMIA_BENEFITS = {
   items: [
-    {
-      title: "임직원 우대 항공권",
-      description: "항공사 구성원을 위한 항공권 혜택",
-    },
-    {
-      title: "시차출퇴근제",
-      description: "업무 환경에 맞춘 유연한 출퇴근 제도",
-    },
-    {
-      title: "다양한 휴가 제도",
-      description: "연차, 반차, 반반차 등 휴가 제도",
-    },
-    {
-      title: "식사 지원",
-      description: "구성원의 근무 생활을 위한 식사 지원",
-    },
-    {
-      title: "경조사 지원",
-      description: "구성원의 주요 경조사에 대한 지원",
-    },
-    {
-      title: "건강관리실",
-      description: "구성원의 건강관리를 위한 지원 환경",
-    },
+    { title: "임직원 우대 항공권", description: "구성원 항공권 혜택" },
+    { title: "시차출퇴근제", description: "유연한 출퇴근 제도" },
+    { title: "다양한 휴가 제도", description: "연차 · 반차 · 반반차" },
+    { title: "식사 지원", description: "근무 중 식사 지원" },
+    { title: "경조사 지원", description: "주요 경조사 지원" },
+    { title: "건강관리실", description: "사내 건강관리 지원" },
   ],
-  footnote:
-    "세부 이용 기준과 적용 대상은 입사 후 사내 복리후생 안내를 통해 확인하실 수 있습니다.",
+  footnote: "세부 이용 기준은 입사 후 사내 복리후생 안내에서 확인합니다.",
   meta: {
     status: "PUBLIC_JOB_POST",
     sources: [
@@ -135,14 +115,10 @@ export const AIR_PREMIA_BENEFITS = {
 export const AIR_PREMIA_COMPANY_FACTS = {
   headingTitle: "꼭 필요한 것만 담은 프리미엄",
   facts: [
-    { label: "회사명", value: "에어프레미아 주식회사 (Air Premia Inc.)" },
-    { label: "설립일", value: "2017년 7월 27일" },
-    { label: "대표이사", value: "유명섭" },
-    { label: "본사", value: "서울특별시 강서구 공항대로 248, 4층" },
-    { label: "사업 모델", value: "Hybrid Service Carrier (HSC)" },
-    { label: "주요 사업", value: "국제선 여객 운송, 항공화물 운송" },
-    { label: "주요 기종", value: "Boeing 787-9 Dreamliner" },
-    { label: "주요 허브", value: "인천국제공항" },
+    { label: "설립 · 대표이사", value: "2017.07.27 · 유명섭" },
+    { label: "본사", value: "서울 강서구 공항대로 248, 4층" },
+    { label: "사업 모델 · 주력 기종", value: "HSC · Boeing 787-9 Dreamliner" },
+    { label: "주요 사업 · 허브", value: "국제선 여객·화물 · 인천국제공항" },
   ],
   meta: {
     status: "OFFICIAL",
@@ -158,24 +134,12 @@ export const AIR_PREMIA_COMPANY_FACTS = {
 export const AIR_PREMIA_HSC_MODEL = {
   title: "Hybrid Service Carrier",
   summary:
-    "HSC는 대형 항공사와 저비용 항공사의 장점을 결합해 고객에게 합리적인 가격으로 필요한 프리미엄 서비스를 제공하는 항공사 모델입니다. 에어프레미아는 특히 중장거리 노선에서 고객이 체감할 수 있는 좌석의 편안함, 서비스의 품질, 효율적인 운영을 중요하게 생각합니다.",
+    "대형 항공사의 편안함과 저비용 항공사의 합리적 운임을 결합한 중장거리 하이브리드 항공사 모델입니다.",
   pillars: [
-    {
-      title: "본질적인 프리미엄",
-      description: "고객에게 실질적인 가치가 있는 서비스에 집중",
-    },
-    {
-      title: "합리적인 가격",
-      description: "효율적인 운영과 가격 경쟁력의 균형 추구",
-    },
-    {
-      title: "중장거리 경쟁력",
-      description: "장거리 이동에 필요한 고객 경험 개선",
-    },
-    {
-      title: "고객 중심 혁신",
-      description: "고객 경험을 바탕으로 서비스와 업무 방식 발전",
-    },
+    { title: "본질적인 프리미엄", description: "고객 가치 중심 서비스" },
+    { title: "합리적인 가격", description: "효율적 운영과 가격 경쟁력" },
+    { title: "중장거리 경쟁력", description: "장거리 이동 경험 개선" },
+    { title: "고객 중심 혁신", description: "현장 경험 기반 지속 발전" },
   ],
   meta: {
     status: "OFFICIAL",
@@ -187,8 +151,7 @@ export const AIR_PREMIA_HSC_MODEL = {
 export const AIR_PREMIA_PERFORMANCE_2025 = {
   basisLabel: "2025년 기준",
   announcedAt: "2026년 1월 21일 공식 발표",
-  summary:
-    "2025년 에어프레미아는 창사 이후 처음으로 연간 수송 여객 100만 명을 돌파했습니다. 여객과 화물 사업을 함께 발전시키며 중장거리 항공 네트워크의 경쟁력을 확대해 나가고 있습니다.",
+  summary: "창사 첫 연간 여객 100만 명 돌파, 여객·화물 동반 성장",
   metrics: [
     { label: "연간 수송 여객", value: "약 109만 명", detail: "1,088,964명" },
     { label: "연간 운항편수", value: "4,118편", detail: "국제선 운항 기준" },
@@ -221,122 +184,45 @@ export interface CoreValueGroup {
 }
 
 export const AIR_PREMIA_CORE_VALUES_AND_WORK_CODE = {
-  note: "공개 자료를 바탕으로 정리한 3대 핵심가치와 15가지 Work Code 요약입니다. 최신 공식 원문은 채용 홈페이지에서 확인할 수 있습니다.",
+  note: "공개 자료 기반 3대 핵심가치·15가지 Work Code 요약 (최신 원문은 공식 채용 페이지 참고)",
   groups: [
     {
       id: "authenticity",
       order: "01",
       title: "업을 향한 진정성",
-      description:
-        "자신의 분야에서 전문성을 높이고 책임감 있게 일하며, 고객에게 더 나은 가치를 제공하기 위해 노력합니다.",
+      description: "전문성과 책임감으로 고객 가치를 높입니다.",
       workCodes: [
-        {
-          number: "01",
-          title: "최고의 전문 역량",
-          description:
-            "지속적인 학습과 경험을 통해 자신의 분야에서 전문성을 높입니다.",
-        },
-        {
-          number: "02",
-          title: "고객 가치에 몰입",
-          description:
-            "고객이 필요로 하는 차별적인 가치를 찾아 실현합니다.",
-        },
-        {
-          number: "03",
-          title: "시작부터 결과까지 책임",
-          description: "담당한 업무의 과정과 최종 결과를 책임집니다.",
-        },
-        {
-          number: "04",
-          title: "담대한 목표 설정",
-          description:
-            "단순한 경쟁사 비교를 넘어 높은 목표에 도전합니다.",
-        },
+        { number: "01", title: "최고의 전문 역량", description: "지속적 학습으로 분야 전문성 강화" },
+        { number: "02", title: "고객 가치에 몰입", description: "차별적인 고객 가치 발굴·실현" },
+        { number: "03", title: "시작부터 결과까지 책임", description: "업무 과정과 최종 결과에 끝까지 책임" },
+        { number: "04", title: "담대한 목표 설정", description: "경쟁사 비교를 넘어 높은 목표에 도전" },
       ],
     },
     {
       id: "excellence",
       order: "02",
       title: "용기 있는 탁월함",
-      description:
-        "중요한 문제에 집중하고 주도적으로 실행하며, 성공과 실패에서 배워 더 좋은 결과를 만들어갑니다.",
+      description: "본질에 집중하고 주도적으로 실행하며 배웁니다.",
       workCodes: [
-        {
-          number: "05",
-          title: "본질에 집중하기",
-          description:
-            "고객의 관점에서 가장 중요한 문제를 찾아 해결합니다.",
-        },
-        {
-          number: "06",
-          title: "임팩트 중심의 우선순위",
-          description:
-            "고객과 회사에 가장 큰 성과를 가져오는 업무를 우선합니다.",
-        },
-        {
-          number: "07",
-          title: "주도적으로 실행하기",
-          description:
-            "실행할 수 있는 시점부터 과감하게 시작하고 개선합니다.",
-        },
-        {
-          number: "08",
-          title: "성과를 정리하는 마무리",
-          description:
-            "결과를 기록하고 업무 과정을 돌아보며 다음 업무에 활용합니다.",
-        },
-        {
-          number: "09",
-          title: "실패에서 배우기",
-          description:
-            "새로운 시도의 실패를 성장과 학습의 기회로 활용합니다.",
-        },
+        { number: "05", title: "본질에 집중하기", description: "고객 관점의 핵심 문제 해결" },
+        { number: "06", title: "임팩트 중심 우선순위", description: "가장 큰 성과를 내는 업무 우선" },
+        { number: "07", title: "주도적으로 실행하기", description: "실행 가능한 시점부터 빠르게 개선" },
+        { number: "08", title: "성과를 정리하는 마무리", description: "결과 기록과 회고로 다음 업무에 활용" },
+        { number: "09", title: "실패에서 배우기", description: "새로운 시도의 실패를 성장 자산으로 전환" },
       ],
     },
     {
       id: "collaboration",
       order: "03",
       title: "모두의 목표를 위한 협업",
-      description:
-        "동료의 전문성을 존중하고 신뢰를 바탕으로 소통하며, 개별 부서보다 회사 전체의 목표를 생각합니다.",
+      description: "신뢰와 존중을 바탕으로 전사 목표를 함께 이룹니다.",
       workCodes: [
-        {
-          number: "10",
-          title: "회사 전체의 관점",
-          description:
-            "개별 조직보다 회사 전체에 더 나은 방향을 생각합니다.",
-        },
-        {
-          number: "11",
-          title: "투명하고 솔직한 소통",
-          description:
-            "함께 일하는 동료에게 진행 상황과 업무 맥락을 공유합니다.",
-        },
-        {
-          number: "12",
-          title: "주도적인 문제 발견과 제기",
-          description:
-            "업무 중 발견한 문제를 역할에 관계없이 적극적으로 제기합니다.",
-        },
-        {
-          number: "13",
-          title: "데이터와 근거로 판단",
-          description:
-            "직관에만 의존하지 않고 객관적인 근거를 바탕으로 의견을 제시합니다.",
-        },
-        {
-          number: "14",
-          title: "수평적 존중",
-          description:
-            "직책에 관계없이 서로의 의견과 전문성을 존중합니다.",
-        },
-        {
-          number: "15",
-          title: "결정 이후 함께 실행",
-          description:
-            "충분히 논의하고 결정한 방향에 대해서는 함께 협력합니다.",
-        },
+        { number: "10", title: "회사 전체의 관점", description: "개별 부서보다 전사 최적 방향 우선" },
+        { number: "11", title: "투명하고 솔직한 소통", description: "진행 상황과 업무 맥락을 투명하게 공유" },
+        { number: "12", title: "주도적인 문제 제기", description: "역할에 관계없이 발견한 문제를 적극 공유" },
+        { number: "13", title: "데이터와 근거로 판단", description: "객관적 근거를 바탕으로 의견 제시" },
+        { number: "14", title: "수평적 존중", description: "직책에 관계없이 전문성과 의견 존중" },
+        { number: "15", title: "결정 이후 함께 실행", description: "충분한 논의 후 결정된 방향에 협력" },
       ],
     },
   ] satisfies readonly CoreValueGroup[],
@@ -355,7 +241,7 @@ export const AIR_PREMIA_AFFILIATE_LABS = {
   name: "Air Premia Labs",
   badge: "별도 관계사",
   description:
-    "에어프레미아의 디지털 기술 혁신을 담당하는 관계사로, 항공권 예약 웹·앱 등 항공 관련 IT 서비스를 개발합니다. 본사 IT 운영 기능과는 별도 법인으로 운영됩니다.",
+    "항공권 예약 웹·앱 등 항공 IT 서비스를 개발하는 별도 관계사 (본사 IT 운영과 별도 법인)",
   url: "https://labsblog.airpremia.com/labs/",
   meta: {
     status: "OFFICIAL",
@@ -398,7 +284,7 @@ export const AIR_PREMIA_ORG_COLLABORATION: Record<string, string> = {
 export const AIR_PREMIA_HR_TEAM_PROFILE = {
   title: "함께 일하게 될 인사팀을 소개합니다.",
   summary:
-    "인사팀은 에어프레미아의 구성원이 각자의 전문성을 발휘하며 성장할 수 있는 업무 환경을 만들어가는 조직입니다. 채용 이후 구성원의 입사와 적응을 지원하고, 인사 데이터와 제도를 운영하며, 교육과 조직문화 및 HR 프로세스의 개선을 함께 고민합니다. HR Operations 담당자는 이러한 인사 운영의 기반을 관리하고 구성원 경험을 개선하는 역할을 수행합니다.",
+    "구성원의 입사·성장·제도 운영을 지원하며 HR 운영 기반과 구성원 경험을 만들어가는 조직입니다.",
   workAreas: [
     "인사 데이터 운영",
     "온보딩 및 오프보딩",
@@ -454,61 +340,20 @@ export const AIR_PREMIA_HR_TEAM_PROFILE = {
 export const AIR_PREMIA_WORK_TOOLS = {
   title: "에어프레미아의 업무 환경",
   intro:
-    "다양한 분야의 구성원이 원활하게 협업하고 필요한 업무 정보를 공유할 수 있도록 디지털 업무 환경을 활용합니다. 입사 후 업무에 필요한 시스템과 접근 권한은 소속팀 및 담당자의 안내에 따라 확인해 주세요.",
+    "직무별 권한 안내에 따라 아래 디지털 협업·업무 시스템을 활용합니다.",
   tools: [
-    {
-      name: "Slack",
-      description: "팀 간 소통, 프로젝트 협업, 업무 이력 공유",
-      scope: "협업 · 커뮤니케이션",
-    },
-    {
-      name: "Notion",
-      description: "업무 문서, 프로젝트 진행 상황 및 협업 기록",
-      scope: "문서 · 위키",
-    },
-    {
-      name: "Google Workspace",
-      description: "이메일, 일정 관리 및 문서 협업",
-      scope: "메일 · 일정",
-    },
-    {
-      name: "e-HR",
-      description: "인사정보와 임직원 셀프서비스",
-      scope: "인사 시스템",
-    },
-    {
-      name: "SAP ERP",
-      description: "전사 자원 및 업무 데이터 관리",
-      scope: "전사 자원관리",
-    },
-    {
-      name: "그룹웨어",
-      description: "사내 업무 승인과 전자결재",
-      scope: "전자결재",
-    },
-    {
-      name: "Jira Service Management",
-      description: "IT 지원 요청 및 처리 관리 (요청·운영 부서 기준)",
-      scope: "IT 지원",
-    },
-    {
-      name: "Workato",
-      description: "업무 시스템 간 프로세스 자동화 (담당 직무 기준)",
-      scope: "자동화",
-    },
-    {
-      name: "CLAP",
-      description: "목표 및 성과관리 지원 (적용 범위 별도 안내)",
-      scope: "성과관리",
-    },
-    {
-      name: "Greeting",
-      description: "HR 및 채용 담당자가 사용하는 채용·지원자 관리 도구",
-      scope: "HR · 채용 전용",
-    },
+    { name: "Slack", description: "팀 소통 · 프로젝트 협업", scope: "협업" },
+    { name: "Notion", description: "업무 문서 · 위키 기록", scope: "문서" },
+    { name: "Google Workspace", description: "메일 · 일정 · 문서 협업", scope: "오피스" },
+    { name: "e-HR", description: "인사정보 · 임직원 셀프서비스", scope: "HR" },
+    { name: "SAP ERP", description: "전사 자원 · 업무 데이터", scope: "ERP" },
+    { name: "그룹웨어", description: "사내 업무 승인 · 전자결재", scope: "결재" },
+    { name: "Jira Service Management", description: "IT 지원 요청·처리 (요청·운영 기준)", scope: "IT 지원" },
+    { name: "Workato", description: "시스템 간 자동화 (담당 직무 기준)", scope: "자동화" },
+    { name: "CLAP", description: "목표·성과관리 (적용 범위 별도 안내)", scope: "성과관리" },
+    { name: "Greeting", description: "채용·지원자 관리", scope: "HR·채용 전용" },
   ],
-  footnote:
-    "시스템별 계정과 접근 권한은 직무 및 소속팀 안내에 따라 개별 확인합니다.",
+  footnote: "시스템 계정과 접근 권한은 직무·소속팀 안내에 따라 개별 확인합니다.",
   meta: {
     status: "PUBLIC_CASE",
     sources: [
@@ -530,36 +375,15 @@ export const AIR_PREMIA_HQ_ARRIVAL = {
   transitGuide: "서울 지하철 5호선 발산역 인근",
   naverMapUrl: "https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%20%EA%B0%95%EC%84%9C%EA%B5%AC%20%EA%B3%B5%ED%95%AD%EB%8C%80%EB%A1%9C%20248",
   prepItems: [
-    {
-      title: "입사 안내 및 일정 확인",
-      tag: "사전 확인",
-      description: "인사 담당자에게 전달받은 첫 출근 일정과 안내 사항을 미리 확인합니다.",
-    },
-    {
-      title: "필요한 준비서류 확인",
-      tag: "서류 점검",
-      description: "온라인 제출 항목과 첫 출근 때 확인이 필요한 서류를 점검합니다.",
-    },
-    {
-      title: "본사 위치 및 이동 경로 확인",
-      tag: "이동 안내",
-      description: "서울특별시 강서구 공항대로 248(대방빌딩 4층, 발산역 인근) 이동 경로를 확인합니다.",
-    },
-    {
-      title: "담당자 안내에 따른 준비물 확인",
-      tag: "개별 안내",
-      description: "복장이나 지참 물품 등은 담당자의 최신 입사 안내를 기준으로 준비합니다.",
-    },
-    {
-      title: "첫날 소속팀과 확인할 질문 정리",
-      tag: "적응 준비",
-      description: "초기 업무 목표와 협업 방식에 대해 팀 리더와 나누고 싶은 질문을 정리해 둡니다.",
-    },
+    { title: "입사 안내 · 일정 확인", tag: "사전 확인", description: "인사 담당자 안내 일정 확인" },
+    { title: "필요 준비서류 점검", tag: "서류", description: "온라인 제출·현장 확인 서류 점검" },
+    { title: "본사 위치 · 경로 확인", tag: "이동", description: "공항대로 248 (대방빌딩 4층, 발산역 인근)" },
+    { title: "담당자 안내 준비물", tag: "안내", description: "복장·지참물은 최신 입사 안내 기준" },
+    { title: "첫날 질문 정리", tag: "적응", description: "소속팀과 나눌 초기 목표·협업 질문" },
   ],
   initialExpectations: {
     title: "초기 역할 및 기대치 확인",
-    intro:
-      "입사 후에는 소속팀의 업무 목표와 자신의 역할을 이해하고, 팀 리더와 함께 초기 업무 및 학습 방향을 확인하게 됩니다. 다음 내용을 함께 이야기해 보세요.",
+    intro: "입사 첫 주 팀 리더와 함께 확인할 5가지 핵심 주제입니다.",
     topics: [
       "소속팀의 주요 목표",
       "나에게 기대하는 역할",

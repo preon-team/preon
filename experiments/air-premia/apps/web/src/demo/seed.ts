@@ -41,14 +41,14 @@ export const SYNTHETIC_SOURCES: SyntheticSource[] = [
 export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
   welcomeHeadline: "새로운 프레미안이 되신 것을 축하합니다.",
   welcomeSubcopy:
-    "에어프레미아와 함께 새로운 항공 여행의 가치를 만들어갈 여러분을 환영합니다. 고객에게 꼭 필요한 프리미엄을 제공하기 위해 서로의 전문성을 존중하고 함께 성장하는 여정이 시작됩니다. 첫 출근 전 필요한 준비사항과 앞으로 함께 일하게 될 조직을 만나보세요.",
+    "에어프레미아와 함께 새로운 항공 여행의 가치를 만들어갈 여정이 시작됩니다. 첫 출근 전 필요한 준비와 함께할 조직을 만나보세요.",
   companyIntro:
-    "에어프레미아는 중장거리 항공 여행에서 합리적인 비용과 차별화된 서비스의 가치를 함께 제공하는 하이브리드 항공사입니다. 보잉 787-9 드림라이너를 기반으로 고객이 필요로 하는 편안한 좌석과 기내 서비스에 집중하며, 미주와 아시아를 연결하는 항공 네트워크를 발전시켜 나가고 있습니다. 여객 운송뿐 아니라 항공기 화물 공간을 활용한 화물 운송 사업을 통해 글로벌 항공 시장에서 새로운 경쟁력을 만들어가고 있습니다.",
+    "보잉 787-9 드림라이너를 기반으로 합리적인 비용과 꼭 필요한 프리미엄을 제공하는 중장거리 하이브리드 항공사(HSC)입니다.",
   mission: "사람 중심의 HSC모델을 개척해 고객의 모든 여정을 혁신합니다.",
   vision: "필요한 것만 담은 프리미엄 서비스로 사랑받는 항공사",
   teamIntroTitle: "함께 일하게 될 인사팀을 소개합니다.",
   teamIntroSummary:
-    "인사팀은 에어프레미아의 구성원이 각자의 전문성을 발휘하며 성장할 수 있는 업무 환경을 만들어가는 조직입니다. HR Operations 담당자는 인사 운영의 기반을 관리하고 구성원 경험을 개선하는 역할을 수행합니다.",
+    "구성원의 입사·성장·제도 운영을 지원하며 HR 운영 기반과 구성원 경험을 만들어갑니다.",
   teamDuties: [
     {
       title: "HR 데이터 및 시스템 운영",
@@ -241,9 +241,8 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
       level: "팀장",
       department: "인사팀",
       photo: "/media/member-lead.jpg",
-      workSummary:
-        "인사팀의 업무 방향과 우선순위를 조율하고 구성원의 성장과 역할 안착을 지원합니다.",
-      helpWhen: "초기 역할과 팀 업무 목표, 우선순위를 함께 확인하고 싶을 때",
+      workSummary: "인사팀 방향·우선순위 조율 및 역할 안착 지원",
+      helpWhen: "초기 역할, 팀 목표, 업무 우선순위",
       firstDayTime: "15:00",
       firstDayPlace: "본사 4층 회의실",
       officeSpotId: "team-library",
@@ -256,9 +255,8 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
       level: "선임 매니저",
       department: "인사팀",
       photo: "/media/member-mentor.jpg",
-      workSummary:
-        "인사 데이터 관리, 온·오프보딩 절차, HR 대시보드 및 프로세스 효율화 실무를 함께 이끕니다.",
-      helpWhen: "첫 업무 절차, 인사 데이터 검증 기준, 실무 적응이 필요할 때",
+      workSummary: "인사 데이터, 온·오프보딩, HR 대시보드 실무",
+      helpWhen: "첫 업무 절차, 데이터 검증, 실무 적응",
       firstDayTime: "13:30",
       firstDayPlace: "본사 4층 인사팀",
       officeSpotId: "ops-board",
@@ -271,9 +269,8 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
       level: "매니저",
       department: "노무팀",
       photo: "/media/member-buddy.jpg",
-      workSummary:
-        "급여·사회보험 인계, 복리후생 안내, 사무환경 및 첫 주 적응 일정을 함께 돕습니다.",
-      helpWhen: "급여정보·입퇴사 인계, 사무환경이나 복리후생이 궁금할 때",
+      workSummary: "급여·사회보험 인계, 복리후생, 사무환경 지원",
+      helpWhen: "급여정보 인계, 복리후생, 사무공간",
       firstDayTime: "12:00",
       firstDayPlace: "본사 인근 점심 교류",
       officeSpotId: "break-lounge",
@@ -286,9 +283,8 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
       level: "매니저",
       department: "인사팀",
       photo: "/media/member-hr.jpg",
-      workSummary:
-        "입사 서류 확인, 첫 출근 환영 및 공통교육·학습 계획 안내를 지원합니다.",
-      helpWhen: "입사일 안내, 제출 서류 확인, 첫날 행정 절차가 궁금할 때",
+      workSummary: "입사 서류 확인, 첫 출근 환영 및 공통교육 안내",
+      helpWhen: "입사일 일정, 서류 확인, 행정 절차",
       firstDayTime: "09:00",
       firstDayPlace: "본사 4층 도착 안내",
       officeSpotId: "hr-office",
@@ -380,7 +376,7 @@ export const INITIAL_PREBOARDING_CONFIG: PreboardingConfig = {
   welcomeKitEnabled: true,
   welcomeKitTitle: "새로운 여정을 위한 웰컴 키트",
   welcomeKitDescription:
-    "에어프레미아에서의 새로운 시작을 환영합니다. 앞으로 함께할 여정의 첫 순간을 기념하고, 소속팀과 함께 새로운 경험을 만들어가세요.",
+    "에어프레미아에서의 첫 시작을 기념하는 웰컴 키트를 준비했어요. 원하는 수령 방식을 선택해 주세요.",
 };
 
 export const INITIAL_OJT_CATALOG: OjtCatalogEntry[] = [
@@ -1901,8 +1897,7 @@ export function createInitialDemoState(): DemoState {
         required: true,
         category: "core",
         ownerLabel: "정보보안실 · 인사팀",
-        materialGuide:
-          "회사의 정보 취급 및 보안 관련 안내사항을 확인합니다. 개인정보가 포함된 실제 서류는 제출하지 말아 주세요.",
+        materialGuide: "회사의 정보 취급 및 보안 관련 안내사항을 확인합니다.",
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 0,
         latestReviewableVersion: null,
@@ -1922,8 +1917,7 @@ export function createInitialDemoState(): DemoState {
         required: true,
         category: "core",
         ownerLabel: "Payroll · 인사팀",
-        materialGuide:
-          "급여 지급을 위해 필요한 계좌정보 확인 절차입니다. 개인정보가 포함된 실제 서류는 제출하지 말아 주세요.",
+        materialGuide: "급여 지급을 위한 계좌정보 확인 절차입니다.",
         dueLabel: "입사일 전 제출",
         latestReceivedVersion: 0,
         latestReviewableVersion: null,

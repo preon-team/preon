@@ -342,15 +342,15 @@ export function EmployeePreboardingView() {
               </div>
             </section>
 
-            {/* 5.1 Company Basic Info + 5.7 2025 Aviation Performance */}
+            {/* 5.1 Company Basic Info + 5.3 HSC + 5.7 2025 Performance (Unified Card) */}
             <section
               className="apb-card apb-facts-section"
               aria-labelledby="apb-facts-title"
             >
               <header className="apb-card-head">
                 <div>
-                  <span className="apb-eyebrow">COMPANY PROFILE</span>
-                  <h2 id="apb-facts-title">에어프레미아 기본 정보</h2>
+                  <span className="apb-eyebrow">COMPANY AT A GLANCE</span>
+                  <h2 id="apb-facts-title">한눈에 보는 에어프레미아</h2>
                 </div>
                 <a
                   className="apb-link"
@@ -373,7 +373,7 @@ export function EmployeePreboardingView() {
               <div className="apb-perf-block">
                 <div className="apb-perf-head">
                   <div>
-                    <h3>2025년 항공운송 실적</h3>
+                    <h3>2025년 주요 성과</h3>
                     <p>{AIR_PREMIA_PERFORMANCE_2025.summary}</p>
                   </div>
                   <span className="apb-pill apb-tone-waiting">
@@ -394,28 +394,21 @@ export function EmployeePreboardingView() {
                   {AIR_PREMIA_PERFORMANCE_2025.announcedAt}
                 </p>
               </div>
-            </section>
 
-            {/* 5.3 HSC Business Model */}
-            <section
-              className="apb-card apb-hsc-section"
-              aria-labelledby="apb-hsc-title"
-            >
-              <header className="apb-card-head">
-                <div>
-                  <span className="apb-eyebrow">BUSINESS MODEL</span>
-                  <h2 id="apb-hsc-title">{AIR_PREMIA_HSC_MODEL.title}</h2>
+              <div className="apb-hsc-inline" aria-label={AIR_PREMIA_HSC_MODEL.title}>
+                <div className="apb-hsc-inline-head">
+                  <strong>{AIR_PREMIA_HSC_MODEL.title}</strong>
+                  <span>{AIR_PREMIA_HSC_MODEL.summary}</span>
                 </div>
-              </header>
-              <p className="apb-hsc-summary">{AIR_PREMIA_HSC_MODEL.summary}</p>
-              <div className="apb-hsc-grid">
-                {AIR_PREMIA_HSC_MODEL.pillars.map((pillar, idx) => (
-                  <article key={pillar.title} className="apb-hsc-pillar">
-                    <span>{String(idx + 1).padStart(2, "0")}</span>
-                    <h3>{pillar.title}</h3>
-                    <p>{pillar.description}</p>
-                  </article>
-                ))}
+                <div className="apb-hsc-grid">
+                  {AIR_PREMIA_HSC_MODEL.pillars.map((pillar, idx) => (
+                    <article key={pillar.title} className="apb-hsc-pillar">
+                      <span>{String(idx + 1).padStart(2, "0")}</span>
+                      <h3>{pillar.title}</h3>
+                      <p>{pillar.description}</p>
+                    </article>
+                  ))}
+                </div>
               </div>
             </section>
 
@@ -529,9 +522,9 @@ export function EmployeePreboardingView() {
                   <span className="apb-eyebrow">WORK ENVIRONMENT</span>
                   <h2 id="apb-tools-title">{AIR_PREMIA_WORK_TOOLS.title}</h2>
                 </div>
+                <span className="apb-meta-inline">{AIR_PREMIA_WORK_TOOLS.intro}</span>
               </header>
-              <p className="apb-hsc-summary">{AIR_PREMIA_WORK_TOOLS.intro}</p>
-              <ul className="apb-tools-grid" aria-label="주요 업무 도구">
+              <ul className="apb-tools-grid apb-tools-compact" aria-label="주요 업무 도구">
                 {AIR_PREMIA_WORK_TOOLS.tools.map((tool) => (
                   <li key={tool.name}>
                     <div className="apb-tool-top">

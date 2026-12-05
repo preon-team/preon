@@ -120,12 +120,11 @@ export function AirOfferLetter({
         title="근무조건 안내"
         rows={[
           ["고용형태", "정규직"],
-          ["소속", `${hire.department} (${hire.roleTitle})`],
+          ["소속 · 직무", `${hire.department} · ${hire.roleTitle}`],
           ["근무지", profile.workplace],
           ["입사일", startDateFormatted],
-          ["급여", "입사 제안 시 개별 협의된 조건"],
-          ["수습기간", "개별 입사 조건에 따름"],
-          ["근무시간", "회사 및 소속 직무의 근무 기준에 따름"],
+          ["급여 · 수습", "개별 입사 조건에 따름"],
+          ["근무시간", "회사 및 직무 근무 기준에 따름"],
           ["입사 담당", `에어프레미아 ${hire.hrContactName}`],
         ]}
       />
@@ -148,8 +147,7 @@ export function AirOfferLetter({
         aria-labelledby="gc-offer-sign-title"
       >
         <p className="gc-offer-legal">
-          이 서명은 입사 제안을 수락한다는 확인 절차입니다. 세부 보수 및 근로조건은
-          개별 근로계약에서 정하며, 근로계약은 담당자의 안내에 따라 별도로 체결합니다.
+          본 확인은 입사 제안 수락 절차이며, 세부 근로조건은 별도 근로계약으로 확정합니다.
         </p>
         <div className="gc-offer-sign-block">
           <div className="gc-offer-sign-head">
