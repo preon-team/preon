@@ -1,0 +1,302 @@
+.air-location-bar {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  background: #fff;
+  border-bottom: 1px solid #dce2e9;
+  color: #172b43;
+  position: relative;
+  z-index: 160;
+  box-sizing: border-box;
+}
+.air-location-bar > div {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 24px;
+  background: #f2f3f5;
+}
+.air-location-bar a {
+  padding: 8px 22px;
+  border-radius: 20px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #172b43;
+  white-space: nowrap;
+}
+.air-location-bar a[aria-current="page"] {
+  background: #b54e2f;
+  color: #fff;
+}
+.air-location-bar small {
+  font-size: 12px;
+  color: #5b6472;
+}
+.air-space-content {
+  height: calc(100% - 64px);
+  overflow: auto;
+}
+.air-space-content .vo-fullscreen-shell {
+  height: 100%;
+}
+.air-space-content .aud-led-bezel-slot {
+  left: 25.84%;
+  top: 20.3%;
+  width: 48.15%;
+  height: 41.66%;
+}
+.air-space-fallback {
+  padding: 32px;
+}
+.air-airport {
+  height: 100%;
+  overflow: auto;
+  background: #f5f4f1;
+  color: #172b43;
+}
+.air-airport-heading {
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff;
+}
+.air-airport h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+.air-airport p {
+  margin: 0;
+  line-height: 1.6;
+}
+.air-airport-heading p {
+  color: #526174;
+  font-size: 14px;
+}
+.air-airport-scroll {
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  background: #e8e8e5;
+}
+.air-airport-world {
+  position: relative;
+  width: min(100%, calc(60vh * 1672 / 941));
+  flex-shrink: 0;
+  aspect-ratio: 1672/941;
+  overflow: hidden;
+}
+.air-airport-world > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+}
+.air-airport-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.air-airport-route polyline {
+  fill: none;
+  stroke: #c45b35;
+  stroke-width: 0.35;
+  stroke-dasharray: 1 0.7;
+}
+.air-airport-pin {
+  position: absolute;
+  transform: translate(-50%, -150%);
+  border-radius: 20px;
+  border: 1px solid #d6dce4;
+  background: #fff;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 3px 14px #142b4430;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.air-airport-pin:first-of-type {
+  transform: translate(0, -150%);
+}
+.air-airport-pin[aria-pressed="true"] {
+  background: #172b43;
+  color: #fff;
+}
+.air-player {
+  position: absolute;
+  transform: translate(-50%, -85%);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  transition:
+    left 0.55s linear,
+    top 0.55s linear;
+  z-index: 4;
+}
+.air-player b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #172b43;
+  color: #fff;
+  box-shadow: 0 0 0 3px #c45b35;
+}
+.air-player small {
+  font-size: 11px;
+  background: #fff;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.air-companion {
+  position: absolute;
+  transform: translate(-70%, -100%);
+  background: #fff;
+  border: 2px solid #c45b35;
+  border-radius: 16px;
+  padding: 4px;
+  font-size: 11px;
+  pointer-events: none;
+  transition:
+    left 0.55s linear,
+    top 0.55s linear;
+}
+.air-airport-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  background: white;
+  flex-wrap: wrap;
+}
+.air-airport-controls > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.air-airport button:not(.air-airport-pin) {
+  border: 1px solid #b9c4cf;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fff;
+  color: #172b43;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.air-airport-panels {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.air-airport-panels article,
+.air-airport-panels aside {
+  background: #fff;
+  border: 1px solid #dce2e9;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 12px;
+}
+.air-airport-panels h2,
+.air-airport-panels p {
+  width: 100%;
+  margin: 0;
+}
+.air-airport-panels h2 {
+  font-size: 18px;
+}
+.air-space-disclaimer {
+  padding: 0 24px 24px;
+  font-size: 12px;
+  color: #536174;
+}
+.air-airport :focus-visible,
+.air-location-bar a:focus-visible {
+  outline: 3px solid #b54e2f;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .air-location-bar {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .air-location-bar > strong,
+  .air-location-bar > small {
+    display: none;
+  }
+  .air-location-bar > div {
+    width: 100%;
+    justify-content: center;
+  }
+  .air-location-bar a {
+    padding: 8px 18px;
+  }
+  .air-airport-heading {
+    padding: 12px;
+  }
+  .air-airport h1 {
+    font-size: 20px;
+  }
+  .air-airport-panels {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+  .air-airport-controls {
+    padding: 12px;
+  }
+  .air-space-content {
+    padding-bottom: 60px;
+  }
+  .air-space-content .vo-fullscreen-shell {
+    min-height: 480px;
+  }
+  .air-airport-scroll {
+    display: block;
+    max-height: none;
+  }
+  .air-airport-world {
+    width: 760px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-player,
+  .air-companion {
+    transition: none;
+  }
+}
+
+/* Keep the location bar outside scrolling content and fit legacy scene canvases. */
+.em-main-fullscreen:has(.air-location-bar) {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.air-location-bar {
+  flex-shrink: 0;
+}
+.em-main-fullscreen .air-space-content {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.air-airport-panels aside h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

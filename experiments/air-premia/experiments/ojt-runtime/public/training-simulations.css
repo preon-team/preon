@@ -1,0 +1,215 @@
+.training-simulation .training-case,
+.training-simulation .training-return-note {
+  margin-block: 4px 16px;
+  border-inline-start: 3px solid var(--practice-accent);
+  padding: 12px 14px;
+  background: var(--practice-surface);
+}
+
+.training-simulation .training-case h4,
+.training-simulation .training-receipt h4,
+.training-simulation .training-return-note h4,
+.training-simulation .training-items h4 {
+  margin-block: 0 7px;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.training-simulation .training-case p,
+.training-simulation .training-return-note p,
+.training-simulation .training-receipt p {
+  margin-block: 6px 0;
+  line-height: 1.55;
+}
+
+.training-simulation .training-case details {
+  margin-block-start: 8px;
+}
+
+.training-simulation .training-case summary {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  color: var(--practice-accent);
+  font-weight: 700;
+  padding-block: 6px;
+}
+
+.training-simulation .training-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 11px 0 4px;
+}
+
+.training-simulation .training-ledger > div {
+  min-width: 0;
+}
+
+.training-simulation .training-ledger dt,
+.training-simulation .training-table caption {
+  color: var(--practice-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.training-simulation .training-ledger dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.training-simulation .training-items {
+  border-block: 1px solid var(--practice-line);
+  margin-block: 2px 14px;
+  padding-block: 11px 0;
+}
+
+.training-simulation .training-sap-items {
+  grid-template-columns: 2fr repeat(2, minmax(90px, 1fr));
+}
+
+.training-simulation .training-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.training-simulation .training-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+.training-simulation .training-table caption {
+  text-align: start;
+  margin-block-end: 4px;
+}
+
+.training-simulation .training-table th,
+.training-simulation .training-table td {
+  text-align: start;
+  padding: 6px 8px;
+  border: 1px solid var(--practice-line);
+  line-height: 1.3;
+}
+
+.training-simulation .training-flag,
+.training-simulation .training-return-note h4 {
+  color: #8a3c14;
+}
+
+.training-simulation .training-return-note,
+.training-simulation .practice-workspace .training-receipt[data-training-state="needs-correction"] {
+  background: #fff7ec;
+  color: #70340f;
+  border-color: #b26b41;
+}
+
+.training-simulation .practice-workspace .training-receipt {
+  margin-block: 0 16px;
+  border-inline-start: 3px solid var(--practice-accent);
+  padding: 12px 14px;
+}
+
+.training-simulation .training-receipt ul {
+  margin-block: 6px 0;
+  padding-inline-start: 20px;
+}
+
+.training-simulation .training-receipt:focus,
+.training-simulation .training-case summary:focus-visible,
+.training-simulation .training-notice-row summary:focus-visible {
+  outline: 2px solid var(--practice-accent);
+  outline-offset: 2px;
+}
+
+.training-simulation .training-actions {
+  margin-block-start: 12px;
+}
+
+.training-simulation .training-document-picker [data-document-case] {
+  display: none;
+}
+
+.training-simulation .training-document-picker:has([value="coordination"]:checked) [data-document-case="coordination"],
+.training-simulation .training-document-picker:has([value="training"]:checked) [data-document-case="training"],
+.training-simulation .training-document-picker:has([value="supplies"]:checked) [data-document-case="supplies"] {
+  display: block;
+}
+
+.training-simulation .training-notices {
+  border-block: 1px solid var(--practice-line);
+}
+
+.training-simulation .training-notice-row + .training-notice-row {
+  border-block-start: 1px solid var(--practice-line);
+}
+
+.training-simulation .training-notice-row summary {
+  display: grid;
+  grid-template-columns: minmax(82px, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding-block: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.training-simulation .training-notice-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.training-simulation .training-notice-row summary strong::before {
+  content: "+";
+  display: inline-block;
+  width: 1em;
+  color: var(--practice-accent);
+}
+
+.training-simulation .training-notice-row[open] summary strong::before {
+  content: "−";
+}
+
+.training-simulation .training-notice-row .training-notice-team,
+.training-simulation .training-notice-row time {
+  color: var(--practice-muted);
+  font-size: 0.8rem;
+}
+
+.training-simulation .training-notice-row p {
+  margin-block: 0 12px;
+  line-height: 1.55;
+}
+
+.training-simulation .training-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding-inline-start: 1.35rem;
+  margin-block: 10px 0;
+}
+
+.training-simulation .training-route span {
+  display: block;
+  color: var(--practice-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 540px) {
+  .training-simulation .training-sap-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .training-simulation .training-sap-items .field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .training-simulation .training-notice-row summary {
+    grid-template-columns: 1fr auto;
+  }
+
+  .training-simulation .training-notice-row summary strong {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

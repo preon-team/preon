@@ -1,0 +1,420 @@
+.gc-video {
+  display: block;
+  aspect-ratio: 16/9;
+  width: 100%;
+  border: 0;
+  background: #091722;
+}
+/* Gachon branding and the preboarding entry */
+.gc-brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.gc-brand img {
+  display: block;
+  width: auto;
+  height: 35px;
+  max-width: min(44vw, 165px);
+  object-fit: contain;
+}
+.gc-preboarding-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: #fff;
+  padding: 1rem clamp(1.1rem, 5vw, 4.5rem);
+  border-bottom: 1px solid #e2eaf3;
+  color: #3e5772;
+  font-size: 0.85rem;
+  font-weight: 670;
+}
+.gc-preboarding-header a {
+  display: inline-flex;
+}
+.pb-root .pb-rail-minimal.pb-rail-overlay {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  border: none;
+  border-bottom: 1px solid #dde7f3;
+  border-radius: 0;
+  background: #fff;
+  padding: 0.75rem 1rem;
+}
+.pb-root .pb-rail-overlay .pb-dot-step-active {
+  background: #e4effc;
+  color: #123a67;
+}
+.pb-root .pb-rail-overlay .pb-dot-label {
+  color: #123a67;
+}
+.pb-root .pb-rail-overlay .pb-dot-pip {
+  background: #91a6bd;
+}
+.pb-root .pb-rail-overlay .pb-dot-step-active .pb-dot-pip {
+  background: #1d5a9c;
+}
+.pb-root .pb-editorial-section {
+  color: #172f4b;
+}
+.pb-root .pb-section-header h1 {
+  color: #123454;
+}
+.gc-mascot-pair {
+  display: flex;
+  gap: 0.2rem 0.75rem;
+  align-items: center;
+}
+.gc-mascot-pair figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  color: #2d587e;
+}
+.gc-mascot-pair img {
+  width: 65px;
+  height: 65px;
+  object-fit: contain;
+  display: block;
+}
+.gc-mascot-pair figcaption {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.gc-vr-dialog {
+  width: min(1060px, calc(100vw - 1.5rem));
+}
+.gc-vr-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 0;
+}
+.gc-vr-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.gc-vr-scenes button {
+  cursor: pointer;
+  color: #174777;
+  border: 1px solid #c2d4e6;
+  border-radius: 7px;
+  background: #fff;
+  padding: 0.48rem 0.72rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.gc-vr-scenes button[aria-pressed="true"] {
+  color: #fff;
+  background: #154b82;
+  border-color: #154b82;
+}
+.gc-vr-frame {
+  display: block;
+  width: 100%;
+  height: min(64dvh, 560px);
+  border: 0;
+  border-radius: 12px;
+  background: #102840;
+}
+
+/* Faculty, academic structure and offer review */
+.gc-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+.gc-section-heading h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.6vw, 1.7rem);
+  color: #112f52;
+}
+.gc-section-heading p {
+  margin: 0 0 0.3rem;
+  color: #3c648c;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.gc-signature {
+  padding: 1rem;
+  background: #f5f9ff;
+  border: 1px solid #dbe8f6;
+  border-radius: 12px;
+}
+.gc-signature-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+}
+.gc-signature p,
+.gc-signature-note {
+  margin: 0.5rem 0;
+  color: #47627f;
+  font-size: 0.83rem;
+}
+.gc-signature-paper {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #a9c4df;
+  border-radius: 9px;
+  background: linear-gradient(
+    to bottom,
+    white 0 72%,
+    #bcd0e4 72% 73%,
+    white 73%
+  );
+}
+.gc-signature-paper > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: 0;
+  pointer-events: none;
+  color: #6b849c;
+  font-size: 0.9rem;
+}
+.gc-signature-paper canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(116px, 14vw, 168px);
+  touch-action: none;
+  cursor: crosshair;
+}
+.gc-signature-status {
+  display: block;
+  margin-top: 0.4rem;
+  color: #395675;
+  font-size: 0.75rem;
+}
+.gc-signature-copy {
+  display: block;
+  max-width: min(100%, 320px);
+  max-height: 110px;
+  margin: 0.7rem 0;
+  object-fit: contain;
+  border: 1px solid #d7e3f0;
+  background: #fff;
+  border-radius: 8px;
+}
+.gc-signature-error {
+  color: #9a211a;
+}
+
+@media (max-width: 510px) {
+  .gc-brand img {
+    height: 29px;
+  }
+}
+
+.em-shell:not(.em-shell-immersive) .gc-preboarding-header {
+  display: none;
+}
+
+/* Welcome and president's greeting */
+.gc-landing-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-height: calc(100svh - 7rem);
+  padding: clamp(1.5rem, 4.5vw, 5rem) clamp(1.15rem, 6vw, 7.5rem);
+  overflow: hidden;
+  background: #e7eef5;
+}
+.gc-landing-background,
+.gc-landing-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.gc-landing-background {
+  object-fit: cover;
+  object-position: center 70%;
+}
+.gc-landing-hero::before {
+  content: "";
+  z-index: 0;
+  background:
+    linear-gradient(
+      90deg,
+      #f4f8fdf5 0%,
+      #f3f7fce8 29%,
+      #eef5fbb3 64%,
+      #eef5fb80 100%
+    ),
+    linear-gradient(0deg, #eaf2fb 0%, transparent 48%);
+  pointer-events: none;
+}
+.gc-landing-content,
+.gc-landing-tools {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1410px;
+  margin-inline: auto;
+}
+.gc-landing-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(2rem, 7vw, 8rem);
+}
+.gc-landing-copy h1 {
+  max-width: 11ch;
+  margin: 0.55rem 0 1rem;
+  color: #102d52;
+  font-size: clamp(2.7rem, 5.35vw, 5.7rem);
+  font-weight: 790;
+  letter-spacing: -0.071em;
+  line-height: 1.11;
+  word-break: keep-all;
+}
+.gc-landing-copy h1 > span {
+  display: block;
+  color: #1a59a1;
+}
+.gc-landing-copy > p {
+  max-width: 32rem;
+  margin: 0 0 1rem;
+  color: #294866;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.gc-landing-copy > p:first-child {
+  margin-bottom: 0;
+  color: #1a5283;
+  font-weight: 760;
+  font-size: 0.86rem;
+}
+.gc-landing-copy .gc-landing-next {
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+  padding: 0.72rem 1rem;
+  background: #104d8f;
+  border-color: #104d8f;
+  color: #fff;
+  font-weight: 740;
+}
+.gc-landing-copy .gc-landing-next:hover {
+  background: #123763;
+}
+.gc-landing-video {
+  margin: 0;
+  border: 1px solid #ffffff;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #f8fbfff5;
+  box-shadow: 0 22px 62px #183c6429;
+}
+.gc-landing-video-player {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #0c223e;
+}
+.gc-landing-video-player > button {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: #24405e;
+  cursor: pointer;
+}
+.gc-landing-video-player > button > * {
+  grid-area: 1 / 1;
+  min-height: 0;
+}
+.gc-landing-video-player > button > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.83);
+}
+.gc-landing-video-player > button:hover > img {
+  filter: brightness(0.98);
+}
+.gc-landing-video-player > button > span {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: end;
+  justify-self: start;
+  gap: 0.48rem;
+  margin: 0.85rem;
+  padding: 0.55rem 0.73rem;
+  border: 1px solid #ffffff8c;
+  border-radius: 99px;
+  background: #103c6ced;
+  color: #fff;
+  box-shadow: 0 4px 18px #0004;
+  font-size: 0.84rem;
+  pointer-events: none;
+}
+.gc-landing-video-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.gc-landing-video-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  padding: 0.9rem clamp(0.75rem, 2vw, 1.4rem);
+}
+.gc-landing-video-caption strong,
+.gc-landing-video-caption small {
+  display: block;
+}
+.gc-landing-video-caption strong {
+  color: #15365b;
+  font-size: clamp(1.08rem, 2vw, 1.4rem);
+}
+.gc-landing-video-caption small,
+.gc-landing-video-caption a {
+  font-size: 0.75rem;
+  color: #345776;
+}
+.gc-landing-video-caption a {
+  white-space: nowrap;
+}
+.gc-landing-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: clamp(0.7rem, 3vh, 2rem);
+}
+.gc-landing-tools .gc-mascot-pair img {
+  width: 43px;
+  height: 46px;
+}
+.gc-landing-tools .gc-landing-vr {
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid #d0deec;
+  color: #173d66;
+  background: #f7fbfff2;
+  font-size: 0.76rem;
+}

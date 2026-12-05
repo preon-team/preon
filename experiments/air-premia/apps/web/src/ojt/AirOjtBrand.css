@@ -1,0 +1,82 @@
+.air-ojt-logo {
+  display: block;
+  width: clamp(108px, 16vw, 154px);
+  height: auto;
+  flex-shrink: 0;
+}
+
+.air-ojt-page {
+  min-width: 0;
+}
+
+.air-ojt-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 24px;
+  padding: clamp(24px, 4vw, 45px);
+  border: 1px solid #f0e7df;
+  border-radius: 22px;
+  color: #192842;
+  background:
+    linear-gradient(
+      90deg,
+      #fff9f3 40%,
+      rgb(255 249 243 / 82%) 64%,
+      rgb(255 249 243 / 12%)
+    ),
+    url("/ojt-brand/wing-at-sunrise.webp") right 49% / 65% auto no-repeat,
+    #fff9f3;
+}
+
+.air-ojt-hero h1 {
+  margin: 0;
+  font-size: clamp(26px, 3.3vw, 40px);
+  letter-spacing: -0.055em;
+  line-height: 1.18;
+}
+
+.air-ojt-hero p {
+  margin: 10px 0 0;
+  color: #3e4e61;
+  word-break: keep-all;
+}
+
+.air-ojt-switch {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 15px;
+  border-radius: 100px;
+  background: #fff;
+  color: #192842;
+  border: 1px solid #dddfe4;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.air-ojt-switch:hover {
+  background: #f4f5f8;
+}
+
+.air-ojt-activity .card-header {
+  color: #192842;
+  padding-inline-start: 16px;
+  border-inline-start: 3px solid #df5729;
+}
+
+.air-ojt-activity .btn-primary {
+  background: #192842;
+  border-color: #192842;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .air-ojt-hero {
+    margin-bottom: 16px;
+    background: linear-gradient(115deg, #fff9f3, #f9e2d6);
+  }
+}

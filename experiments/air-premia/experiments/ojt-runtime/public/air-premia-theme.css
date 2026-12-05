@@ -1,0 +1,214 @@
+:host {
+  --ink: #192842;
+  --blue: #253c60;
+  --muted: #526175;
+  --line: #e4e7ed;
+  --soft: #f5f6f8;
+  --air-accent: #b34925;
+  --air-cream: #fff4ec;
+  color: var(--ink);
+}
+
+:host :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--air-accent);
+  outline-offset: 3px;
+}
+
+:host :is(.btn-primary, .eli-button[data-variant="primary"]):not(:disabled) {
+  color: white;
+  background: var(--practice-accent, #192842);
+  border-color: var(--practice-accent, #192842);
+}
+
+:host :is(.btn-primary, .eli-button[data-variant="primary"]):not(:disabled):hover {
+  background: var(--practice-accent, #2b4163);
+}
+
+:host .btn,
+:host .eli-button {
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+:host .btn-secondary {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #d7dce5;
+}
+
+:host .btn-secondary:hover { background: #f4f5f8; }
+:host .btn-plain { color: var(--blue); }
+
+:host .embedded-operations {
+  align-items: center;
+  padding-block: 0 12px;
+}
+
+:host .embedded-operations .nav { gap: 4px; }
+:host .embedded-operations .nav button {
+  display: inline-flex;
+  gap: 7px;
+  min-height: 44px;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 9px 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+:host .embedded-operations .nav button[aria-current="page"] {
+  background: var(--air-cream);
+  color: var(--ink);
+  font-weight: 750;
+}
+
+:host .embedded-operations .nav button svg { width: 16px; height: 16px; }
+:host .embedded-operations .nav button[aria-current="page"] svg { color: var(--air-accent); }
+:host .embedded-operations .row-actions { margin-inline-start: 0; }
+:host .embedded-admin main.content { padding-block-start: 20px; }
+
+:host #modal[open]:has(> [data-react-modal]) {
+  max-block-size: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:host #modal > [data-react-modal] > header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  padding-block: 6px;
+  background: #fff;
+}
+
+:host #modal > [data-react-modal] > header .close-button {
+  flex: none;
+}
+
+:host #modal > [data-react-modal] :is(.modal-actions, .row-actions) {
+  flex-wrap: wrap;
+}
+
+:host #modal > [data-react-modal] :is(.row-main, .app-choice-label) {
+  overflow-wrap: anywhere;
+}
+
+:host #modal > [data-react-modal] .connection-category-list button {
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  :host #modal > [data-react-modal] :is(.app-choice, .connection-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  :host #modal > [data-react-modal] :is(.app-choice, .connection-row) > :is(a, button) {
+    justify-self: start;
+  }
+
+  :host #modal > [data-react-modal] .connection-row .row-actions {
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
+}
+
+:host .air-premia-config {
+  margin-top: 0;
+  max-inline-size: 1020px;
+}
+
+:host .air-premia-programs {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 22px 0 0;
+}
+
+:host .air-premia-programs > h3 { font-size: inherit; font-weight: 700; }
+:host .air-premia-grid { margin-block: 8px 0; }
+:host .air-premia-program {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+:host .air-premia-program span { min-width: 0; overflow-wrap: anywhere; }
+:host .air-premia-program .air-premia-state {
+  margin: 0;
+  color: var(--muted);
+  text-align: left;
+}
+
+:host .air-premia-sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid #ece4df;
+  border-inline-start: 4px solid var(--air-accent);
+  border-radius: 16px;
+  background: #faf7f4;
+}
+
+:host .air-ojt-next-copy h2 { font-size: clamp(20px, 3vw, 29px); line-height: 1.25; }
+:host .air-ojt-next-copy > p:last-child { margin-block: 8px 0; color: var(--muted); }
+:host .air-ojt-action-label { margin: 0 0 8px; color: #8a351a; font-weight: 700; }
+:host .air-ojt-action-label span { margin-inline-start: 8px; color: var(--ink); }
+:host .air-ojt-process { margin-block: 24px; }
+:host .air-ojt-process h3 { margin-block: 0 10px; }
+:host .air-ojt-process ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding-inline-start: 24px;
+  gap: 24px;
+}
+:host .air-ojt-process li { padding: 6px 8px 7px 2px; }
+:host .air-ojt-process li::marker { color: #994426; font-weight: 700; }
+:host .air-ojt-process span, :host .air-ojt-tool-steps span { display: block; color: var(--muted); margin-block-start: 4px; }
+:host .air-ojt-tool-steps { padding-inline-start: 24px; }
+:host .air-ojt-tool-steps li { margin-block: 12px; }
+:host .air-ojt-tool-steps p { margin-block: 2px 0; }
+:host .air-ojt-preparation { margin: 0; }
+:host .air-ojt-preparation .row-actions { margin-inline-start: 0; margin-block-start: 12px; }
+:host .air-premia-sample .row-actions { margin-inline-start: 0; }
+:host .next-action { background: #fcf3ec; border-color: #f2e5dc; box-shadow: none; }
+:host .learner-main { padding-block-start: 4px; }
+:host .learner-top + .learner-main { padding-block-start: 20px; }
+:host .learner-grid { gap: clamp(18px, 4vw, 36px); }
+:host .learner-current {
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid #f2e3d8;
+  border-inline-start: 4px solid #d85c32;
+  border-radius: 18px;
+  background: var(--air-cream);
+}
+
+:host .learner-current h2 { font-size: clamp(20px, 2.8vw, 26px); }
+:host .learner-current .learner-step-label { color: #923b1d; }
+:host .learner-tasks li { padding-block: 13px; }
+:host .learner-panel { border-radius: 18px; background: #f6f7f9; }
+:host .learner-question { background: #e9edf4; }
+:host progress { accent-color: var(--ink); }
+
+@media (max-width: 720px) {
+  :host .embedded-operations .nav { width: 100%; }
+  :host .embedded-operations .nav button { flex: 1 1 auto; padding-inline: 9px; }
+  :host .embedded-operations .row-actions { flex-wrap: wrap; }
+  :host .air-premia-sample, :host .air-ojt-process ol { grid-template-columns: minmax(0, 1fr); }
+  :host .air-ojt-process ol { gap: 5px; }
+  :host .air-premia-sample > button { justify-self: start; }
+}
+
+@media (max-width: 400px) {
+  :host .air-premia-program { grid-template-columns: minmax(0, 1fr); }
+  :host .air-premia-program button { justify-self: start; }
+}

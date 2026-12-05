@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.cloudflare/
+coverage/
+*.tsbuildinfo
+__pycache__/
+.DS_Store
+*.log

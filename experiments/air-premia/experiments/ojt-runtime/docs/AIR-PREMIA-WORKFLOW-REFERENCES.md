@@ -1,0 +1,15 @@
+# 에어프레미아 공통 OJT 업무 사례와 화면 참고
+
+업무 요청, 파일 이름, 수치, 승인 대상, 사내 양식은 교육용으로 작성했습니다. 화면은 PreOn의 구성으로 설계했고, 아래 공개 사례에서 확인한 행동과 기록 항목을 반영했습니다.
+
+| 업무앱 | 공개 사례에서 확인한 작업 방식 또는 화면 | OJT에 반영한 항목 |
+| --- | --- | --- |
+| Slack | 에어프레미아가 채널과 스레드에서 담당자를 호출하고 워크플로로 접수합니다. 사례의 공개 화면은 담당자 멘션과 메시지 반응을 보여줍니다. [Slack 에어프레미아 사례](https://slack.com/intl/ko-kr/customer-stories/airpremia-story) | 선임 요청과 중간 보고, 질문, 수정 알림, 최종 인계를 배정 카드의 한 스레드에서 진행합니다. |
+| Notion | 에어프레미아가 VOC 개선 페이지에 배경·목표·현황·대안을 기록합니다. 공개 협업 보드에서 업무·주관 부서·지원 부서를 확인할 수 있습니다. [Notion 에어프레미아 사례](https://www.notion.com/ko/customers/air-premia) · [공개 화면](https://images.ctfassets.net/spoqsaf9291f/7M0ssY2BkovXmnIoVgkBV7/66242504a2b16c4eef5fcf51c9d3fac3/airpremia-image2.png) | 공항 여객서비스가 남긴 VOC 맥락과 검토 대안, 다음 담당을 확인합니다. |
+| Google Workspace | 구축사 사례에서 Google Workspace 연계와 Google Calendar·Gmail을 확인했습니다. Drive 공유 역할과 Calendar의 참석자·가능 시간 선택을 공개 가이드에서 확인했습니다. [클로잇 에어프레미아 구축 사례](https://itcencloit.com/user/bbs/BD_selectBbs.do?q_bbsDocNo=20240422174616013&q_bbsSn=1010) · [Drive 공유 역할](https://support.google.com/drive/answer/7166529) · [Calendar 참석자와 시간](https://support.google.com/calendar/answer/37161) | Drive의 원본·개인 작업본·제출 위치를 구분합니다. Sheets에서 문의를 검산하고 Docs에 결론·근거·수정 기록을 남깁니다. Gmail로 공식 회신을 준비하고 Calendar에서 검토 시간을 제안합니다. |
+| Jira Service Management | 에어프레미아는 Slack의 IT 문의를 Jira로 접수해 IT 담당자가 처리한 다음 결과를 Slack으로 알립니다. Atlassian의 공개 화면에서는 요청 상태, 담당, 활동과 대기열 필터를 확인할 수 있습니다. [Slack 에어프레미아 사례](https://slack.com/intl/ko-kr/customer-stories/airpremia-story) · [Atlassian 대기열 안내](https://support.atlassian.com/jira-service-management-cloud/docs/what-are-queues/) | 파일 접근 문제가 생기면 요청 번호, 오류 정보, 업무 영향, 다음 확인 시점을 기록합니다. 교육용 연결에서 확인한 실제 API는 선택한 요청의 읽기입니다. |
+| SAP ERP | 구축사와 공급사가 SAP 및 e-Accounting 연계를 공개했습니다. SAP 공식 교육에서 문서 항목과 처리 상태의 확인 방식을 참고했습니다. [클로잇 에어프레미아 구축 사례](https://itcencloit.com/user/bbs/BD_selectBbs.do?q_bbsDocNo=20240422174616013&q_bbsSn=1010) · [SAP 공식 회계 실습](https://learning.sap.com/courses/applying-business-processes-in-accounting-and-financial-close/recording-transactions-in-the-general-ledger_cb39e0fb-32b2-4950-83d4-f26ee2631535) | 항공 업무에 필요한 구매 또는 비용 처리에서 비용센터, 품목·금액, 증빙과 다음 승인자를 확인하는 합성 실습을 제공합니다. |
+| e-HR | 구축사 사례에서 근태와 임직원 셀프서비스를 확인했습니다. 사내 메뉴 구성은 공개 자료에서 확인되지 않아 다우오피스의 공식 휴가 화면을 참고했습니다. [클로잇 에어프레미아 구축 사례](https://itcencloit.com/user/bbs/BD_selectBbs.do?q_bbsDocNo=20240422174616013&q_bbsSn=1010) · [공개 휴가 신청 화면](https://helpdesk.daouoffice.co.kr/hc/ko/articles/42282706225433) | 공항 교대 인력의 연차·근태·재직증명서에서 내 기록, 제출 상태, 다음 확인 대상을 확인합니다. |
+| 그룹웨어 | 구축사 사례에서 공지와 전자결재, 결재 결과의 SAP 연계를 확인했습니다. 기안·결재선·첨부·반려 화면은 다우오피스의 공식 예시를 참고했습니다. [클로잇 에어프레미아 구축 사례](https://itcencloit.com/user/bbs/BD_selectBbs.do?q_bbsDocNo=20240422174616013&q_bbsSn=1010) · [공개 기안 화면](https://manual.daouoffice.co.kr/hc/ko/articles/24396520118681) · [공개 승인·반려 화면](https://helpdesk.daouoffice.co.kr/hc/ko/articles/45253223561113) | 공항 안내문 변경 공지를 확인하고 담당자·결재선·첨부를 지정합니다. 반려 시 사유에 맞춰 보완하고 다시 상신합니다. |
+
+SAP ERP, e-HR, 그룹웨어 실습은 합성 입력과 결과를 화면 안에서 처리합니다. 사례에 공개된 Slack–Jira 자동 접수와 상태 알림은 실제 에어프레미아의 업무 방식입니다. PreOn 로컬 교육 계정에는 연결된 Jira 요청 읽기와 Slack 교육 스레드가 제공됩니다.
